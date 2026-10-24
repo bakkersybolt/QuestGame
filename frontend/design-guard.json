@@ -14,8 +14,8 @@
       "allow": ["src/assets/*", "src/components/ui/*", "*/__tests__/*", "*.spec.ts"]
     },
     {
-      "pattern": "(?<![\\w-])dark:[\\w\\[-]",
-      "message": "Geen dark:-varianten: de app heeft (nog) geen donker thema. Kies je er een, volg dan de skill design-system.",
+      "pattern": "(?<![\\w-])(?:bg|text|border|ring|outline|fill|stroke|from|via|to|divide|decoration|shadow|caret|placeholder)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3})\\b",
+      "message": "Geen Tailwind-paletkleur zoals bg-blue-500 of text-white: die volgt het thema (donker/licht) niet. Gebruik een thema-klasse (bg-primary, text-highlight, bg-element-ice) of voeg een token toe in tokens.css.",
       "files": ["src/*.vue", "src/*.ts"],
       "allow": ["src/assets/*", "src/components/ui/*", "*/__tests__/*", "*.spec.ts"]
     }
