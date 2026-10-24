@@ -134,19 +134,19 @@ Alle afwijkingen zijn bijgewerkt in `.docs/ontwerp/`.
    - "Stop elk proces dat je start voordat je rapporteert, en noem de PID's."
    - "Zet geen pipe achter een testcommando waarvan de uitkomst telt (of gebruik `set -o pipefail`)."
 
-   *Waarom:* de achtergebleven backend van track B, en de rode commit `8a95876`. *Effect:* geen worktrees op slot en geen groen ogende falende runs. — **Status:** _volgt na de keuze_
+   *Waarom:* de achtergebleven backend van track B, en de rode commit `8a95876`. *Effect:* geen worktrees op slot en geen groen ogende falende runs. — **Status:** doorgevoerd (`48c1579`)
 2. **Werken in een worktree:**
    - zet in de werkafspraken van het bouwplantemplate het commando `pytest --rootdir=backend -c backend/pyproject.toml` voor de root van een worktree;
    - zet in `.gitignore` `.venv` en `node_modules` zonder slash aan het eind, zodat ook de symlinks genegeerd worden.
 
-   *Waarom:* track A verloor er tijd aan en kon de symlinks per ongeluk committen. *Effect:* minder uitzoekwerk en geen risico. — **Status:** _volgt_
+   *Waarom:* track A verloor er tijd aan en kon de symlinks per ongeluk committen. *Effect:* minder uitzoekwerk en geen risico. — **Status:** doorgevoerd (`48c1579`)
 3. **Mode 1 strenger:** laat de skill `sprint-plan` bij het voorbereiden drie dingen doen:
    - de foutcodetabel toetsen aan de bestaande foutweergave (`useApiError`/`messages`);
    - bij een uitstralingstrack het contrast van de startkleuren vooraf berekenen;
    - de bestanden die de skill `design-system` wijzigt in het eigendom van die track opnemen.
 
-   *Waarom:* de drie besluiten die nu midden in de sprint vielen. *Effect:* minder besluiten midden in de sprint. — **Status:** _volgt_
-4. **Elke commit groen:** laat de pre-commit-hook bij gewijzigde backendbestanden `pytest -x -q` draaien. *Waarom:* de rode tussencommits in fase 1 en 3. *Effect:* `git bisect` blijft bruikbaar en een rode commit valt direct op. Nadeel: een commit duurt een paar seconden langer. — **Status:** _volgt_
-5. **Een regel over WebSockets:** zet in `.claude/rules/backend-rules.md` dat een eigen close-code (zoals 4401) pas na `accept()` de browser bereikt. *Waarom:* het fundament moest dit zelf uitzoeken. *Effect:* de volgende WebSocket met auth gaat meteen goed. — **Status:** _volgt_
-6. **Prettier bij hulpartikelen:** laat de pre-commit-hook ook `prettier --check` draaien op `src/content/help`, of laat `lib/help/frontmatter.ts` lijsten over meerdere regels lezen. *Waarom:* de documentatie-agent zag de fout pas bij `npm run lint`. *Effect:* de fout komt al bij het committen boven. — **Status:** _volgt_
+   *Waarom:* de drie besluiten die nu midden in de sprint vielen. *Effect:* minder besluiten midden in de sprint. — **Status:** doorgevoerd (`48c1579`)
+4. **Elke commit groen:** laat de pre-commit-hook bij gewijzigde backendbestanden `pytest -x -q` draaien. *Waarom:* de rode tussencommits in fase 1 en 3. *Effect:* `git bisect` blijft bruikbaar en een rode commit valt direct op. Nadeel: een commit duurt een paar seconden langer. — **Status:** doorgevoerd (`48c1579`)
+5. **Een regel over WebSockets:** zet in `.claude/rules/backend-rules.md` dat een eigen close-code (zoals 4401) pas na `accept()` de browser bereikt. *Waarom:* het fundament moest dit zelf uitzoeken. *Effect:* de volgende WebSocket met auth gaat meteen goed. — **Status:** doorgevoerd (`48c1579`)
+6. **Prettier bij hulpartikelen:** laat de pre-commit-hook ook `prettier --check` draaien op `src/content/help`, of laat `lib/help/frontmatter.ts` lijsten over meerdere regels lezen. *Waarom:* de documentatie-agent zag de fout pas bij `npm run lint`. *Effect:* de fout komt al bij het committen boven. — **Status:** doorgevoerd (`48c1579`)
 7. **E2E met Playwright** (todo `.todos/frontend/e2e-tests-met-playwright.md`), met `page.route`-mocks voor Overpass en Nominatim. *Waarom:* er ontbrak een browser, de browserrun was niet herhaalbaar en er gingen te veel echte verzoeken naar buiten. *Effect:* elke frontendtrack kan zijn schermen controleren. — **Status:** todo (bestaat al; te groot voor nu)
