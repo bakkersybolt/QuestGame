@@ -1,10 +1,8 @@
 /**
- * Centraal exportbestand voor alle TypeScript types in de applicatie.
- *
- * Let op: Exporteer hier de domein-specifieke types.
- * Importeer NOOIT direct uit schema.d.ts in de componenten,
- * maar creëer een domeinbestand (bijv. user.ts) en exporteer dat hier.
+ * Central export of the domain types. Components import from `@/types`, never directly from `schema.d.ts`
+ * (generated with `npm run generate:types`); each domain has its own file that is re-exported here.
  */
 
-// Voorbeeld van een domein export zodra deze is aangemaakt:
-// export * from './user'
+export * from './auth'
+export * from './device'
+export * from './playArea'

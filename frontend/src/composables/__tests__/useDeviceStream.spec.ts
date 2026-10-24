@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
 import { streamUrl, useDeviceStream } from '@/composables/useDeviceStream'
+import { setUnauthorizedHandler } from '@/services/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
 import type { DeviceEvent } from '@/types/device'
 
@@ -51,5 +52,17 @@ describe('useDeviceStream', () => {
     wrapper.unmount()
     vi.advanceTimersByTime(10000)
     expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it('stops and goes to the login screen after close code 4401', () => {
+    const unauthorized = vi.fn()
+    setUnauthorizedHandler(unauthorized)
+    const { wrapper } = mountStream(() => {})
+    FakeWebSocket.last.close(4401)
+    vi.advanceTimersByTime(10000)
+    expect(FakeWebSocket.instances).toHaveLength(1)
+    expect(unauthorized).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    setUnauthorizedHandler(null)
   })
 })

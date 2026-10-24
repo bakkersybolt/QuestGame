@@ -8,21 +8,36 @@ export const api = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 10000,
+  // The session is an httpOnly cookie (same origin); also send it when VITE_API_URL is another origin
+  withCredentials: true,
 })
 
-// Optioneel: JWT interceptor toevoegen
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token')
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
+/**
+ * What happens when the backend no longer accepts the session cookie. Registered by `src/router/index.ts`
+ * (store + router), so this module does not import the router (that would be an import cycle).
+ */
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+/** Report an expired or missing session, e.g. from the device stream (close code 4401). */
+export function notifyUnauthorized(): void {
+  unauthorizedHandler?.()
+}
+
+/** A 401 on the login itself means "wrong password": the login screen shows that, nothing else happens. */
+function isLoginRequest(url: string | undefined): boolean {
+  return (url ?? '').replace(/\/+$/, '').endsWith('/auth/login')
+}
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    // Centrale foutafhandeling
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401 && !isLoginRequest(error.config?.url)) {
+      notifyUnauthorized()
+    }
     return Promise.reject(error)
   },
 )
