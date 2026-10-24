@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS]
+trefwoorden: [beheer, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
 code:
   - backend/app/
-bijgewerkt: start
+bijgewerkt: sprint-1
 ---
 
 # Beheer
@@ -43,7 +43,8 @@ De app staat achter één wachtwoord, zonder accounts. Na inloggen krijgt de bro
   bij het opstarten met de melding "APP_PASSWORD is leeg terwijl DEBUG uit staat". De container start dan steeds
   opnieuw en de API is niet bereikbaar. Zet het wachtwoord in `APP_SECRETS` en rol opnieuw uit.
 - **Te vaak fout:** na 10 foute pogingen binnen een minuut (voor alle clients samen) weigert de backend elke
-  poging, ook de goede (429), tot de eerste van die fouten een minuut oud is.
+  poging, ook de goede (429), tot de eerste van die fouten een minuut oud is. Een herstart van de backend wist de
+  rem. Hoe het cookie en de rem werken: [Inloggen en sessies](onderdelen/inloggen.md).
 
 ## Problemen
 
@@ -56,4 +57,7 @@ De app staat achter één wachtwoord, zonder accounts. Na inloggen krijgt de bro
 | Berichten van een apparaat worden genegeerd | Andere contractversie (`v`) dan de backend: flash de nieuwe firmware |
 | Backend start niet: "APP_PASSWORD is leeg terwijl DEBUG uit staat" | Zet `APP_PASSWORD` (productie: in `APP_SECRETS`), of lokaal `DEBUG=true` |
 | Tools geven "Inloggen mislukt" | `APP_PASSWORD` in de omgeving of `backend/.env` is anders dan dat van de draaiende backend |
+| "Te veel pogingen, wacht een minuut" bij het goede wachtwoord | De inlogrem staat aan: wacht een minuut, of herstart de backend |
+| "De plekken konden niet worden opgehaald" of het ophalen duurt lang | Overpass is druk (24–37 s is normaal, de backend wacht 60 s). Probeer het later opnieuw; zie [OpenStreetMap](onderdelen/openstreetmap.md) |
+| "Het adres kon niet worden gezocht" | Nominatim faalt of is te traag (10 s). Probeer het later opnieuw; de grens kun je ook zonder zoeken tekenen |
 | De frontend krijgt geen antwoord van de API | Draait de backend op `BACKEND_PORT`? Staat `VITE_PROXY_TARGET` goed? Zie [configuratie.md](configuratie.md) |

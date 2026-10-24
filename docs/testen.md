@@ -1,11 +1,11 @@
 ---
 onderwerp: Testen
 categorie: testen
-trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit]
+trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest]
 code:
   - backend/tests/
   - frontend/src/**/__tests__/
-bijgewerkt: start
+bijgewerkt: sprint-1
 ---
 
 # Testen
@@ -25,6 +25,24 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | Firmware compileren | `cd firmware && pio run -e dev && pio run -e prod` |
 | Firmware-logica op de laptop | `cd firmware && pio test -e native` |
 | Tools | `backend/.venv/bin/ruff check tools && backend/.venv/bin/ruff format --check tools` |
+
+## Backend-fixtures
+
+`backend/tests/conftest.py` gebruikt SQLite in het geheugen; scenario's bouw je met `backend/tests/factories.py` (`make_play_area`, `make_place`, `SQUARE_UTRECHT`, `OVERPASS_SAMPLE`, `NOMINATIM_SAMPLE`).
+
+| Fixture | Wat |
+| :--- | :--- |
+| `auth_on` (autouse) | Inloggen aan met een testwachtwoord, `DEBUG` aan en een lege inlogrem |
+| `mock_http` (autouse) | Nominatim en Overpass op een `httpx.MockTransport`. Zonder handler faalt elk verzoek, dus geen test gaat online. `mock_http(handler)` zet een antwoord en geeft de lijst met verzoeken terug |
+| `client` | Ingelogde client (doet `POST /auth/login`) |
+| `anon_client` | Client zonder cookie, voor de 401-gevallen |
+| `open_client` | Inloggen uit (`APP_PASSWORD` leeg, `DEBUG` aan) |
+
+`tests/test_flow_play_area.py` doorloopt stroom A van inloggen tot uitloggen. Een frontendtest mockt de API via `frontend/src/test/api.ts` met de fixtures uit `frontend/src/test/fixtures/`.
+
+## Stijlbewaking
+
+`frontend/src/test/__tests__/design-guard.spec.ts` (in `npm run test`) leest de regels uit `frontend/design-guard.json` en weigert vaste kleuren in componenten. Zie [Uitstraling en navigatie](onderdelen/uitstraling-en-navigatie.md).
 
 ## Documentatiecontroles
 

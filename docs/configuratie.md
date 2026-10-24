@@ -1,13 +1,13 @@
 ---
 onderwerp: Configuratie
 categorie: configuratie
-trefwoorden: [configuratie, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database]
+trefwoorden: [configuratie, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, nominatim, overpass, middelpunt]
 code:
   - backend/app/core/config.py
   - .env
   - firmware/platformio.ini
   - frontend/.env
-bijgewerkt: start
+bijgewerkt: sprint-1
 ---
 
 # Configuratie

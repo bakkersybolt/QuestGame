@@ -1,12 +1,12 @@
 ---
 onderwerp: Lokaal ontwikkelen
 categorie: ontwikkelen
-trefwoorden: [installeren, starten, poorten, docker, venv, worktree, types genereren, proxy, appcreator dev]
+trefwoorden: [installeren, starten, poorten, docker, venv, worktree, types genereren, proxy, appcreator dev, inloggen, wachtwoord]
 code:
   - dev.sh
   - docker-compose.yml
   - .env
-bijgewerkt: start
+bijgewerkt: sprint-1
 ---
 
 # Lokaal ontwikkelen
@@ -38,6 +38,7 @@ Deze app heeft een eigen poortblok, zodat hij naast andere apps en worktrees dra
 2. Los: `cd backend && .venv/bin/uvicorn app.main:app --reload --port 8200` en `cd frontend && npm run dev`.
 3. API-documentatie: http://localhost:8200/docs.
 4. De Vite-proxy stuurt `/api` (ook WebSockets) door naar de backend. Een andere backend kies je met `VITE_PROXY_TARGET`.
+5. Inloggen: met `APP_PASSWORD` in `backend/.env` vraagt de app om dat wachtwoord; laat je het leeg (met `DEBUG=true`), dan staat inloggen uit. Zie [Inloggen en sessies](onderdelen/inloggen.md).
 
 ## Types genereren
 

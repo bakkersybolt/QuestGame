@@ -12,6 +12,10 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe ik de tests en de documentatiecontroles draai | [testen.md](testen.md) |
 | Welke instellingen en omgevingsvariabelen er zijn | [configuratie.md](configuratie.md) |
 | Welke beheertaken er zijn | [beheer.md](beheer.md) |
+| Hoe inloggen, het sessiecookie en de WebSocket-controle werken | [onderdelen/inloggen.md](onderdelen/inloggen.md) |
+| Hoe het speelveld en de plekken werken (datamodel, regels, geometrie) | [onderdelen/speelveld.md](onderdelen/speelveld.md) |
+| Hoe adres zoeken en plekken ophalen bij OpenStreetMap werkt (time-outs, rem) | [onderdelen/openstreetmap.md](onderdelen/openstreetmap.md) |
+| Hoe het thema, de kleuren en het menu werken | [onderdelen/uitstraling-en-navigatie.md](onderdelen/uitstraling-en-navigatie.md) |
 | Hoe de hulpartikelen in de app werken | [onderdelen/hulp.md](onderdelen/hulp.md) |
 | Hoe formulieren fouten tonen en opslaan bevestigen | [onderdelen/formulieren.md](onderdelen/formulieren.md) |
 | Hoe de ESP32's met de backend praten (broker, contract, accounts) | [onderdelen/koppeling.md](onderdelen/koppeling.md) |
