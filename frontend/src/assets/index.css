@@ -39,6 +39,8 @@
   --popover-foreground: var(--brand-ink);
   --primary: var(--brand-primary);
   --primary-foreground: var(--brand-on-primary);
+  /* App-specific: fire red as a text color on the background (`text-primary-ink`). */
+  --primary-ink: var(--brand-primary-ink);
   --secondary: var(--brand-surface-sunken);
   --secondary-foreground: var(--brand-ink);
   --muted: var(--brand-surface-sunken);
@@ -79,6 +81,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

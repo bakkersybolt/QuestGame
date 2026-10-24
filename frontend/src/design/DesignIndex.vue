@@ -8,7 +8,7 @@ import { designScreens } from './screens'
 <template>
   <div class="mx-auto flex max-w-3xl flex-col gap-6 py-2">
     <header class="flex flex-col gap-1">
-      <p class="text-primary text-xs font-semibold tracking-wide uppercase">Alleen in ontwikkeling</p>
+      <p class="text-primary-ink text-xs font-semibold tracking-wide uppercase">Alleen in ontwikkeling</p>
       <h1 class="text-2xl font-bold">Ontwerp</h1>
       <p class="text-muted-foreground">
         Schermen met vaste voorbeelddata, om de uitstraling te bekijken op 390 en 1280 px breed.
