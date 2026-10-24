@@ -1,7 +1,7 @@
 """The one play area: its boundary, address search and its places (`/api/v1/play-area`).
 
-Fase 1 (fundament): stubs with the final contract (response models, status codes, error responses from the
-error code table in the sprint 1 build plan). Every endpoint answers 501 until track A builds it.
+Thin HTTP layer: the rules live in `app/services/play_area.py`; status codes and texts follow the error code
+table in the sprint 1 build plan.
 """
 
 from typing import Annotated
@@ -18,6 +18,8 @@ from app.schemas.play_area import (
     PlayAreaRead,
     PlayAreaUpdate,
 )
+from app.services import play_area as service
+from app.services.geocoding import ExternalServiceError, HttpClient, search_address
 
 router = APIRouter()
 
@@ -29,16 +31,11 @@ OUTSIDE_BOUNDARY = "Deze plek ligt buiten het speelveld"
 OSM_PLACE_DELETE = "Een plek uit OpenStreetMap kun je alleen uitzetten"
 GEOCODE_FAILED = "Het adres kon niet worden gezocht, probeer het later opnieuw"
 OVERPASS_FAILED = "De plekken konden niet worden opgehaald, probeer het later opnieuw"
-NOT_BUILT = "Nog niet gebouwd"
-
-
-def _not_built() -> HTTPException:
-    return HTTPException(status.HTTP_501_NOT_IMPLEMENTED, NOT_BUILT)
 
 
 @router.get("", response_model=PlayAreaRead, summary="Het speelveld met alle plekken")
 async def get_play_area(db: DbSession) -> PlayAreaRead:
-    raise _not_built()
+    return service.build_play_area_read(await service.get_play_area(db))
 
 
 @router.put(
@@ -49,7 +46,11 @@ async def get_play_area(db: DbSession) -> PlayAreaRead:
 )
 async def update_play_area(payload: PlayAreaUpdate, db: DbSession) -> PlayAreaRead:
     """Places outside the new boundary are switched off; places inside are not switched on again."""
-    raise _not_built()
+    try:
+        play_area = await service.update_play_area(db, payload.name, payload.boundary.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{CHECK_INPUT}: {exc}") from exc
+    return service.build_play_area_read(play_area)
 
 
 @router.get(
@@ -61,9 +62,14 @@ async def update_play_area(payload: PlayAreaUpdate, db: DbSession) -> PlayAreaRe
         502: {"description": GEOCODE_FAILED},
     },
 )
-async def geocode(q: Annotated[str, Query(min_length=3, max_length=200)]) -> list[GeocodeResult]:
+async def geocode(
+    q: Annotated[str, Query(min_length=3, max_length=200)], http: HttpClient
+) -> list[GeocodeResult]:
     """At most 5 results, possibly none. Stores nothing; only moves the map."""
-    raise _not_built()
+    try:
+        return await search_address(q, http)
+    except ExternalServiceError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, GEOCODE_FAILED) from exc
 
 
 @router.post(
@@ -75,9 +81,15 @@ async def geocode(q: Annotated[str, Query(min_length=3, max_length=200)]) -> lis
         502: {"description": OVERPASS_FAILED},
     },
 )
-async def fetch_osm_places(db: DbSession) -> FetchOsmResult:
+async def fetch_osm_places(db: DbSession, http: HttpClient) -> FetchOsmResult:
     """Adds only new places (by `osm_id`), at most 100 per call, and only inside the boundary."""
-    raise _not_built()
+    try:
+        added, play_area = await service.fetch_osm_places(db, http)
+    except service.NoBoundaryError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY) from exc
+    except ExternalServiceError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, OVERPASS_FAILED) from exc
+    return FetchOsmResult(added=added, places=service.build_place_reads(play_area.places))
 
 
 @router.post(
@@ -91,7 +103,13 @@ async def fetch_osm_places(db: DbSession) -> FetchOsmResult:
     },
 )
 async def create_place(payload: PlaceCreate, db: DbSession) -> PlaceRead:
-    raise _not_built()
+    try:
+        place = await service.add_custom_place(db, payload.name, payload.lat, payload.lon)
+    except service.NoBoundaryError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY) from exc
+    except service.OutsideBoundaryError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OUTSIDE_BOUNDARY) from exc
+    return service.build_place_read(place)
 
 
 @router.patch(
@@ -107,7 +125,13 @@ async def create_place(payload: PlaceCreate, db: DbSession) -> PlaceRead:
 )
 async def update_place(place_id: int, payload: PlaceUpdate, db: DbSession) -> PlaceRead:
     """A left-out field stays as it is (`exclude_unset`)."""
-    raise _not_built()
+    try:
+        place = await service.update_place(db, place_id, payload.model_dump(exclude_unset=True))
+    except service.PlaceNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
+    except service.OutsideBoundaryError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OUTSIDE_BOUNDARY) from exc
+    return service.build_place_read(place)
 
 
 @router.delete(
@@ -120,4 +144,9 @@ async def update_place(place_id: int, payload: PlaceUpdate, db: DbSession) -> Pl
     },
 )
 async def delete_place(place_id: int, db: DbSession) -> None:
-    raise _not_built()
+    try:
+        await service.delete_place(db, place_id)
+    except service.PlaceNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
+    except service.OsmPlaceNotDeletableError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, OSM_PLACE_DELETE) from exc
