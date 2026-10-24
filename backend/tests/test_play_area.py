@@ -5,9 +5,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.core.config import settings
-from app.main import app
 from app.models.play_area import Place, PlayArea
-from app.services.geocoding import get_http_client, nominatim_limiter
 from tests.factories import (
     NOMINATIM_SAMPLE,
     POINT_INSIDE,
@@ -18,27 +16,6 @@ from tests.factories import (
 )
 
 API = "/api/v1/play-area"
-
-
-def mock_http(handler) -> None:
-    async def override():
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-            yield http
-
-    app.dependency_overrides[get_http_client] = override
-
-
-def _offline(request: httpx.Request) -> httpx.Response:
-    raise AssertionError(f"unexpected request to {request.url}")
-
-
-@pytest.fixture(autouse=True)
-def offline():
-    """No test goes online; a test that needs Nominatim installs its own mock."""
-    nominatim_limiter.reset()
-    mock_http(_offline)
-    yield
-    nominatim_limiter.reset()
 
 
 # --- GET /play-area -----------------------------------------------------------------------------------
@@ -186,7 +163,7 @@ async def test_put_refuses_invalid_input(client, body):
 # --- GET /play-area/geocode ---------------------------------------------------------------------------
 
 
-async def test_geocode_returns_the_results(client):
+async def test_geocode_returns_the_results(client, mock_http):
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -203,7 +180,7 @@ async def test_geocode_returns_the_results(client):
     assert seen[0].url.params["q"] == "Domplein"
 
 
-async def test_geocode_may_be_empty_and_stores_nothing(client, db):
+async def test_geocode_may_be_empty_and_stores_nothing(client, db, mock_http):
     mock_http(lambda _: httpx.Response(200, json=[]))
     response = await client.get(f"{API}/geocode", params={"q": "Nergensland"})
     assert (response.status_code, response.json()) == (200, [])
@@ -219,7 +196,7 @@ def _timeout(request: httpx.Request) -> httpx.Response:
     [lambda _: httpx.Response(503, text="down"), lambda _: httpx.Response(200, text="not json"), _timeout],
     ids=["503", "no-json", "timeout"],
 )
-async def test_geocode_failure_is_502(client, handler):
+async def test_geocode_failure_is_502(client, handler, mock_http):
     mock_http(handler)
     response = await client.get(f"{API}/geocode", params={"q": "Domplein"})
     assert response.status_code == 502

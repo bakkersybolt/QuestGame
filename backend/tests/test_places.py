@@ -4,41 +4,14 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
-from app.main import app
 from app.models.play_area import Place
 from app.schemas.play_area import PlaceKind
 from app.services import play_area as service
-from app.services.geocoding import get_http_client
 from app.services.osm_places import OsmPlace
 from tests.factories import OVERPASS_SAMPLE, POINT_INSIDE, POINT_OUTSIDE, make_place, make_play_area
 
 API = "/api/v1/play-area"
 OVERPASS_FAILED = "De plekken konden niet worden opgehaald, probeer het later opnieuw"
-
-
-def mock_http(handler) -> list[httpx.Request]:
-    seen: list[httpx.Request] = []
-
-    def recording(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return handler(request)
-
-    async def override():
-        async with httpx.AsyncClient(transport=httpx.MockTransport(recording)) as http:
-            yield http
-
-    app.dependency_overrides[get_http_client] = override
-    return seen
-
-
-def _offline(request: httpx.Request) -> httpx.Response:
-    raise AssertionError(f"unexpected request to {request.url}")
-
-
-@pytest.fixture(autouse=True)
-def offline():
-    """No test goes online; a test that needs Overpass installs its own mock."""
-    mock_http(_offline)
 
 
 def overpass(data=OVERPASS_SAMPLE):
@@ -52,7 +25,7 @@ async def count_places(db) -> int:
 # --- POST /play-area/places/fetch-osm -----------------------------------------------------------------
 
 
-async def test_fetch_osm_adds_the_places_inside(client, db):
+async def test_fetch_osm_adds_the_places_inside(client, db, mock_http):
     await make_play_area(db)
     seen = mock_http(overpass())
     response = await client.post(f"{API}/places/fetch-osm")
@@ -69,7 +42,7 @@ async def test_fetch_osm_adds_the_places_inside(client, db):
     assert len(seen) == 1
 
 
-async def test_fetch_osm_again_adds_no_duplicates_and_keeps_changes(client, db):
+async def test_fetch_osm_again_adds_no_duplicates_and_keeps_changes(client, db, mock_http):
     play_area = await make_play_area(db)
     own = await make_place(db, play_area, name="Eigen boom")
     mock_http(overpass())
@@ -86,7 +59,7 @@ async def test_fetch_osm_again_adds_no_duplicates_and_keeps_changes(client, db):
     assert own.id in {p["id"] for p in second["places"]}
 
 
-async def test_fetch_osm_adds_only_the_new_ones(client, db):
+async def test_fetch_osm_adds_only_the_new_ones(client, db, mock_http):
     play_area = await make_play_area(db)
     await make_place(db, play_area, name="Al bekend", kind="bench", source="osm", osm_id="node/2001")
     mock_http(overpass())
@@ -95,7 +68,7 @@ async def test_fetch_osm_adds_only_the_new_ones(client, db):
     assert sorted(p["osm_id"] for p in body["places"]) == ["node/2001", "node/3001", "way/1001"]
 
 
-async def test_fetch_osm_adds_at_most_100(client, db):
+async def test_fetch_osm_adds_at_most_100(client, db, mock_http):
     await make_play_area(db)
     benches = {
         "elements": [
@@ -118,7 +91,7 @@ async def test_fetch_osm_adds_at_most_100(client, db):
     assert await count_places(db) == 130
 
 
-async def test_fetch_osm_without_boundary_is_409_and_does_not_call_overpass(client, db):
+async def test_fetch_osm_without_boundary_is_409_and_does_not_call_overpass(client, db, mock_http):
     await make_play_area(db, boundary=None)
     seen = mock_http(overpass())
     response = await client.post(f"{API}/places/fetch-osm")
@@ -146,7 +119,7 @@ def _timeout(request: httpx.Request) -> httpx.Response:
     ],
     ids=["504", "no-json", "timeout"],
 )
-async def test_fetch_osm_failure_is_502_and_adds_nothing(client, db, handler):
+async def test_fetch_osm_failure_is_502_and_adds_nothing(client, db, handler, mock_http):
     await make_play_area(db)
     mock_http(handler)
     response = await client.post(f"{API}/places/fetch-osm")

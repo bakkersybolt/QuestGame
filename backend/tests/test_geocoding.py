@@ -11,13 +11,6 @@ from app.services.geocoding import ExternalServiceError, RateLimiter, nominatim_
 from tests.factories import NOMINATIM_SAMPLE
 
 
-@pytest.fixture(autouse=True)
-def fresh_limiter():
-    nominatim_limiter.reset()
-    yield
-    nominatim_limiter.reset()
-
-
 def mock_client(handler) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 

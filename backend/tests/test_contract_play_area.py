@@ -8,8 +8,6 @@ Every endpoint needs the session cookie: without it 401 "Log opnieuw in" (error 
 import httpx
 import pytest
 
-from app.main import app
-from app.services.geocoding import get_http_client, nominatim_limiter
 from tests.factories import (
     NOMINATIM_SAMPLE,
     OVERPASS_SAMPLE,
@@ -44,15 +42,8 @@ def _osm_service(request: httpx.Request) -> httpx.Response:
 
 
 @pytest.fixture(autouse=True)
-def offline():
-    async def override():
-        async with httpx.AsyncClient(transport=httpx.MockTransport(_osm_service)) as http:
-            yield http
-
-    nominatim_limiter.reset()
-    app.dependency_overrides[get_http_client] = override
-    yield
-    nominatim_limiter.reset()
+def osm_services(mock_http):
+    mock_http(_osm_service)
 
 
 @pytest.mark.parametrize(

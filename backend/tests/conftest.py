@@ -5,10 +5,11 @@ import os
 # Before the app is imported: the tests never connect to a real broker
 os.environ["MQTT_ENABLED"] = "false"
 
-from collections.abc import AsyncIterator, Iterator  # noqa: E402
+from collections.abc import AsyncIterator, Callable, Iterator  # noqa: E402
 from contextlib import asynccontextmanager  # noqa: E402
 from typing import Any  # noqa: E402
 
+import httpx  # noqa: E402
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
@@ -24,6 +25,7 @@ from app.iot.broker import BrokerUnavailable  # noqa: E402
 from app.iot.hub import Hub  # noqa: E402
 from app.iot.service import get_iot  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.geocoding import get_http_client, nominatim_limiter  # noqa: E402
 
 
 class FakeBroker:
@@ -76,6 +78,48 @@ def iot() -> FakeIot:
     return FakeIot()
 
 
+HttpHandler = Callable[[httpx.Request], httpx.Response]
+
+
+def _offline(request: httpx.Request) -> httpx.Response:
+    raise AssertionError(f"unexpected request to {request.url}")
+
+
+class MockHttp:
+    """The answers of Nominatim and Overpass in a test: `mock_http(handler)` installs a handler and returns
+    the list of requests it receives. Until then every request fails the test (no test goes online)."""
+
+    def __init__(self) -> None:
+        self.handler: HttpHandler = _offline
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, handler: HttpHandler) -> list[httpx.Request]:
+        self.handler = handler
+        self.requests = []
+        return self.requests
+
+    def dispatch(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return self.handler(request)
+
+
+@pytest.fixture(autouse=True)
+def mock_http() -> Iterator[MockHttp]:
+    """`get_http_client` (Nominatim and Overpass) on an `httpx.MockTransport`, in every test; plus a fresh
+    Nominatim rate limiter, so a test never waits for the previous one."""
+    mock = MockHttp()
+
+    async def override() -> AsyncIterator[httpx.AsyncClient]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(mock.dispatch)) as http:
+            yield http
+
+    nominatim_limiter.reset()
+    app.dependency_overrides[get_http_client] = override
+    yield mock
+    app.dependency_overrides.pop(get_http_client, None)
+    nominatim_limiter.reset()
+
+
 TEST_PASSWORD = "test-wachtwoord"
 
 
@@ -101,7 +145,9 @@ async def _http(session_maker, iot) -> AsyncIterator[AsyncClient]:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
             yield http
     finally:
-        app.dependency_overrides.clear()
+        # Only its own overrides: `mock_http` removes its own
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_iot, None)
 
 
 @pytest.fixture
