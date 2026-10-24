@@ -8,6 +8,12 @@ Dit project is gegenereerd met AppCreator CLI. De gekozen stack staat ook in `.a
 - **Hardware:** ESP32 met PlatformIO (Arduino framework, C++), broncode in `firmware/src/`; gekoppeld aan de backend via de MQTT-broker Mosquitto (`mosquitto/`) volgens `contract/messages.json`
 - **Database:** postgres
 
+## Doel & scope
+
+Een quest-game (werknaam QuestGame) voor kinderen van 8 tot 12 jaar die hen zonder telefoon naar buiten stuurt. Binnen geeft een doorlopend AI-verhaal (Claude) een quest. Daarna gaat het spel op slot, en het gaat pas verder als een zelfgebouwde ESP32-controller heeft gemeten dat de quest buiten echt is gedaan. De eerste versie is een proof-of-concept met vier onderdelen: een speelveld tekenen, een quest genereren, de tijd buiten meten en rennen herkennen.
+
+Het volledige ontwerp staat in `.docs/ontwerp/`.
+
 ## Commando's
 
 - Alles starten met gecombineerde logs: `appcreator dev` (of `./dev.sh`)

@@ -1,6 +1,8 @@
 # QuestGame
 
-Dit project is gegenereerd met **AppCreator CLI** en bevat regels en skills voor Claude Code.
+Een quest-game (werknaam QuestGame) voor kinderen van 8 tot 12 jaar die hen zonder telefoon naar buiten stuurt. Binnen schrijft Claude een hoofdstuk van een doorlopend verhaal met een quest; buiten meet een zelfgebouwde ESP32-controller of de quest echt is gedaan, en terug thuis synchroniseert hij en gaat het verhaal verder. De eerste versie is een proof-of-concept: een speelveld tekenen met plekken uit OpenStreetMap, een quest laten genereren, meten hoelang de speler buiten was en rennen herkennen. Het ontwerp staat in [`.docs/ontwerp/`](.docs/ontwerp/README.md), de bouwvolgorde in [`.docs/sprints/overzicht.md`](.docs/sprints/overzicht.md).
+
+Gegenereerd met **AppCreator CLI**; bevat regels en skills voor Claude Code.
 
 ## 🚀 Snelle Start
 

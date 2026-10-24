@@ -1,0 +1,120 @@
+# Schermen
+
+Elk scherm heeft een nummer (#1, #2, ...), zodat het bouwplan en de sprintverslagen ernaar kunnen verwijzen.
+
+Er zijn twee soorten schermen: die voor de **speler** (groot, verhalend en kindvriendelijk) en die voor **beheer** (praktisch). Alle schermen behalve #1 vragen het wachtwoord (zie `05-api-en-toegang.md`).
+
+Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, een foutmelding met de knop "Opnieuw" bij een fout, en een korte melding (toast) bij een geslaagde actie.
+
+## Voor de speler
+
+### #1 Inloggen
+
+- **Route:** `/inloggen`
+- **Doel:** het wachtwoord invullen.
+- **Inhoud:** één wachtwoordveld.
+- **Acties:** "Inloggen" (`POST /auth/login`), daarna naar #2, of naar de pagina die werd opgevraagd.
+- **Toestanden:** bij een fout wachtwoord de melding "Wachtwoord onjuist".
+- **Toegang:** iedereen. Staat de beveiliging lokaal uit, dan wordt dit scherm overgeslagen.
+
+### #2 Avontuur (startscherm)
+
+- **Route:** `/`
+- **Doel:** het huidige hoofdstuk en de quest volgen, van begin tot resultaat.
+- **Inhoud:** het nieuwste hoofdstuk (`GET /chapters`) met de quest, de status van de controller (`GET /devices`) en het laatste rondje bij de quest. Live bijgewerkt via de WebSocket `/devices/stream` (berichten `quest`, `outing` en de apparaatstatus).
+- **Acties en toestanden**, afhankelijk van de stand:
+
+| Stand | Wat de speler ziet | Actie |
+| :--- | :--- | :--- |
+| Nog geen hoofdstuk, of de laatste quest gehaald | Uitnodiging voor een nieuw hoofdstuk | "Nieuw hoofdstuk" (`POST /chapters`); laadanimatie terwijl Claude schrijft (± 10 s) |
+| Quest `open` | Het hoofdstuk en de quest als grote kaart | "Stuur naar controller" (`POST /quests/{id}/send`) |
+| Quest `sent`, geen rondje bezig | "Ga naar buiten!" | |
+| Rondje bezig (controller offline of stukken komen binnen) | "Wachten op controller…" met het tijdstip van het laatste contact | |
+| Rondje berekend, quest gehaald | Het resultaat, bijv. "22 min buiten, 3× gerend ✅" | "Volgend hoofdstuk" |
+| Rondje berekend, quest niet gehaald | Wat er ontbrak | "Opnieuw proberen" (`POST /quests/{id}/send`) |
+
+- **Fouten:** controller offline bij versturen → "De controller is niet verbonden". Claude geeft geen bruikbaar antwoord → "Het verhaal kon niet worden gemaakt, probeer het later opnieuw".
+- **Toegang:** speler en beheerder.
+
+### #3 Verhaal
+
+- **Route:** `/verhaal`
+- **Doel:** eerdere hoofdstukken teruglezen.
+- **Inhoud:** alle hoofdstukken onder elkaar (`GET /chapters`): nummer, titel, het begin van de tekst, en de quest met de status.
+- **Acties:** een klik op een hoofdstuk opent #4.
+- **Toestanden:** leeg → "Je avontuur moet nog beginnen" met een link naar #2.
+- **Toegang:** speler en beheerder.
+
+### #4 Hoofdstuk
+
+- **Route:** `/verhaal/:id`
+- **Doel:** één hoofdstuk lezen, met wat de speler ervoor deed.
+- **Inhoud:** titel, tekst, de quest (instructie en type) en de pogingen met hun resultaat (`GET /chapters/{id}`).
+- **Acties:** een klik op een poging opent #7.
+- **Toegang:** speler en beheerder.
+
+## Voor beheer
+
+### #5 Speelveld
+
+- **Route:** `/speelveld`
+- **Doel:** de grens van het speelveld tekenen en de plekken beheren (stroom A).
+- **Inhoud:** een kaart (Leaflet met OpenStreetMap-tegels) met de grens en de plekken (`GET /play-area`). Naast of onder de kaart staat de lijst met plekken, elk met soort, bron (OSM of eigen) en een aan/uit-schakelaar.
+- **Acties:**
+  - de grens tekenen of wijzigen en "Opslaan" (`PUT /play-area`);
+  - "Plekken ophalen uit OpenStreetMap" (`POST /play-area/places/fetch-osm`), met daarna de melding "N plekken toegevoegd";
+  - een eigen plek toevoegen met een klik op de kaart en een naam (`POST /play-area/places`);
+  - een plek aan- of uitzetten of hernoemen (`PATCH`), of een eigen plek verwijderen (`DELETE`).
+- **Toestanden:** nog geen grens → de uitleg "Teken eerst je speelveld", met de kaart op het startadres. OSM geeft niets terug → "Geen plekken gevonden; voeg zelf plekken toe".
+- **Toegang:** beheerder.
+
+### #6 Rondjes
+
+- **Route:** `/rondjes`
+- **Doel:** alle rondjes buiten overzien.
+- **Inhoud:** een tabel (`GET /outings`, gepagineerd): datum, duur, tijd buiten, aantal renstukken, de quest en gehaald of niet.
+- **Acties:** een klik op een rij opent #7.
+- **Toestanden:** leeg → "Nog geen rondjes; ga eerst naar buiten met de controller".
+- **Toegang:** beheerder.
+
+### #7 Rondje
+
+- **Route:** `/rondjes/:id`
+- **Doel:** een rondje in detail bekijken. Hiermee worden succescriteria 3 (tijd buiten) en 4 (rennen) gecontroleerd.
+- **Inhoud** (`GET /outings/{id}`):
+  - het resultaat per eis van de quest: gevraagd, gemeten en gehaald;
+  - een tijdlijn per minuut met de activiteit (stil, lopen of rennen) en de buiten-score;
+  - de renstukken met begin en duur.
+- **Acties:** "Opnieuw berekenen" (`POST /outings/{id}/evaluate`).
+- **Toestanden:** status `receiving` → "Stukken komen binnen (N ontvangen)", live bijgewerkt.
+- **Toegang:** beheerder.
+
+### #8 Instellingen
+
+- **Route:** `/instellingen`
+- **Doel:** de gegevens van de speler instellen die Claude in het verhaal gebruikt.
+- **Inhoud:** naam en leeftijd (`GET /player`).
+- **Acties:** "Opslaan" (`PUT /player`).
+- **Toegang:** beheerder.
+
+### #9 Apparaten (bestaat)
+
+- **Route:** `/apparaten`, `/apparaten/:deviceId`
+- **Doel:** de controller beheren, en de herkenning van rennen afstellen.
+- **Nieuw:** een tab **Kalibratie** op de detailpagina. Daar kies je een label (rennen, lopen of stil) en een duur (10–60 s) en start je "Opnemen" (`POST /devices/{id}/recordings`). Daaronder staan de opnames als grafiek, met een download als CSV (`GET /devices/{id}/recordings?format=csv`).
+- **Toestanden:** controller offline → de knop "Opnemen" staat uit, met de uitleg "De controller is niet verbonden".
+- **Toegang:** beheerder.
+
+### Help (bestaat)
+
+- **Route:** `/help`, `/help/:category/:slug`
+- **Doel:** de hulpartikelen voor gebruikers.
+
+## Stromen over de schermen
+
+| Stroom | Schermen |
+| :--- | :--- |
+| A. Speelveld tekenen | #5 |
+| B. Hoofdstuk en quest maken | #2 (terug te lezen in #3 en #4) |
+| C. Buiten spelen en terugkomen | #2, met de details in #6 en #7 |
+| Kalibratie van rennen | #9 |
