@@ -77,7 +77,7 @@ Alle afwijkingen zijn bijgewerkt in `.docs/ontwerp/`.
 
 ## Open vragen en todo's
 
-- **Open vraag:** `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md`. Hij blokkeert niets; tijdelijk is optie 1 gekozen.
+- **Open vraag:** `tekstkleur-op-vuurrood-donker-thema` (tijdelijk optie 1) is aan het eind van de sprint beantwoord met optie 2: witte tekst op een dieper rood, plus het token `--brand-primary-ink`. Het besluit staat in het bouwplan onder "Besluiten" en in `.docs/ontwerp/07-navigatie-en-uitstraling.md`; het vraagbestand is verwijderd.
 - **Nieuwe todo's:**
   - `.todos/backend/app/services/http-fout-en-client-naar-gedeelde-plek.md`
   - `.todos/backend/app/services/overpass-traag-uitwijken-of-melden.md`

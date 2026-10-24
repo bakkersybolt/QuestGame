@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 /** Colour tokens as Tailwind classes; the values live in `src/assets/brand/tokens.css`. */
 const SWATCHES = [
   { name: 'primary', class: 'bg-primary text-primary-foreground' },
+  { name: 'primary-ink', class: 'bg-card text-primary-ink' },
   { name: 'secondary', class: 'bg-secondary text-secondary-foreground' },
   { name: 'accent', class: 'bg-accent text-accent-foreground' },
   { name: 'muted', class: 'bg-muted text-muted-foreground' },
@@ -58,7 +59,7 @@ const ITEMS = [
 <template>
   <div class="flex flex-col gap-8" data-testid="voorbeeld-scherm">
     <header class="flex flex-col gap-1">
-      <p class="text-primary text-xs font-semibold tracking-wide uppercase">Voorbeeld</p>
+      <p class="text-primary-ink text-xs font-semibold tracking-wide uppercase">Voorbeeld</p>
       <h1 class="font-heading text-highlight text-3xl font-bold tracking-wide md:text-4xl">Koptekst van een scherm</h1>
       <p class="text-muted-foreground max-w-prose">
         Een gewone alinea in de bodytekst. Zo ziet lopende tekst eruit, met voldoende regelafstand om prettig te lezen.
@@ -101,6 +102,7 @@ const ITEMS = [
         <Button variant="outline">Annuleren</Button>
         <Button variant="ghost">Ghost</Button>
         <Button variant="destructive">Verwijderen</Button>
+        <Button variant="link">Link</Button>
         <Button disabled>Opslaan…</Button>
       </div>
     </section>

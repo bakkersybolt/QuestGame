@@ -121,4 +121,21 @@ describe('design guard', () => {
     expect(flagged('<div class="text-red-500">', 'src/components/ui/badge/Badge.vue')).toBe(false)
     expect(flagged('<div class="text-white">', 'src/views/__tests__/X.spec.ts')).toBe(false)
   })
+
+  it('flags text-primary as a text colour, but allows text-primary-ink, text-primary-foreground and fills', () => {
+    const view = 'src/views/help/SomeView.vue'
+    const flagged = (line: string, rel = view) => violations(rel, line).length > 0
+    expect(flagged('<p class="text-primary text-xs">')).toBe(true)
+    expect(flagged('<a class="hover:text-primary">')).toBe(true)
+    expect(flagged('<p class="text-primary/80">')).toBe(true)
+    expect(flagged(`link: 'text-primary underline-offset-4'`, 'src/components/ui/button/index.ts')).toBe(true)
+    expect(flagged('  color: var(--primary);')).toBe(true)
+    expect(flagged('<p class="text-primary-ink text-xs">')).toBe(false)
+    expect(flagged('<button class="bg-primary text-primary-foreground">')).toBe(false)
+    expect(flagged('<div class="border-primary hover:border-primary/50 ring-primary">')).toBe(false)
+    expect(flagged('  color: var(--primary-ink);')).toBe(false)
+    expect(flagged('  stroke: var(--primary);')).toBe(false)
+    expect(flagged('  background-color: var(--primary);')).toBe(false)
+    expect(flagged('--color-primary: var(--primary);', 'src/assets/index.css')).toBe(false)
+  })
 })
