@@ -22,8 +22,8 @@ erin meedoen, zoals speeltuinen, bankjes en bomen. Plekken haal je op uit OpenSt
 
 ## Plekken ophalen
 
-Kies **Plekken ophalen uit OpenStreetMap**. Je ziet hoeveel plekken erbij zijn gekomen. Opnieuw ophalen voegt alleen
-nieuwe plekken toe. Vindt OpenStreetMap niets, voeg dan zelf plekken toe.
+Kies **Plekken ophalen uit OpenStreetMap**. Dat kan tot een minuut duren. Opnieuw ophalen voegt alleen nieuwe plekken
+toe. Vindt OpenStreetMap niets, voeg dan zelf plekken toe.
 
 ## Plekken uitzetten
 

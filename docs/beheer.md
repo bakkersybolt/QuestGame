@@ -1,7 +1,7 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, beheertaken, onderhoud, database, poorten, problemen, storing]
+trefwoorden: [beheer, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS]
 code:
   - backend/app/
 bijgewerkt: start
@@ -23,6 +23,27 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
 | Apparaat terug naar fabrieksinstellingen | `{"factory_reset":true}` in de seriële monitor | ontwikkelaar |
 | Broker leegmaken (ontwikkeling) | `docker compose down -v`: alle accounts van apparaten zijn weg; stel ze opnieuw in | ontwikkelaar |
+
+## Wachtwoord van de app (`APP_PASSWORD`)
+
+De app staat achter één wachtwoord, zonder accounts. Na inloggen krijgt de browser een sessiecookie dat 30 dagen geldig is.
+
+- **Lokaal:** zet `APP_PASSWORD=<wachtwoord>` in `backend/.env` en herstart de backend. Leeg laten mag alleen met
+  `DEBUG=true`; dan staat het inloggen uit. De tools (`tools/provision_device.py`, `tools/simulate_device.py`) lezen
+  hetzelfde wachtwoord uit de omgeving of uit `backend/.env`, en loggen daarmee zelf in.
+- **Productie:** het wachtwoord staat in het GitHub-secret `APP_SECRETS`. Dat is één secret met regels
+  `KEY=waarde`, die de pipeline (`.github/workflows/deploy.yml`) achter `deploy/app.env` plakt. Zet er een regel
+  `APP_PASSWORD=<wachtwoord>` in, bijvoorbeeld met `gh secret set APP_SECRETS` (de waarde via stdin). Een secret is
+  niet terug te lezen, en `gh secret set` vervangt de hele waarde: neem dus alle bestaande regels opnieuw mee. Het
+  nieuwe wachtwoord geldt pas na de volgende deploy (een push naar `main`).
+- **Ander wachtwoord:** de sleutel van het sessiecookie is afgeleid van het wachtwoord. Na een wijziging is elk
+  bestaand cookie ongeldig, en iedereen moet opnieuw inloggen. Ook een sessie die nog open staat in de browser
+  krijgt dan een 401 en gaat naar het inlogscherm.
+- **Geen wachtwoord in productie:** `deploy/app.env` zet `DEBUG=false`. Zonder `APP_PASSWORD` stopt de backend
+  bij het opstarten met de melding "APP_PASSWORD is leeg terwijl DEBUG uit staat". De container start dan steeds
+  opnieuw en de API is niet bereikbaar. Zet het wachtwoord in `APP_SECRETS` en rol opnieuw uit.
+- **Te vaak fout:** na 10 foute pogingen binnen een minuut (voor alle clients samen) weigert de backend elke
+  poging, ook de goede (429), tot de eerste van die fouten een minuut oud is.
 
 ## Problemen
 
