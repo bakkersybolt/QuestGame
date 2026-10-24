@@ -71,7 +71,7 @@ succescriterium 1 gehaald.
 Alle afwijkingen zijn bijgewerkt in `.docs/ontwerp/`.
 - **`play_areas.boundary` is nullable**, en het speelveld wordt bij het opstarten aangemaakt. Bijgewerkt in `04-datamodel.md`.
 - **API en toegang:** er is een nieuw endpoint `GET /play-area/geocode?q=`. De cookiedetails, de rem voor alle clients samen en de WebSocket die na accepteren sluit met 4401 staan nu beschreven. Bijgewerkt in `05-api-en-toegang.md`.
-- **Tekst op vuurrood in het donkere thema** is nachtblauw in plaats van wit, vanwege het contrast. Er komen extra tokens bij, en succes is in het lichte thema donker goud. Bijgewerkt in `07-navigatie-en-uitstraling.md`; de keuze staat als open vraag.
+- **Vuurrood in het donkere thema** is dieper (`oklch(0.57 0.21 28)`) met witte tekst, en rode tekst gebruikt het nieuwe token `--brand-primary-ink` (`text-primary-ink`); de design-guard verbiedt `text-primary`. Er zijn extra tokens bijgekomen (`highlight`, `on-error`, `element-*`), en succes is in het lichte thema donker goud. Bijgewerkt in `07-navigatie-en-uitstraling.md` (besluit van de gebruiker bij het afsluiten, merge `cafda79`).
 - **Time-outs:** Overpass krijgt 60 s in de backend. De frontend wacht 75 s op het ophalen en 20 s op het zoeken van een adres.
 - **Schermen en stroom A:** de kaart start op het midden van Nederland, en de toestanden van #5 staan erin zoals ze gebouwd zijn. Bijgewerkt in `02-…` en `06-schermen.md`.
 

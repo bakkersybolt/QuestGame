@@ -15,7 +15,7 @@ Vink een plak af als hij gebouwd en getest is, en een sprint als hij op `main` s
 
 De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kiezen.md`). Sprints 1 tot en met 3 werken daarom met de simulator (`tools/simulate_device.py`) en de firmware op het huidige bord, zonder echte sensoren. Sprint 4 begint pas als de hardware er is. Hij hangt alleen af van plak 1 en 7 en mag naar voren als de hardware eerder binnen is: rennen herkennen is het grootste risico van de PoC.
 
-## [ ] Sprint 1: [`sprint-1-basis-speelveld`](sprint-1-basis-speelveld/bouwplan.md)
+## [x] Sprint 1: [`sprint-1-basis-speelveld`](sprint-1-basis-speelveld/bouwplan.md)
 
 - [x] **1. Basis:** de app heeft zijn eigen uitstraling en navigatie en staat achter een wachtwoord.
   - Entiteiten: geen
