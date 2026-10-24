@@ -43,6 +43,24 @@ class Settings(BaseSettings):
     # Log every SQL statement (very busy with devices); for debugging only
     SQL_ECHO: bool = False
 
+    # The one password of the app (no accounts). Empty = no login, allowed only with DEBUG on
+    APP_PASSWORD: str = ""
+
+    # Center of a play area without a boundary yet (the middle of the Netherlands)
+    DEFAULT_CENTER_LAT: float = 52.1326
+    DEFAULT_CENTER_LON: float = 5.2913
+
+    # OpenStreetMap services: address search (Nominatim) and places in the play area (Overpass)
+    NOMINATIM_URL: str = "https://nominatim.openstreetmap.org"
+    OVERPASS_URL: str = "https://overpass-api.de/api/interpreter"
+    # Both services ask for an identifying User-Agent
+    OSM_USER_AGENT: str = "QuestGame/0.1 (+https://aaronbakker.nl)"
+
+    @property
+    def auth_enabled(self) -> bool:
+        """Login is required as soon as a password is set."""
+        return bool(self.APP_PASSWORD)
+
 
 @lru_cache
 def get_settings() -> Settings:

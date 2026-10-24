@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.core.security import SESSION_COOKIE, make_session_token
 from app.iot import contract
 from app.iot.broker import Broker, BrokerUnavailable
 from app.iot.handlers import handle_device_message
@@ -171,7 +172,7 @@ def test_stream_says_hello(iot):
     app.dependency_overrides[get_iot] = lambda: iot
     try:
         # Without `with`: the lifespan (database, broker) does not run
-        http = TestClient(app)
+        http = TestClient(app, cookies={SESSION_COOKIE: make_session_token(settings.APP_PASSWORD)})
         with http.websocket_connect(f"{API}/stream") as ws:
             assert ws.receive_json() == {"type": "hello", "broker_connected": True}
     finally:

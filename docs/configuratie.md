@@ -33,6 +33,11 @@ Elke instelling uit `backend/app/core/config.py` staat hieronder; `backend/tests
 | `MQTT_PUBLIC_URI` | nee | leeg | Brokeradres dat een apparaat krijgt (productie: `wss://<domein>/mqtt`) | nee |
 | `TELEMETRY_KEEP_DAYS` | nee | `30` | Hoe lang metingen bewaard blijven | nee |
 | `SQL_ECHO` | nee | `False` | Elke SQL-opdracht loggen; alleen om te debuggen | nee |
+| `APP_PASSWORD` | ja (productie) | leeg | Het ene wachtwoord van de app. Leeg = geen inloggen, alleen toegestaan met `DEBUG` aan; anders start de backend niet. Productie: via het GitHub-secret `APP_SECRETS` | ja |
+| `DEFAULT_CENTER_LAT`, `DEFAULT_CENTER_LON` | nee | `52.1326`, `5.2913` | Middelpunt van de kaart zolang het speelveld geen grens heeft (midden van Nederland) | nee |
+| `NOMINATIM_URL` | nee | `https://nominatim.openstreetmap.org` | Adres zoeken (OpenStreetMap) | nee |
+| `OVERPASS_URL` | nee | `https://overpass-api.de/api/interpreter` | Plekken ophalen uit OpenStreetMap | nee |
+| `OSM_USER_AGENT` | nee | `QuestGame/0.1 (+https://aaronbakker.nl)` | `User-Agent` naar Nominatim en Overpass | nee |
 
 ## Poorten (`.env` in de projectroot)
 
