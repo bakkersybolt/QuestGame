@@ -27,16 +27,31 @@ MONITOR_PAUSE_FILE = ROOT / "firmware" / ".pio" / "monitor.pause"
 ESP_USB_VENDORS = {0x10C4, 0x1A86, 0x303A, 0x0403}
 
 
-def read_env() -> dict[str, str]:
-    """The root .env (ports, broker account) with the environment on top."""
+def _parse_env(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
-    path = ROOT / ".env"
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             key, sep, value = line.strip().partition("=")
             if sep and key and not key.startswith("#"):
                 values[key.strip()] = value.strip().strip("'\"")
+    return values
+
+
+def read_env() -> dict[str, str]:
+    """The root .env (ports, broker account) with the environment on top."""
+    values = _parse_env(ROOT / ".env")
     return {**values, **{k: v for k, v in os.environ.items() if k in values}}
+
+
+def app_password() -> str:
+    """APP_PASSWORD like the backend reads it: the environment, then backend/.env, then the root .env."""
+    if "APP_PASSWORD" in os.environ:
+        return os.environ["APP_PASSWORD"]
+    for path in (ROOT / "backend" / ".env", ROOT / ".env"):
+        value = _parse_env(path).get("APP_PASSWORD")
+        if value is not None:
+            return value
+    return ""
 
 
 def api_url() -> str:
@@ -71,12 +86,38 @@ def _detail(response: httpx.Response) -> str:
         return response.text or response.reason_phrase
 
 
+# One logged-in client per API address; tests replace the transport (httpx.MockTransport)
+_sessions: dict[str, httpx.Client] = {}
+_transport: httpx.BaseTransport | None = None
+
+
+def _session(api: str) -> httpx.Client:
+    """An HTTP client for the API that carries the session cookie (logs in first if APP_PASSWORD is set)."""
+    if api in _sessions:
+        return _sessions[api]
+    http = httpx.Client(timeout=10, transport=_transport)
+    password = app_password()
+    if password:
+        try:
+            response = http.post(f"{api}/auth/login", json={"password": password})
+        except httpx.ConnectError as error:
+            raise ApiError(f"Backend niet bereikbaar op {api}. Draait `appcreator dev`?") from error
+        if response.status_code >= 400:
+            raise ApiError(
+                f"Inloggen mislukt: {response.status_code} {_detail(response)}. "
+                "Klopt APP_PASSWORD (omgeving of backend/.env)?"
+            )
+    _sessions[api] = http
+    return http
+
+
 def _request(method: str, path: str, api: str, **kwargs: Any) -> dict[str, Any]:
+    http = _session(api)
     deadline = time.monotonic() + BROKER_WAIT_S
     waiting = False
     while True:
         try:
-            response = httpx.request(method, f"{api}{path}", timeout=10, **kwargs)
+            response = http.request(method, f"{api}{path}", **kwargs)
         except httpx.ConnectError as error:
             raise ApiError(f"Backend niet bereikbaar op {api}. Draait `appcreator dev`?") from error
         # 503: the backend has no broker connection (yet); wait for it instead of giving up at once
