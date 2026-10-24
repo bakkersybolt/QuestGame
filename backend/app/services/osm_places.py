@@ -17,7 +17,9 @@ from app.services.geometry import to_shape
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT_S = 30.0
+# A busy Overpass server first queues the query (measured: 24-33 s for a tiny area), and only then runs it
+# (at most `[timeout:25]`). The frontend waits longer than this (`FETCH_OSM_TIMEOUT_MS`).
+TIMEOUT_S = 60.0
 MAX_NAME_LENGTH = 100
 
 # Name of an OSM place without a name: the Dutch label of its kind (the same texts as the frontend)

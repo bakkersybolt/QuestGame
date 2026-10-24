@@ -165,7 +165,7 @@ describe('PlayAreaView', () => {
       api.post.mockResolvedValueOnce({ data: fetchOsmAdded })
       await wrapper.get('[data-testid=play-area-fetch-osm]').trigger('click')
       await settle()
-      expect(api.post).toHaveBeenCalledWith('/play-area/places/fetch-osm')
+      expect(api.post).toHaveBeenCalledWith('/play-area/places/fetch-osm', undefined, expect.anything())
       expect(toast.success).toHaveBeenCalledWith('3 plekken toegevoegd')
       expect(rowIds(wrapper)).toEqual(['place-row-2', 'place-row-1', 'place-row-3'])
       expect(map(wrapper).props('places')).toEqual(fetchOsmAdded.places)

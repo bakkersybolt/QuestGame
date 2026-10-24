@@ -95,6 +95,8 @@ async def test_fetch_posts_the_query_to_overpass():
     assert request.method == "POST"
     assert str(request.url) == settings.OVERPASS_URL
     assert request.headers["User-Agent"] == settings.OSM_USER_AGENT
+    # A busy Overpass first queues the query; 30 s was not enough in practice
+    assert request.extensions["timeout"]["read"] == osm_places.TIMEOUT_S == 60.0
     assert parse_qs(request.content.decode())["data"] == [build_query(square())]
 
 

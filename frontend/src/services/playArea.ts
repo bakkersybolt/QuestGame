@@ -3,6 +3,14 @@ import type { FetchOsmResult, GeocodeResult, Place, PlaceCreate, PlaceUpdate, Pl
 
 /** Calls of `/api/v1/play-area` (see `backend/app/api/v1/endpoints/play_area.py`). */
 
+/**
+ * Longer than the default 10 s of `api`: the backend waits up to 60 s for Overpass (`osm_places.TIMEOUT_S`), and
+ * up to 10 s for Nominatim plus its turn in the rate limit. Otherwise the screen gives up while the backend
+ * still adds the places.
+ */
+export const FETCH_OSM_TIMEOUT_MS = 75_000
+export const GEOCODE_TIMEOUT_MS = 20_000
+
 export async function getPlayArea(): Promise<PlayArea> {
   return (await api.get<PlayArea>('/play-area')).data
 }
@@ -14,12 +22,13 @@ export async function updatePlayArea(update: PlayAreaUpdate): Promise<PlayArea> 
 
 /** At most 5 addresses (Nominatim via the backend); `q` needs at least 3 characters. Stores nothing. */
 export async function geocode(q: string): Promise<GeocodeResult[]> {
-  return (await api.get<GeocodeResult[]>('/play-area/geocode', { params: { q } })).data
+  return (await api.get<GeocodeResult[]>('/play-area/geocode', { params: { q }, timeout: GEOCODE_TIMEOUT_MS })).data
 }
 
 /** Adds the OSM places within the boundary that are not there yet; returns the full new list. */
 export async function fetchOsmPlaces(): Promise<FetchOsmResult> {
-  return (await api.post<FetchOsmResult>('/play-area/places/fetch-osm')).data
+  return (await api.post<FetchOsmResult>('/play-area/places/fetch-osm', undefined, { timeout: FETCH_OSM_TIMEOUT_MS }))
+    .data
 }
 
 export async function createPlace(place: PlaceCreate): Promise<Place> {

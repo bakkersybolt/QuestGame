@@ -35,7 +35,7 @@ describe('AddressSearch', () => {
     vi.advanceTimersByTime(400)
     await flushPromises()
     expect(api.get).toHaveBeenCalledTimes(1)
-    expect(api.get).toHaveBeenCalledWith('/play-area/geocode', { params: { q: 'Dompl' } })
+    expect(api.get).toHaveBeenCalledWith('/play-area/geocode', expect.objectContaining({ params: { q: 'Dompl' } }))
     expect(wrapper.findAll('[data-testid^=address-result-]')).toHaveLength(3)
 
     await wrapper.get('[data-testid=address-result-1]').trigger('click')
