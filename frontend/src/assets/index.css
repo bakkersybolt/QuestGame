@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/nunito';
+@import '@fontsource-variable/cinzel';
 @import './brand/tokens.css';
 
 /*
@@ -19,8 +20,8 @@
 @custom-variant data-vertical (&:where([data-orientation='vertical']));
 
 /*
- * Dark mode only via a `.dark` class (never set by default). Without this line Tailwind would apply the `dark:`
- * classes of components/ui on a dark system preference, against the light-only tokens.
+ * Dark mode via the `.dark` class on <html> (the default; set before the first render by the inline script in
+ * `index.html`, switched by `useTheme`). Not via the system preference: the player chooses in the menu "Beheer".
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -49,14 +50,23 @@
   --warning: var(--brand-warning);
   --warning-foreground: var(--brand-on-warning);
   --destructive: var(--brand-error);
+  --destructive-foreground: var(--brand-on-error);
   --border: var(--brand-hairline);
   --input: var(--brand-hairline);
   --ring: var(--brand-focus-ring);
+  /* App-specific: gold text, and one color per quest type (`run_intervals`, `stand_still`, `be_outside`). */
+  --highlight: var(--brand-highlight);
+  --element-fire: var(--brand-element-fire);
+  --element-fire-foreground: var(--brand-on-element-fire);
+  --element-ice: var(--brand-element-ice);
+  --element-ice-foreground: var(--brand-on-element-ice);
+  --element-nature: var(--brand-element-nature);
+  --element-nature-foreground: var(--brand-on-element-nature);
 }
 
 @theme inline {
   --font-sans: var(--brand-font-sans);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--brand-font-heading);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -80,6 +90,14 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-highlight: var(--highlight);
+  --color-element-fire: var(--element-fire);
+  --color-element-fire-foreground: var(--element-fire-foreground);
+  --color-element-ice: var(--element-ice);
+  --color-element-ice-foreground: var(--element-ice-foreground);
+  --color-element-nature: var(--element-nature);
+  --color-element-nature-foreground: var(--element-nature-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -91,6 +109,13 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+  html {
+    /* Native form controls and scrollbars follow the theme. */
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   h1,
   h2,

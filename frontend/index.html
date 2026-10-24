@@ -1,7 +1,16 @@
 <!doctype html>
-<html lang="">
+<html lang="nl" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Theme before the first render, so the page never flashes white. Dark is the default; the choice is
+      // remembered per browser by `src/composables/useTheme.ts` under the same key.
+      try {
+        if (localStorage.getItem('questgame-theme') === 'light') document.documentElement.classList.remove('dark')
+      } catch {
+        // Storage blocked (private mode): stay dark.
+      }
+    </script>
     <link
       rel="icon"
       href="/favicon.svg"
