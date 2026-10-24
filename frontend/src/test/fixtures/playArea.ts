@@ -21,6 +21,7 @@ export const squareUtrecht: GeoJsonPolygon = {
 
 /** The default center (middle of the Netherlands) of a play area without a boundary. */
 export const defaultCenter = { lat: 52.1326, lon: 5.2913 }
+// The backend sends the centroid unrounded (really 52.09069999999999); rounded here for readability.
 const squareCenter = { lat: 52.0907, lon: 5.12145 }
 
 /** Two OSM places on, two own places (on), one OSM place off; in the order of the backend. */
@@ -107,10 +108,45 @@ export const fetchOsmAdded: FetchOsmResult = {
 /** "Geen plekken gevonden; voeg zelf plekken toe". */
 export const fetchOsmNone: FetchOsmResult = { added: 0, places: [] }
 
+/**
+ * A real answer for "Domplein Utrecht" (fase 3, via the backend): long names, and two results with exactly the
+ * same `display_name` at a different spot. So a list key cannot be the name alone.
+ */
 export const geocodeResults: GeocodeResult[] = [
-  { display_name: 'Domplein, Binnenstad, Utrecht, Nederland', lat: 52.0907374, lon: 5.1214209 },
-  { display_name: 'Domstraat, Binnenstad, Utrecht, Nederland', lat: 52.0912, lon: 5.1203 },
-  { display_name: 'Dompleinbrug, Utrecht, Nederland', lat: 52.0902, lon: 5.1199 },
+  {
+    display_name:
+      'Domplein, Domplein, Neude, Janskerkhof, Binnenstad City- En Winkelgebied, Binnenstad, Utrecht, Nederland, 3512 JE, Nederland',
+    lat: 52.0906186,
+    lon: 5.1217495,
+  },
+  {
+    display_name:
+      'Domplein, Domplein, Neude, Janskerkhof, Binnenstad City- En Winkelgebied, Binnenstad, Utrecht, Nederland, 3512 JE, Nederland',
+    lat: 52.0903656,
+    lon: 5.1217382,
+  },
+  {
+    display_name:
+      'Domplein, Domplein, Neude, Janskerkhof, Binnenstad City- En Winkelgebied, Binnenstad, Utrecht, Nederland, 3512 JC, Nederland',
+    lat: 52.0910551,
+    lon: 5.1219044,
+  },
 ]
 
 export const geocodeEmpty: GeocodeResult[] = []
+
+/**
+ * The `detail` of a 422 as the backend really sends it, per kind (fase 3, checked against a test backend):
+ * - a business rule (outside the boundary, an invalid boundary) is a text, e.g. "Deze plek ligt buiten het
+ *   speelveld" or "Controleer de invoer: <reason>";
+ * - a field error from Pydantic is a list, like this one for an empty name (POST/PUT, and PATCH with `null`).
+ */
+export const nameTooShortDetail = [
+  {
+    type: 'string_too_short',
+    loc: ['body', 'name'],
+    msg: 'String should have at least 1 character',
+    input: '',
+    ctx: { min_length: 1 },
+  },
+]

@@ -43,6 +43,19 @@ describe('AddressSearch', () => {
     expect(wrapper.find('[data-testid=address-results]').exists()).toBe(false)
   })
 
+  it('shows every result, also two with the same name and spot (Nominatim sends such doubles)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    api.get.mockResolvedValueOnce({ data: geocodeResults })
+    api.get.mockResolvedValueOnce({ data: [geocodeResults[1], geocodeResults[1]] })
+    const wrapper = mount(AddressSearch)
+    await type(wrapper, 'Domplein')
+    // Vue only checks keys when it updates a list, so search twice
+    await type(wrapper, 'Domplein Utrecht')
+    expect(wrapper.findAll('[data-testid^=address-result-]')).toHaveLength(2)
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('Duplicate keys')
+    warn.mockRestore()
+  })
+
   it('says when no address was found', async () => {
     api.get.mockResolvedValue({ data: geocodeEmpty })
     const wrapper = mount(AddressSearch)

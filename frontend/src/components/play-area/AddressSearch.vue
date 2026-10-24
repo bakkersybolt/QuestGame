@@ -95,7 +95,7 @@ function choose(result: GeocodeResult): void {
       class="bg-popover text-popover-foreground absolute top-full right-0 left-0 z-20 mt-1 flex flex-col rounded-lg border p-1 shadow-md"
       data-testid="address-results"
     >
-      <li v-for="(result, index) in results" :key="`${result.lat},${result.lon}`">
+      <li v-for="(result, index) in results" :key="`${index}:${result.lat},${result.lon}`">
         <Button
           type="button"
           variant="ghost"

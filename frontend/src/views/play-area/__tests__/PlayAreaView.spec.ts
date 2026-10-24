@@ -10,6 +10,7 @@ import {
   fetchOsmAdded,
   fetchOsmNone,
   geocodeResults,
+  nameTooShortDetail,
   places,
   playAreaBoundaryNoPlaces,
   playAreaEmpty,
@@ -241,6 +242,18 @@ describe('PlayAreaView', () => {
       await typeName('Ver weg')
       expect(body('[data-slot=form-alert]').text()).toBe('Deze plek ligt buiten het speelveld')
       expect(rowIds(wrapper)).toEqual([])
+      wrapper.unmount()
+    })
+
+    it('puts a Pydantic field error of the backend under the name, not above the form', async () => {
+      const wrapper = await mountWith(playAreaBoundaryNoPlaces)
+      await wrapper.get('[data-testid=play-area-add-place]').trigger('click')
+      map(wrapper).vm.$emit('map-click', { lat: ownPlace.lat, lon: ownPlace.lon })
+      await settle()
+      api.post.mockRejectedValueOnce(httpError(422, nameTooShortDetail))
+      await typeName('Hek')
+      expect(body('[data-testid=place-name-dialog]').text()).toContain('Vul dit veld in.')
+      expect(document.body.querySelector('[data-slot=form-alert]')).toBeNull()
       wrapper.unmount()
     })
 
