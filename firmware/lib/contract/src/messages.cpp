@@ -1,0 +1,125 @@
+#include "messages.h"
+
+#include <ArduinoJson.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace contract {
+
+namespace {
+
+size_t finish(JsonDocument& doc, char* buf, size_t size) {
+    if (doc.overflowed()) {
+        return 0;
+    }
+    size_t needed = measureJson(doc);
+    if (needed + 1 > size) {
+        return 0;
+    }
+    return serializeJson(doc, buf, size);
+}
+
+void copyString(char* dst, size_t size, const char* src) {
+    if (size == 0) {
+        return;
+    }
+    strncpy(dst, src ? src : "", size - 1);
+    dst[size - 1] = '\0';
+}
+
+}  // namespace
+
+bool buildTopic(char* buf, size_t size, const char* deviceId, const char* kind) {
+    int n = snprintf(buf, size, "%s/%s/%s", TOPIC_PREFIX, deviceId, kind);
+    return n > 0 && static_cast<size_t>(n) < size;
+}
+
+size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["uptime_ms"] = uptimeMs;
+    JsonObject data = doc["data"].to<JsonObject>();
+    for (size_t i = 0; i < count; i++) {
+        data[items[i].key] = items[i].value;
+    }
+    return finish(doc, buf, size);
+}
+
+size_t buildStatus(char* buf, size_t size, const char* state) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["state"] = state;
+    return finish(doc, buf, size);
+}
+
+size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["firmware"] = firmware;
+    doc["board"] = board;
+    return finish(doc, buf, size);
+}
+
+size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["level"] = LOG_LEVEL_NAMES[static_cast<int>(level)];
+    doc["msg"] = msg;
+    return finish(doc, buf, size);
+}
+
+size_t buildAck(char* buf, size_t size, const char* commandId, bool ok, const char* error) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["id"] = commandId;
+    doc["ok"] = ok;
+    if (!ok && error) {
+        doc["error"] = error;
+    }
+    return finish(doc, buf, size);
+}
+
+ParseResult parseCommand(const char* json, size_t len, Command& out) {
+    memset(&out, 0, sizeof(out));
+    JsonDocument doc;
+    if (deserializeJson(doc, json, len)) {
+        return ParseResult::InvalidJson;
+    }
+    copyString(out.id, sizeof(out.id), doc["id"] | "");
+    copyString(out.name, sizeof(out.name), doc["name"] | "");
+
+    if ((doc["v"] | 0) != VERSION) {
+        return ParseResult::UnsupportedVersion;
+    }
+    if (out.id[0] == '\0') {
+        return ParseResult::InvalidJson;
+    }
+
+    JsonVariant args = doc["args"];
+    if (strcmp(out.name, CMD_BLINK) == 0) {
+        int times = args["times"] | BLINK_TIMES_DEFAULT;
+        if (times < BLINK_TIMES_MIN || times > BLINK_TIMES_MAX) {
+            return ParseResult::InvalidArgs;
+        }
+        out.blinkTimes = times;
+        return ParseResult::Ok;
+    }
+    return ParseResult::UnknownCommand;
+}
+
+const char* errorCode(ParseResult result) {
+    switch (result) {
+        case ParseResult::Ok:
+            return nullptr;
+        case ParseResult::UnsupportedVersion:
+            return ERROR_UNSUPPORTED_VERSION;
+        case ParseResult::UnknownCommand:
+            return ERROR_UNKNOWN_COMMAND;
+        case ParseResult::InvalidJson:
+        case ParseResult::InvalidArgs:
+            return ERROR_INVALID_ARGS;
+    }
+    return ERROR_INVALID_ARGS;
+}
+
+}  // namespace contract

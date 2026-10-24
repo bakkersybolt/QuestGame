@@ -1,0 +1,74 @@
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from app.iot.contract import DEVICE_ID_PATTERN
+
+
+def _as_utc(value: datetime) -> datetime:
+    # SQLite returns times without zone; they are stored in UTC, so say so (the browser shows local time)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
+
+
+class DeviceCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100, description="Naam voor mensen, bijv. 'Kas links'")
+    device_id: str | None = Field(
+        None,
+        pattern=DEVICE_ID_PATTERN,
+        description="Vaste id in de topics; leeg = afgeleid van de naam",
+    )
+
+
+class DeviceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    device_id: str
+    name: str
+    online: bool
+    last_seen_at: UtcDatetime | None
+    firmware: str | None
+    board: str | None
+    created_at: UtcDatetime
+
+
+class DeviceCredentials(BaseModel):
+    """Shown once: the device stores them, the backend does not keep the password."""
+
+    device_id: str
+    mqtt_username: str
+    mqtt_password: str
+    # Broker address for a device; empty in development (tools/provision_device.py uses the laptop's address)
+    mqtt_uri: str
+
+
+class DeviceCreated(DeviceRead):
+    credentials: DeviceCredentials
+
+
+class TelemetryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    received_at: UtcDatetime
+    uptime_ms: int
+    data: dict[str, Any]
+
+
+class CommandCreate(BaseModel):
+    name: str = Field(..., description="Naam van het commando uit contract/messages.json, bijv. 'blink'")
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class CommandRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    args: dict[str, Any]
+    status: str
+    error: str | None
+    created_at: UtcDatetime
+    acked_at: UtcDatetime | None

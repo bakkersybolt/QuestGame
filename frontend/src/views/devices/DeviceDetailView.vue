@@ -1,0 +1,300 @@
+<script setup lang="ts">
+/** Apparaat: live measurements and logs of one device, commands and its broker account. */
+import { ArrowLeft, Info, KeyRound, Send, Trash2 } from '@lucide/vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
+
+import FormAlert from '@/components/common/FormAlert.vue'
+import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
+import DeviceStatusBadge from '@/components/devices/DeviceStatusBadge.vue'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { apiErrorMessage, useApiError } from '@/composables/useApiError'
+import { useDeviceStream } from '@/composables/useDeviceStream'
+import { timeAgo } from '@/lib/time'
+import {
+  deleteDevice,
+  getContract,
+  getDevice,
+  listCommands,
+  listTelemetry,
+  rotateCredentials,
+  sendCommand,
+} from '@/services/devices'
+import type {
+  CommandArg,
+  Contract,
+  Device,
+  DeviceCommand,
+  DeviceCredentials,
+  DeviceEvent,
+  LogLevel,
+  TelemetryPoint,
+} from '@/types/device'
+
+const MAX_LOGS = 100
+
+const route = useRoute()
+const router = useRouter()
+const { showError } = useApiError()
+const deviceId = computed(() => String(route.params.deviceId))
+
+const device = ref<Device | null>(null)
+const latest = ref<TelemetryPoint | null>(null)
+const commands = ref<DeviceCommand[]>([])
+const contract = ref<Contract | null>(null)
+const logs = ref<{ at: string; level: LogLevel; msg: string }[]>([])
+const loading = ref(true)
+const loadError = ref<string | null>(null)
+const credentials = ref<DeviceCredentials | null>(null)
+const confirmDelete = ref(false)
+const busy = ref<string | null>(null)
+
+/** Argument values per command, prefilled with the defaults of the contract. */
+const commandArgs = reactive<Record<string, Record<string, number>>>({})
+
+const COMMAND_STATUS: Record<DeviceCommand['status'], string> = {
+  sent: 'Verstuurd',
+  acked: 'Uitgevoerd',
+  failed: 'Mislukt',
+}
+
+const LOG_CLASS: Record<LogLevel, string> = {
+  debug: 'text-muted-foreground',
+  info: '',
+  warn: 'text-warning',
+  error: 'text-destructive',
+}
+
+function argsOf(name: string): [string, CommandArg][] {
+  return Object.entries(contract.value?.commands[name]?.properties ?? {})
+}
+
+async function load(): Promise<void> {
+  try {
+    const [d, telemetry, cmds, c] = await Promise.all([
+      getDevice(deviceId.value),
+      listTelemetry(deviceId.value, 1),
+      listCommands(deviceId.value),
+      getContract(),
+    ])
+    device.value = d
+    latest.value = telemetry[0] ?? null
+    commands.value = cmds
+    contract.value = c
+    for (const name of Object.keys(c.commands)) {
+      commandArgs[name] = Object.fromEntries(argsOf(name).map(([arg, spec]) => [arg, spec.default ?? 0]))
+    }
+  } catch (error) {
+    loadError.value = apiErrorMessage(error, 'Dit apparaat kon niet worden geladen.')
+  } finally {
+    loading.value = false
+  }
+}
+
+function onEvent(event: DeviceEvent): void {
+  if (event.type === 'hello' || event.device_id !== deviceId.value) return
+  const d = device.value
+  if (!d) return
+  switch (event.type) {
+    case 'telemetry':
+      latest.value = { received_at: event.at, uptime_ms: event.uptime_ms, data: event.data }
+      d.online = true
+      d.last_seen_at = event.at
+      break
+    case 'status':
+      d.online = event.state === 'online'
+      if (d.online) d.last_seen_at = event.at
+      break
+    case 'info':
+      d.firmware = event.firmware
+      d.board = event.board
+      break
+    case 'log':
+      logs.value = [{ at: event.at, level: event.level, msg: event.msg }, ...logs.value].slice(0, MAX_LOGS)
+      break
+    case 'ack': {
+      const command = commands.value.find((c) => c.id === event.command_id)
+      if (command) {
+        command.status = event.ok ? 'acked' : 'failed'
+        command.error = event.error
+        command.acked_at = event.at
+      }
+      if (event.ok) toast.success(`${d.name} heeft ‘${event.name}’ uitgevoerd.`)
+      else toast.error(`${d.name} weigerde ‘${event.name}’ (${event.error ?? 'onbekende fout'}).`)
+      break
+    }
+  }
+}
+
+const { brokerConnected } = useDeviceStream(onEvent)
+
+async function send(name: string): Promise<void> {
+  busy.value = name
+  try {
+    const command = await sendCommand(deviceId.value, name, { ...commandArgs[name] })
+    commands.value = [command, ...commands.value].slice(0, 20)
+  } catch (error) {
+    showError(error, `Het commando ‘${name}’ kon niet worden verstuurd.`, {
+      503: 'De MQTT-broker is niet bereikbaar. Draait appcreator dev?',
+    })
+  } finally {
+    busy.value = null
+  }
+}
+
+async function newPassword(): Promise<void> {
+  busy.value = 'credentials'
+  try {
+    credentials.value = await rotateCredentials(deviceId.value)
+  } catch (error) {
+    showError(error, 'Er kon geen nieuw wachtwoord worden gemaakt.')
+  } finally {
+    busy.value = null
+  }
+}
+
+async function remove(): Promise<void> {
+  busy.value = 'delete'
+  try {
+    await deleteDevice(deviceId.value)
+    toast.success(`Apparaat ‘${device.value?.name}’ verwijderd.`)
+    await router.push({ name: 'devices' })
+  } catch (error) {
+    showError(error, 'Het apparaat kon niet worden verwijderd.')
+  } finally {
+    busy.value = null
+  }
+}
+
+function formatValue(value: unknown): string {
+  return typeof value === 'number' ? value.toLocaleString('nl-NL') : String(value)
+}
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('nl-NL')
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="mx-auto flex max-w-4xl flex-col gap-6 py-2">
+    <RouterLink :to="{ name: 'devices' }" class="text-muted-foreground inline-flex items-center gap-1 text-sm">
+      <ArrowLeft class="size-4" aria-hidden="true" />
+      Apparaten
+    </RouterLink>
+
+    <p v-if="loading" class="text-muted-foreground">Apparaat laden…</p>
+    <FormAlert v-else-if="loadError || !device" data-testid="load-error">{{ loadError }}</FormAlert>
+
+    <template v-else>
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-col gap-1">
+          <h1 class="truncate text-2xl font-bold">{{ device.name }}</h1>
+          <p class="text-muted-foreground text-sm">
+            {{ device.device_id }} · laatst gezien {{ timeAgo(device.last_seen_at) }}
+            <template v-if="device.firmware"> · firmware {{ device.firmware }} ({{ device.board }})</template>
+          </p>
+        </div>
+        <DeviceStatusBadge :online="device.online" />
+      </header>
+
+      <Alert v-if="!brokerConnected">
+        <Info aria-hidden="true" />
+        <AlertTitle>Geen verbinding met de MQTT-broker</AlertTitle>
+        <AlertDescription>Metingen en commando's komen nu niet door. Draait `appcreator dev`?</AlertDescription>
+      </Alert>
+
+      <CredentialsPanel v-if="credentials" :credentials="credentials" @close="credentials = null" />
+
+      <div class="grid gap-6 md:grid-cols-2">
+        <section class="bg-card flex flex-col gap-3 rounded-xl border p-4" data-testid="telemetry">
+          <h2 class="text-lg font-semibold">Laatste meting</h2>
+          <p v-if="!latest" class="text-muted-foreground text-sm">Nog geen metingen ontvangen.</p>
+          <template v-else>
+            <dl class="grid grid-cols-2 gap-2">
+              <div v-for="(value, key) in latest.data" :key="key" class="bg-muted/50 rounded-lg p-2">
+                <dt class="text-muted-foreground text-xs">{{ key }}</dt>
+                <dd class="text-lg font-semibold" :data-testid="`measurement-${key}`">{{ formatValue(value) }}</dd>
+              </div>
+            </dl>
+            <p class="text-muted-foreground text-xs">Ontvangen om {{ formatTime(latest.received_at) }}</p>
+          </template>
+        </section>
+
+        <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+          <h2 class="text-lg font-semibold">Commando's</h2>
+          <div v-for="(_, name) in contract?.commands ?? {}" :key="name" class="flex flex-wrap items-end gap-2">
+            <div v-for="[arg, spec] in argsOf(String(name))" :key="arg" class="flex w-24 flex-col gap-1">
+              <Label :for="`arg-${name}-${arg}`">{{ spec.title ?? arg }}</Label>
+              <Input
+                :id="`arg-${name}-${arg}`"
+                v-model.number="commandArgs[String(name)]![arg]"
+                type="number"
+                :min="spec.minimum"
+                :max="spec.maximum"
+              />
+            </div>
+            <Button :data-testid="`command-${name}`" :disabled="busy !== null" @click="send(String(name))">
+              <Send aria-hidden="true" />
+              {{ name }}
+            </Button>
+          </div>
+          <ul v-if="commands.length" class="flex flex-col gap-1 text-sm">
+            <li v-for="command in commands.slice(0, 5)" :key="command.id" class="flex justify-between gap-2">
+              <span>{{ command.name }} · {{ formatTime(command.created_at) }}</span>
+              <span
+                :data-testid="`command-status-${command.id}`"
+                :class="{
+                  'text-success': command.status === 'acked',
+                  'text-destructive': command.status === 'failed',
+                  'text-muted-foreground': command.status === 'sent',
+                }"
+              >
+                {{ COMMAND_STATUS[command.status] }}<template v-if="command.error"> ({{ command.error }})</template>
+              </span>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+        <h2 class="text-lg font-semibold">Live logs</h2>
+        <p v-if="logs.length === 0" class="text-muted-foreground text-sm">Nog geen logs sinds je dit scherm opende.</p>
+        <ol v-else class="flex max-h-80 flex-col gap-0.5 overflow-y-auto font-mono text-xs" data-testid="logs">
+          <li v-for="(log, i) in logs" :key="i" :class="LOG_CLASS[log.level]">
+            <span class="text-muted-foreground">{{ formatTime(log.at) }}</span> {{ log.level.toUpperCase() }}
+            {{ log.msg }}
+          </li>
+        </ol>
+      </section>
+
+      <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+        <h2 class="text-lg font-semibold">Beheer</h2>
+        <div class="flex flex-wrap gap-2">
+          <Button variant="outline" :disabled="busy !== null" @click="newPassword">
+            <KeyRound aria-hidden="true" />
+            Nieuw wachtwoord
+          </Button>
+          <Button v-if="!confirmDelete" variant="destructive" :disabled="busy !== null" @click="confirmDelete = true">
+            <Trash2 aria-hidden="true" />
+            Verwijderen
+          </Button>
+          <template v-else>
+            <Button variant="destructive" data-testid="confirm-delete" :disabled="busy !== null" @click="remove">
+              Ja, verwijder {{ device.name }}
+            </Button>
+            <Button variant="ghost" @click="confirmDelete = false">Annuleren</Button>
+          </template>
+        </div>
+        <p class="text-muted-foreground text-sm">
+          Een nieuw wachtwoord werkt direct; het oude niet meer. Stel het apparaat daarna opnieuw in.
+        </p>
+      </section>
+    </template>
+  </div>
+</template>

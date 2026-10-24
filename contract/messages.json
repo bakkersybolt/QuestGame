@@ -1,0 +1,31 @@
+{
+  "$comment": "Het contract tussen firmware en backend. Wijzig het alleen met de skill device-koppeling: firmware (firmware/lib/contract/), backend (backend/app/iot/contract.py) en tools/ veranderen mee. backend/tests/test_contract.py controleert dat ze overeenkomen.",
+  "version": 1,
+  "topic_prefix": "devices",
+  "topic_pattern": "devices/{device_id}/{kind}",
+  "topics": {
+    "telemetry": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Metingen, periodiek" },
+    "status": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "online/offline; offline zet de broker via de last will" },
+    "info": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Firmwareversie en board, bij elke verbinding" },
+    "log": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Logregels van het apparaat" },
+    "ack": { "direction": "device_to_backend", "qos": 1, "retain": false, "description": "Antwoord op een commando" },
+    "cmd": { "direction": "backend_to_device", "qos": 1, "retain": false, "description": "Commando voor het apparaat" }
+  },
+  "messages": {
+    "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans)" },
+    "status": { "v": "int", "state": "online | offline" },
+    "info": { "v": "int", "firmware": "string", "board": "string" },
+    "log": { "v": "int", "level": "debug | info | warn | error", "msg": "string" },
+    "ack": { "v": "int", "id": "string (id van het commando)", "ok": "bool", "error": "string, alleen bij ok=false" },
+    "cmd": { "v": "int", "id": "string (uniek per commando)", "name": "string (een van commands)", "args": "object" }
+  },
+  "states": ["online", "offline"],
+  "log_levels": ["debug", "info", "warn", "error"],
+  "commands": {
+    "blink": {
+      "description": "Laat de led knipperen",
+      "args": { "times": { "type": "int", "min": 1, "max": 20, "default": 3 } }
+    }
+  },
+  "errors": ["unknown_command", "invalid_args", "unsupported_version"]
+}

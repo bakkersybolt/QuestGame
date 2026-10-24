@@ -1,0 +1,5 @@
+# Same rules as the backend (the tools run with the backend's virtualenv)
+extend = "../backend/pyproject.toml"
+
+[lint.isort]
+known-first-party = ["app", "devtools"]

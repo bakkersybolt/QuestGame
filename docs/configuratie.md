@@ -1,0 +1,68 @@
+---
+onderwerp: Configuratie
+categorie: configuratie
+trefwoorden: [configuratie, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database]
+code:
+  - backend/app/core/config.py
+  - .env
+  - firmware/platformio.ini
+  - frontend/.env
+bijgewerkt: start
+---
+
+# Configuratie
+
+Elke instelling uit `backend/app/core/config.py` staat hieronder; `backend/tests/test_docs.py` controleert dat. Waarden komen uit de omgeving of uit `backend/.env`.
+
+## Backend (`backend/.env`)
+
+| Variabele | Verplicht | Standaard | Waarvoor | Geheim |
+| :--- | :--- | :--- | :--- | :--- |
+| `APP_NAME` | nee | `QuestGame` | Naam in de API-documentatie | nee |
+| `API_V1_STR` | nee | `/api/v1` | Voorvoegsel van alle routes | nee |
+| `ENVIRONMENT` | nee | `development` | `development` of `production` | nee |
+| `DEBUG` | nee | `True` | Extra foutinformatie; uit in productie | nee |
+| `CORS_ORIGINS` | nee | `["http://localhost:5300"]` | Origins die de API vanuit een browser mogen aanroepen (JSON-lijst) | nee |
+| `DATABASE_URL` | ja | `postgresql+asyncpg://…@localhost:5434/questgame_db` | Verbinding met de database | ja (wachtwoord) |
+| `MQTT_ENABLED` | nee | `True` | Verbinden met de broker bij het starten (uit in de tests) | nee |
+| `MQTT_HOST` | nee | `localhost` | Adres van de broker voor de backend (`mosquitto` in Docker) | nee |
+| `MQTT_PORT` | nee | `1885` | Poort van de broker; lokaal uit `.env` in de projectroot | nee |
+| `MQTT_TLS` | nee | `False` | TLS naar de broker (niet nodig binnen het Docker-netwerk) | nee |
+| `MQTT_ADMIN_USER` | nee | `admin` | Beheeraccount van de backend op de broker | nee |
+| `MQTT_ADMIN_PASSWORD` | ja | uit `.env` | Wachtwoord van dat account; lokaal willekeurig aangemaakt | ja |
+| `MQTT_PUBLIC_URI` | nee | leeg | Brokeradres dat een apparaat krijgt (productie: `wss://<domein>/mqtt`) | nee |
+| `TELEMETRY_KEEP_DAYS` | nee | `30` | Hoe lang metingen bewaard blijven | nee |
+| `SQL_ECHO` | nee | `False` | Elke SQL-opdracht loggen; alleen om te debuggen | nee |
+
+## Poorten (`.env` in de projectroot)
+
+Gelezen door Docker Compose, `dev.sh`, `appcreator dev` en Vite. Zie [Lokaal ontwikkelen](lokaal-ontwikkelen.md#poorten).
+
+| Variabele | Waarvoor |
+| :--- | :--- |
+| `BACKEND_PORT` | Poort van de backend |
+| `FRONTEND_PORT` | Poort van de Vite-devserver |
+| `POSTGRES_PORT` | Hostpoort van de databasecontainer |
+| `MQTT_PORT` | Poort van de broker (Mosquitto), op alle netwerkkaarten zodat een ESP32 hem bereikt |
+| `MQTT_ADMIN_USER`, `MQTT_ADMIN_PASSWORD` | Beheeraccount van de broker; de backend en `appcreator dev` gebruiken het. Geheim |
+| `AGENT_PORT_START` | Eerste poort voor testbackends van agents |
+| `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT` | Poorten voor end-to-end-tests |
+
+## Firmware (`firmware/platformio.ini`)
+
+| Instelling | Waarvoor |
+| :--- | :--- |
+| `BLE_PROVISIONING` | `1` = instellen via BLE (met NimBLE in `lib_deps`) |
+| `TELEMETRY_INTERVAL_MS` | Tijd tussen metingen |
+| `MQTT_DISCOVERY` | `1` in `env:dev`: broker zoeken via mDNS |
+| `REMOTE_LOG_LEVEL` | Laagste logniveau via MQTT: 0 debug … 3 error |
+
+Wifi, broker en account staan niet hier maar in de flash van het apparaat (zie [Firmware](onderdelen/firmware.md)).
+
+## Frontend (`frontend/.env`)
+
+| Variabele | Standaard | Waarvoor |
+| :--- | :--- | :--- |
+| `VITE_PROXY_TARGET` | `http://localhost:<BACKEND_PORT>` | Backend waar de dev-proxy `/api` naartoe stuurt |
+| `VITE_API_URL` | `/api/v1` | Alleen zetten als de API op een ander domein staat |
+| `VITE_APP_VERSION` | `0.1.0` | Versie die de app toont |

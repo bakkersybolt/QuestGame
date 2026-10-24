@@ -1,0 +1,51 @@
+{
+  "generator": "AppCreator CLI",
+  "version": "0.2.0",
+  "app_naam": "QuestGame",
+  "category": "fullstack",
+  "stack": {
+    "backend": "fastapi",
+    "frontend": "vue3",
+    "database": "postgres",
+    "hardware": "esp32"
+  },
+  "skills": [
+    "init-project",
+    "todo-beheer",
+    "python-fastapi",
+    "brainstorm-architect",
+    "feature-builder",
+    "sprint-plan",
+    "open-vragen",
+    "documentatie",
+    "vue-shadcn",
+    "design-system",
+    "esp32-development",
+    "device-koppeling",
+    "hobbyserver-deploy",
+    "test-engineer",
+    "code-reviewer",
+    "database-architect",
+    "docker-devops"
+  ],
+  "assistants": [
+    "claude"
+  ],
+  "ports": {
+    "slot": 2,
+    "backend": 8200,
+    "frontend": 5300,
+    "postgres": 5434,
+    "mqtt": 1885
+  },
+  "features": {
+    "hobbyserver": {
+      "app_name": "questgame",
+      "domain": "aaronbakker.nl",
+      "ssh_host": "hobbyserver",
+      "deploy_key": "~/.ssh/netcup_deploy"
+    }
+  },
+  "created_at": "2026-10-24T17:52:18.827728",
+  "updated_at": "2026-10-24T17:52:18.827734"
+}

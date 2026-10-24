@@ -1,0 +1,59 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import models  # noqa: F401 - Zorgt dat Base.metadata alle entiteiten registreert
+from app.api.v1.router import api_router
+from app.core.config import settings
+from app.db.base import Base
+from app.db.session import engine
+from app.iot.service import iot_service
+
+# Messages of the app itself (broker connection, devices) next to the uvicorn logs
+logging.basicConfig(format="%(levelname)-9s %(name)s: %(message)s")
+logging.getLogger("app").setLevel(logging.INFO)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup logica
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    # Connection to the MQTT broker (devices); reconnects by itself, the app also starts without broker
+    if settings.MQTT_ENABLED:
+        await iot_service.start()
+    yield
+    # Shutdown logica
+    await iot_service.stop()
+    await engine.dispose()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="AI-Ready Backend gegenereerd via AppCreator CLI",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+# CORS Middleware configuratie
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Koppel API v1 routes
+app.include_router(api_router, prefix=settings.API_V1_STR)
+
+
+@app.get("/", summary="Root Index")
+async def root():
+    return {
+        "message": f"Welkom bij {settings.APP_NAME} API!",
+        "docs": "/docs",
+        "health": f"{settings.API_V1_STR}/health",
+    }

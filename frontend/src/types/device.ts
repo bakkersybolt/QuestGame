@@ -1,0 +1,77 @@
+/**
+ * Devices (ESP32's) as the backend returns them (`/api/v1/devices`, `backend/app/schemas/device.py`), and the live
+ * events of `/api/v1/devices/stream` (`backend/app/iot/handlers.py`). The messages themselves are in
+ * `contract/messages.json`.
+ */
+
+export interface Device {
+  device_id: string
+  name: string
+  online: boolean
+  last_seen_at: string | null
+  firmware: string | null
+  board: string | null
+  created_at: string
+}
+
+/** Shown once after creating a device or a new password; the backend does not keep the password. */
+export interface DeviceCredentials {
+  device_id: string
+  mqtt_username: string
+  mqtt_password: string
+  mqtt_uri: string
+}
+
+export interface DeviceCreated extends Device {
+  credentials: DeviceCredentials
+}
+
+export type Measurement = number | string | boolean
+
+export interface TelemetryPoint {
+  received_at: string
+  uptime_ms: number
+  data: Record<string, Measurement>
+}
+
+export type CommandStatus = 'sent' | 'acked' | 'failed'
+
+export interface DeviceCommand {
+  id: string
+  name: string
+  args: Record<string, unknown>
+  status: CommandStatus
+  error: string | null
+  created_at: string
+  acked_at: string | null
+}
+
+/** One argument of a command, as JSON schema (from Pydantic). */
+export interface CommandArg {
+  type?: string
+  title?: string
+  minimum?: number
+  maximum?: number
+  default?: number
+}
+
+/** `/api/v1/contract`: which commands exist and their arguments. */
+export interface Contract {
+  version: number
+  commands: Record<string, { properties?: Record<string, CommandArg> }>
+}
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+
+interface EventBase {
+  device_id: string
+  at: string
+}
+
+export type DeviceEvent =
+  | { type: 'hello'; broker_connected: boolean }
+  | (EventBase & { type: 'telemetry'; uptime_ms: number; data: Record<string, Measurement> })
+  | (EventBase & { type: 'status'; state: 'online' | 'offline' })
+  | (EventBase & { type: 'info'; firmware: string; board: string })
+  | (EventBase & { type: 'log'; level: LogLevel; msg: string })
+  | (EventBase & { type: 'ack'; command_id: string; name: string; ok: boolean; error: string | null })

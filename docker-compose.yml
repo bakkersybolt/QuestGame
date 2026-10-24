@@ -1,0 +1,96 @@
+# Vaste projectnaam: elke checkout en git worktree gebruikt dezelfde containers en volumes.
+# Poorten komen uit de .env in de projectroot (zie `appcreator ports`).
+name: questgame
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: questgame-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: questgame_db
+    ports:
+      - '${POSTGRES_PORT:-5434}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+
+  # MQTT-broker tussen de ESP32's en de backend. Accounts per apparaat beheert de backend (dynamic security).
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    container_name: questgame-mosquitto
+    restart: unless-stopped
+    entrypoint: ['/bin/sh', '/mosquitto/config/entrypoint.sh']
+    environment:
+      MQTT_ADMIN_USER: ${MQTT_ADMIN_USER:-admin}
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:?zet MQTT_ADMIN_PASSWORD in .env}
+    ports:
+      # Op alle netwerkkaarten: de ESP32 in je wifi-netwerk moet de broker kunnen bereiken
+      - '${MQTT_PORT:-1885}:1883'
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/entrypoint.sh:/mosquitto/config/entrypoint.sh:ro
+      - mosquitto_data:/mosquitto/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: questgame-backend
+    restart: unless-stopped
+    ports:
+      - '${BACKEND_PORT:-8200}:8000'
+    environment:
+
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@postgres:5432/questgame_db
+
+      - ENVIRONMENT=development
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+      - MQTT_ADMIN_USER=${MQTT_ADMIN_USER:-admin}
+      - MQTT_ADMIN_PASSWORD=${MQTT_ADMIN_PASSWORD}
+
+      - CORS_ORIGINS=["http://localhost:${FRONTEND_PORT:-5300}"]
+
+    volumes:
+      - ./backend:/app
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+
+
+
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: questgame-frontend
+    restart: unless-stopped
+    ports:
+      - '${FRONTEND_PORT:-5300}:${FRONTEND_PORT:-5300}'
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - FRONTEND_PORT=${FRONTEND_PORT:-5300}
+      # Binnen Docker bereikt de Vite-proxy de backend via de servicenaam
+      - VITE_PROXY_TARGET=http://backend:8000
+
+
+
+volumes:
+  postgres_data:
+  mosquitto_data:
+

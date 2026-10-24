@@ -1,0 +1,197 @@
+#include "mqtt_link.h"
+
+#include <Arduino.h>
+#include <esp_idf_version.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <mqtt_client.h>
+#include <string.h>
+
+#include "certs.h"
+#include "messages.h"
+#include "remote_log.h"
+
+namespace mqtt_link {
+
+namespace {
+
+constexpr size_t MAX_COMMAND_LEN = 512;
+
+struct IncomingCommand {
+    size_t len;
+    char json[MAX_COMMAND_LEN];
+};
+
+esp_mqtt_client_handle_t client = nullptr;
+QueueHandle_t commandQueue = nullptr;
+volatile bool isConnected = false;
+volatile unsigned long disconnectedAt = 0;
+
+// esp-mqtt keeps pointers to these strings: they must live as long as the client
+char uri[128];
+char clientId[48];
+char username[40];
+char password[80];
+char deviceId[40];
+char statusTopic[96];
+char cmdTopic[96];
+char offlinePayload[48];
+
+void onConnected() {
+    isConnected = true;
+    char payload[96];
+    contract::buildStatus(payload, sizeof(payload), contract::STATE_ONLINE);
+    publish(contract::KIND_STATUS, payload, 1, true);
+    contract::buildInfo(payload, sizeof(payload), FIRMWARE_VERSION, BOARD_NAME);
+    publish(contract::KIND_INFO, payload, 1, true);
+    esp_mqtt_client_subscribe(client, cmdTopic, 1);
+    LOG_INFO("MQTT verbonden met %s", uri);
+}
+
+void onData(esp_mqtt_event_handle_t event) {
+    // Only complete, small messages on our own cmd topic; esp-mqtt splits larger ones into chunks
+    if (event->topic_len != static_cast<int>(strlen(cmdTopic)) || strncmp(event->topic, cmdTopic, event->topic_len) != 0) {
+        return;
+    }
+    if (event->current_data_offset != 0 || event->data_len != event->total_data_len ||
+        event->data_len >= static_cast<int>(MAX_COMMAND_LEN)) {
+        Serial.println("[warn] Commando te groot, genegeerd");
+        return;
+    }
+    IncomingCommand cmd;
+    cmd.len = event->data_len;
+    memcpy(cmd.json, event->data, cmd.len);
+    cmd.json[cmd.len] = '\0';
+    if (xQueueSend(commandQueue, &cmd, 0) != pdTRUE) {
+        Serial.println("[warn] Commandowachtrij vol, commando genegeerd");
+    }
+}
+
+void onEvent(void* /*args*/, esp_event_base_t /*base*/, int32_t eventId, void* eventData) {
+    auto event = static_cast<esp_mqtt_event_handle_t>(eventData);
+    switch (static_cast<esp_mqtt_event_id_t>(eventId)) {
+        case MQTT_EVENT_CONNECTED:
+            onConnected();
+            break;
+        case MQTT_EVENT_DISCONNECTED:
+            if (isConnected) {
+                disconnectedAt = millis();
+                Serial.println("[warn] MQTT verbinding verbroken, esp-mqtt probeert opnieuw");
+            }
+            isConnected = false;
+            break;
+        case MQTT_EVENT_DATA:
+            onData(event);
+            break;
+        case MQTT_EVENT_ERROR:
+            // Serial only: publishing a log is impossible without a connection
+            Serial.printf("[warn] MQTT fout (type %d)\n", event->error_handle ? event->error_handle->error_type : -1);
+            break;
+        default:
+            break;
+    }
+}
+
+void copy(char* dst, size_t size, const char* src) {
+    strncpy(dst, src, size - 1);
+    dst[size - 1] = '\0';
+}
+
+}  // namespace
+
+void begin(const DeviceConfig& cfg) {
+    if (client) {
+        return;
+    }
+    copy(uri, sizeof(uri), cfg.mqttUri);
+    copy(username, sizeof(username), cfg.mqttUsername);
+    copy(password, sizeof(password), cfg.mqttPassword);
+    copy(deviceId, sizeof(deviceId), cfg.deviceId);
+    // The broker only lets the device in with its own client id (dynamic security binds it to the account)
+    copy(clientId, sizeof(clientId), cfg.deviceId);
+    contract::buildTopic(statusTopic, sizeof(statusTopic), deviceId, contract::KIND_STATUS);
+    contract::buildTopic(cmdTopic, sizeof(cmdTopic), deviceId, contract::KIND_CMD);
+    contract::buildStatus(offlinePayload, sizeof(offlinePayload), contract::STATE_OFFLINE);
+
+    commandQueue = xQueueCreate(4, sizeof(IncomingCommand));
+    disconnectedAt = millis();
+
+    esp_mqtt_client_config_t config = {};
+#if ESP_IDF_VERSION_MAJOR >= 5
+    config.broker.address.uri = uri;
+    config.broker.verification.certificate = ISRG_ROOT_CERTS;
+    config.credentials.client_id = clientId;
+    config.credentials.username = username;
+    config.credentials.authentication.password = password;
+    config.session.last_will.topic = statusTopic;
+    config.session.last_will.msg = offlinePayload;
+    config.session.last_will.qos = 1;
+    config.session.last_will.retain = 1;
+    config.session.keepalive = 30;
+    config.network.reconnect_timeout_ms = 5000;
+#else
+    config.uri = uri;
+    config.cert_pem = ISRG_ROOT_CERTS;
+    config.client_id = clientId;
+    config.username = username;
+    config.password = password;
+    config.lwt_topic = statusTopic;
+    config.lwt_msg = offlinePayload;
+    config.lwt_qos = 1;
+    config.lwt_retain = 1;
+    config.keepalive = 30;
+    config.reconnect_timeout_ms = 5000;
+#endif
+
+    client = esp_mqtt_client_init(&config);
+    esp_mqtt_client_register_event(client, static_cast<esp_mqtt_event_id_t>(ESP_EVENT_ANY_ID), onEvent, nullptr);
+    esp_mqtt_client_start(client);
+    LOG_INFO("MQTT verbinden met %s als %s...", uri, username);
+}
+
+bool connected() {
+    return isConnected;
+}
+
+unsigned long disconnectedForMs() {
+    return isConnected ? 0 : millis() - disconnectedAt;
+}
+
+bool publish(const char* kind, const char* payload, int qos, bool retain) {
+    if (!client || !isConnected) {
+        return false;
+    }
+    char topic[96];
+    if (!contract::buildTopic(topic, sizeof(topic), deviceId, kind)) {
+        return false;
+    }
+    return esp_mqtt_client_publish(client, topic, payload, 0, qos, retain ? 1 : 0) >= 0;
+}
+
+bool popCommand(char* buf, size_t size, size_t& len) {
+    IncomingCommand cmd;
+    if (!commandQueue || xQueueReceive(commandQueue, &cmd, 0) != pdTRUE || cmd.len >= size) {
+        return false;
+    }
+    memcpy(buf, cmd.json, cmd.len + 1);
+    len = cmd.len;
+    return true;
+}
+
+void useBroker(const char* newUri) {
+    if (!client || strcmp(newUri, uri) == 0) {
+        return;
+    }
+    copy(uri, sizeof(uri), newUri);
+    LOG_INFO("Andere broker gebruiken: %s", uri);
+    esp_mqtt_client_stop(client);
+    esp_mqtt_client_set_uri(client, uri);
+    disconnectedAt = millis();
+    esp_mqtt_client_start(client);
+}
+
+const char* brokerUri() {
+    return uri;
+}
+
+}  // namespace mqtt_link

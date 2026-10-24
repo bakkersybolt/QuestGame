@@ -1,0 +1,79 @@
+"""Processing of messages from devices: store what matters and pass a live event to the frontend."""
+
+import logging
+from datetime import UTC, datetime, timedelta
+
+from pydantic import ValidationError
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.iot import contract
+from app.iot.hub import Hub
+from app.models.device import Command, Device, Telemetry
+
+logger = logging.getLogger(__name__)
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, payload: bytes) -> None:
+    parsed = contract.parse_topic(topic)
+    if parsed is None:
+        return
+    device_id, kind = parsed
+    model = contract.DEVICE_MESSAGES.get(kind)
+    if model is None:
+        return
+
+    device = await session.scalar(select(Device).where(Device.device_id == device_id))
+    if device is None:
+        logger.warning("Bericht van onbekend apparaat '%s' op %s genegeerd", device_id, topic)
+        return
+    try:
+        message = model.model_validate_json(payload)
+    except ValidationError as error:
+        logger.warning("Ongeldig %s-bericht van '%s': %s", kind, device_id, error.errors()[0]["msg"])
+        return
+
+    now = utcnow()
+    event: dict = {"type": kind, "device_id": device_id, "at": now.isoformat()}
+
+    if isinstance(message, contract.Telemetry):
+        session.add(Telemetry(device=device, received_at=now, uptime_ms=message.uptime_ms, data=message.data))
+        device.online = True
+        device.last_seen_at = now
+        event |= {"uptime_ms": message.uptime_ms, "data": message.data}
+    elif isinstance(message, contract.Status):
+        device.online = message.state == contract.STATE_ONLINE
+        if device.online:
+            device.last_seen_at = now
+        event |= {"state": message.state}
+    elif isinstance(message, contract.Info):
+        device.firmware = message.firmware
+        device.board = message.board
+        event |= {"firmware": message.firmware, "board": message.board}
+    elif isinstance(message, contract.Log):
+        # Logs are not stored: they are for watching live (frontend, `appcreator dev`)
+        event |= {"level": message.level, "msg": message.msg}
+    elif isinstance(message, contract.Ack):
+        command = await session.get(Command, message.id)
+        if command is None or command.device_pk != device.id:
+            logger.warning("Ack van '%s' voor onbekend commando %s", device_id, message.id)
+            return
+        command.status = "acked" if message.ok else "failed"
+        command.error = message.error
+        command.acked_at = now
+        event |= {"command_id": command.id, "name": command.name, "ok": message.ok, "error": message.error}
+
+    await session.commit()
+    await hub.publish(event)
+
+
+async def prune_telemetry(session: AsyncSession, keep_days: int) -> int:
+    """Removes measurements older than keep_days; returns the number of removed rows."""
+    cutoff = utcnow() - timedelta(days=keep_days)
+    result = await session.execute(delete(Telemetry).where(Telemetry.received_at < cutoff))
+    await session.commit()
+    return result.rowcount or 0

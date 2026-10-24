@@ -1,0 +1,44 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "contract.h"
+
+// Builds and parses the messages of the contract. Free of Arduino code, so `pio test -e native` tests it
+// on the laptop (test/test_contract/). Every function writes into a buffer of the caller: no heap use.
+
+namespace contract {
+
+/** "devices/<deviceId>/<kind>"; false when the buffer is too small. */
+bool buildTopic(char* buf, size_t size, const char* deviceId, const char* kind);
+
+/** One measurement in a telemetry message, e.g. {"heap", 182340}. */
+struct Measurement {
+    const char* key;
+    double value;
+};
+
+// The build functions return the length of the JSON, or 0 when the buffer is too small.
+size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
+size_t buildStatus(char* buf, size_t size, const char* state);
+size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board);
+size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg);
+size_t buildAck(char* buf, size_t size, const char* commandId, bool ok, const char* error);
+
+/** A command from the backend. Arguments get a field per command (here: blink). */
+struct Command {
+    char id[40];
+    char name[24];
+    int blinkTimes;
+};
+
+enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };
+
+/** Parses a cmd message. With an error, `out.id` is still filled when the message had one (for the ack). */
+ParseResult parseCommand(const char* json, size_t len, Command& out);
+
+/** The error code for an ack; nullptr for Ok. */
+const char* errorCode(ParseResult result);
+
+}  // namespace contract

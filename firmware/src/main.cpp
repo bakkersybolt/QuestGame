@@ -1,0 +1,101 @@
+// Firmware of this app: connects to the broker of the backend and talks the contract in contract/messages.json.
+// Structure (one module per task, all without blocking):
+//   config_store      settings in NVS        serial_console    provisioning over USB
+//   wifi_link         wifi                   ble_provisioning  provisioning over BLE (off by default)
+//   mqtt_link         broker connection      broker_discovery  find the dev broker via mDNS (env:dev)
+//   commands          cmd -> action + ack    status_led        led as status indicator
+//   remote_log        logs to USB and MQTT   lib/contract      messages (tested natively)
+#include <Arduino.h>
+
+#include "ble_provisioning.h"
+#include "broker_discovery.h"
+#include "commands.h"
+#include "config_store.h"
+#include "messages.h"
+#include "mqtt_link.h"
+#include "remote_log.h"
+#include "serial_console.h"
+#include "status_led.h"
+#include "wifi_link.h"
+
+#ifndef BLE_PROVISIONING
+#define BLE_PROVISIONING 0
+#endif
+#ifndef TELEMETRY_INTERVAL_MS
+#define TELEMETRY_INTERVAL_MS 10000
+#endif
+
+namespace {
+
+DeviceConfig config;
+bool configured = false;
+bool mqttStarted = false;
+unsigned long lastTelemetry = 0;
+
+void sendTelemetry() {
+    // Example measurements; replace them with the sensors from the design (.docs/ontwerp/)
+    contract::Measurement items[] = {
+        {"heap", static_cast<double>(ESP.getFreeHeap())},
+        {"rssi", static_cast<double>(wifi_link::rssi())},
+    };
+    char payload[256];
+    if (contract::buildTelemetry(payload, sizeof(payload), millis(), items, sizeof(items) / sizeof(items[0]))) {
+        mqtt_link::publish(contract::KIND_TELEMETRY, payload, 0, false);
+    }
+}
+
+}  // namespace
+
+void setup() {
+    Serial.begin(115200);
+    delay(200);
+    status_led::begin();
+
+    Serial.println();
+    Serial.printf("=== %s firmware %s (%s) ===\n", APP_NAME, FIRMWARE_VERSION, BOARD_NAME);
+
+    configured = config_store::load(config);
+    if (!configured) {
+        status_led::setMode(status_led::Mode::WaitingForSetup);
+        LOG_WARN("Nog niet ingesteld: wacht op tools/provision_device.py (USB)%s",
+                 BLE_PROVISIONING ? " of BLE" : "");
+        ble_provisioning::begin();
+        return;
+    }
+
+    LOG_INFO("Apparaat '%s', broker %s", config.deviceId, config.mqttUri);
+    status_led::setMode(status_led::Mode::Connecting);
+    wifi_link::begin(config.wifiSsid, config.wifiPassword, config.deviceId);
+}
+
+void loop() {
+    serial_console::maintain(config);
+    status_led::update();
+
+    if (!configured) {
+        ble_provisioning::maintain();
+        return;
+    }
+
+    wifi_link::maintain();
+    if (wifi_link::connected() && !mqttStarted) {
+        mqtt_link::begin(config);
+        mqttStarted = true;
+    }
+    broker_discovery::maintain(config);
+
+    status_led::setMode(mqtt_link::connected() ? status_led::Mode::Connected : status_led::Mode::Connecting);
+
+    char command[512];
+    size_t len = 0;
+    while (mqtt_link::popCommand(command, sizeof(command), len)) {
+        commands::handle(command, len);
+    }
+
+    if (mqtt_link::connected() && millis() - lastTelemetry >= TELEMETRY_INTERVAL_MS) {
+        lastTelemetry = millis();
+        sendTelemetry();
+    }
+
+    delay(5);  // let the idle task run; everything else is timer based
+}

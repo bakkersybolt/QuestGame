@@ -1,0 +1,106 @@
+# =============================================================================
+# Productie-compose voor de hobbyserver (gegenereerd door AppCreator). Hoeft NIET aangepast te worden: alle
+# instellingen komen uit deploy/app.env (en de pipeline vult de rest aan).
+#
+# Traefik ziet de labels hieronder en regelt automatisch:
+#   https://<APP_DOMAIN>/api/*  -> backend
+#   https://<APP_DOMAIN>/*      -> frontend
+#   https://www.<APP_DOMAIN>/*  -> doorgestuurd naar https://<APP_DOMAIN>/*
+#   wss://<APP_DOMAIN>/mqtt     -> MQTT-broker (ESP32's, TLS door Traefik op poort 443)
+# inclusief HTTPS-certificaten (ook voor www).
+#
+# Blijvende opslag (overleeft elke deploy, wordt dagelijks geback-upt):
+#   db-data   database
+#   app-data  /data in de backend – zet hier geüploade bestanden e.d. neer
+#             (alles elders in de backend-container is na een deploy weg)
+#             /data/mosquitto: accounts van de apparaten (broker), zo ook in de back-up
+# =============================================================================
+
+name: ${APP_NAME:?}
+
+services:
+  db:
+    # Zelfde hoofdversie als lokaal (docker-compose.yml)
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - internal          # alleen bereikbaar voor de backend, nooit van buitenaf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ${BACKEND_IMAGE:?}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      - app-data:/data    # blijvende bestanden (uploads); leeg als de app niets opslaat
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    networks:
+      - internal
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${APP_NAME}-api.rule=Host(`${APP_DOMAIN}`) && PathPrefix(`/api`)
+      - traefik.http.routers.${APP_NAME}-api.entrypoints=websecure
+      - traefik.http.services.${APP_NAME}-api.loadbalancer.server.port=${BACKEND_PORT:-8000}
+
+  # MQTT-broker. Van buitenaf alleen via Traefik (wss://<APP_DOMAIN>/mqtt, met wachtwoord per apparaat);
+  # de backend praat binnen het netwerk internal op poort 1883.
+  mosquitto:
+    image: ${MOSQUITTO_IMAGE:?}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      MQTT_ADMIN_USER: ${MQTT_ADMIN_USER:-admin}
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:?}
+      MOSQUITTO_DATA_DIR: /data/mosquitto
+    volumes:
+      - app-data:/data    # alleen de submap mosquitto/; zo zitten de accounts in de dagelijkse back-up
+    networks:
+      - internal
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${APP_NAME}-mqtt.rule=Host(`${APP_DOMAIN}`) && PathPrefix(`/mqtt`)
+      - traefik.http.routers.${APP_NAME}-mqtt.entrypoints=websecure
+      - traefik.http.services.${APP_NAME}-mqtt.loadbalancer.server.port=9001
+  frontend:
+    image: ${FRONTEND_IMAGE:?}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${APP_NAME}-web.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.${APP_NAME}-web.entrypoints=websecure
+      - traefik.http.services.${APP_NAME}-web.loadbalancer.server.port=80
+      # www.<APP_DOMAIN> -> <APP_DOMAIN> (permanente doorverwijzing, pad blijft behouden)
+      - traefik.http.routers.${APP_NAME}-www.rule=Host(`www.${APP_DOMAIN}`)
+      - traefik.http.routers.${APP_NAME}-www.entrypoints=websecure
+      - traefik.http.routers.${APP_NAME}-www.middlewares=${APP_NAME}-www-redirect
+      - traefik.http.middlewares.${APP_NAME}-www-redirect.redirectregex.regex=^https://www\.(.*)
+      - traefik.http.middlewares.${APP_NAME}-www-redirect.redirectregex.replacement=https://$${1}
+      - traefik.http.middlewares.${APP_NAME}-www-redirect.redirectregex.permanent=true
+
+networks:
+  internal: {}
+  web:
+    external: true
+
+volumes:
+  db-data:
+  app-data:
