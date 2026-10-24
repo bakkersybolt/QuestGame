@@ -18,6 +18,8 @@ async def test_ensure_creates_one_play_area_without_boundary(db):
         settings.DEFAULT_CENTER_LAT,
         settings.DEFAULT_CENTER_LON,
     )
+    # SQL NULL, not the JSON value null, so `boundary IS NULL` finds it
+    assert await db.scalar(select(PlayArea.id).where(PlayArea.boundary.is_(None))) == play_area.id
     again = await ensure_play_area(db)
     assert again.id == play_area.id
     assert await db.scalar(select(func.count()).select_from(PlayArea)) == 1

@@ -15,7 +15,7 @@ class PlayArea(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     # GeoJSON Polygon (WGS84, [lon, lat]); null = no boundary drawn yet (deviation from the data model)
-    boundary: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    boundary: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     center_lat: Mapped[float] = mapped_column(Float)
     center_lon: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
