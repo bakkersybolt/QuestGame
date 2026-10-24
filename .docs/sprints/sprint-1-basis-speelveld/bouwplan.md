@@ -235,6 +235,62 @@ Sprintbranch op `26d11ef`; backend 107 tests, frontend 121 tests, lint/build/ruf
 - **Nog open**: alle `/play-area`-logica (→ track A), uitstraling/navigatie/inloggen (→ track B), scherm #5
   (→ track C).
 
+## Stand na fase 2 (Uitstraling, speelveld-backend en -scherm) – klaar
+
+Sprintbranch op `b3924e6` (merges `3ccd893` A, `113e2cf` C, `b3924e6` B); backend 220 tests, frontend 196 tests,
+lint/build/ruff groen.
+
+- **Besluiten (track B, tijdelijk; open vraag)**: in het donkere thema is `--brand-primary` `oklch(0.68 0.2 32)`
+  met nachtblauwe tekst erop (`--brand-on-primary`), want wit op rood en rood als tekst halen niet allebei 4,5:1.
+  Licht thema: wit op rood. `--brand-success` is goud in donker, donker goud `oklch(0.5 0.11 75)` in licht.
+  → `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md`.
+- **Backend (track A)**:
+  - `services/geometry.py`: `to_shape`, `validate_boundary` (ValueError met Nederlandse reden; sluit een open
+    ring), `area_m2`, `centroid` → `(lat, lon)`, `contains` (`covers`).
+  - `services/geocoding.py`: `ExternalServiceError`, dependency `get_http_client`/`HttpClient` (ook voor Overpass;
+    in tests overschreven), `RateLimiter` + `nominatim_limiter` (`reset()`), `search_address(q, http)`.
+  - `services/osm_places.py`: `OsmPlace`, `DEFAULT_NAMES`, `TAG_KINDS`, `build_query`, `kind_for`,
+    `parse_elements`, `fetch_places(boundary, http)` (POST, time-out 30 s).
+  - `services/play_area.py`: fouten `NoBoundaryError`, `OutsideBoundaryError`, `PlaceNotFoundError`,
+    `OsmPlaceNotDeletableError`; `sort_places`, `build_place_read(s)`, `build_play_area_read`; `get_play_area`,
+    `update_play_area`, `add_custom_place`, `update_place`, `delete_place`, `merge_osm_places`,
+    `fetch_osm_places(session, http)`.
+  - `endpoints/play_area.py`: alle zeven endpoints af. 422 van PUT: `detail` "Controleer de invoer: <reden>".
+- **API**: alle `/play-area`-endpoints volgens de foutcodetabel.
+- **Frontend (track B)**:
+  - `assets/brand/tokens.css` (`:root` licht, `.dark` donker; nieuw `--brand-highlight`, `--brand-on-error`,
+    `--brand-element-fire/-ice/-nature` + `--brand-on-element-*`, `--brand-font-heading`), `index.css` (Cinzel,
+    Nunito, klassen `text-highlight`, `bg-element-*`, `text-element-*-foreground`, `text-destructive-foreground`).
+  - `index.html`: `class="dark"` + inline-script op `localStorage['questgame-theme']`. `composables/useTheme.ts`
+    (`theme`, `isDark`, `toggle`) op `useStorage`.
+  - `components/layout/AppHeader.vue`, `AdminMenu.vue`, `MobileMenu.vue`, `useNavigation.ts`; testids
+    `nav-admin-menu`, `nav-theme-toggle`, `nav-logout`, `nav-mobile-menu`, `nav-brand`, `nav-<route>`,
+    `nav-admin-<route>`, `nav-mobile-<route>`.
+  - `views/LoginView.vue` (401/429 via `messages`, alleen interne `redirect`), `views/AdventureView.vue`
+    (`adventure-play-area-link`). `HomeView.vue` + spec weg.
+  - `design-guard.json`: `dark:`-regel eruit, regel tegen Tailwind-paletkleuren erin. `design-rules.md` ingevuld.
+- **Frontend (track C)**:
+  - `services/playArea.ts`, `lib/places.ts` (labels, iconen, `canDelete`, `placeCount`, `boundaryToLatLngs`,
+    `latLngsToBoundary`, `sameBoundary`), `composables/usePlayArea.ts` (`PLAY_AREA_MESSAGES` per aanroep/status).
+  - `components/play-area/PlayAreaMap.vue` (async geladen met `defineAsyncComponent`), `PlaceList.vue`,
+    `AddressSearch.vue` (debounce 400 ms), `PlaceNameDialog.vue`, `AddPlaceDialog.vue`.
+  - `views/play-area/PlayAreaView.vue`; extra testids `place-rename-<id>`, `place-delete-<id>`,
+    `place-source-<id>`, `play-area-no-boundary`, `play-area-nothing-found`, `play-area-loading`,
+    `play-area-load-error`, `play-area-retry`.
+- **Gedrag per scherm (#5)**: "Plek toevoegen" en "Plekken ophalen" staan uit zonder opgeslagen grens. "Geen plekken
+  gevonden" alleen bij `added === 0` en een lege lijst; anders een toast "Geen nieuwe plekken gevonden". Een nieuwe
+  eigen plek komt achteraan tot opnieuw laden.
+- **Todo's**: nieuw `.todos/backend/app/services/http-fout-en-client-naar-gedeelde-plek.md`,
+  `.todos/frontend/src/assistant-names-opruimen.md`,
+  `.todos/.claude/skills/vue-shadcn/donker-thema-en-lettertypen-bijwerken.md`.
+- **Open vragen**: nieuw `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md` (blokkeert niet).
+- **Nog open (→ fase 3)**:
+  - `@fontsource-variable/inter` uit `frontend/package.json` halen.
+  - Een eigen geval voor de paletregel in `design-guard.spec.ts`; de testnaam "dark variants" aanpassen.
+  - Een gedeelde fixture `mock_http` in `backend/tests/conftest.py` (nu dubbel in drie testbestanden van track A).
+  - Met de hand: tekenen met Geoman in een echte browser, #5 op 390/1280 px en in beide thema's.
+  - De gekozen tokenwaarden in `.docs/ontwerp/07-navigatie-en-uitstraling.md` (bij het afsluiten).
+
 ## Fase 1 – Fundament (sequentieel)
 
 **Doel**: toegang, datamodel, schema's, endpointstubs, gedeelde frontend-infrastructuur en de uitgangspunten voor
