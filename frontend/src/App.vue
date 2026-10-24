@@ -1,51 +1,28 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRoute, type RouteRecordRaw } from 'vue-router'
+import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 
-import HelpButton from '@/components/help/HelpButton.vue'
+import AppHeader from '@/components/layout/AppHeader.vue'
 import { Toaster } from '@/components/ui/sonner'
-import { APP_NAME } from '@/config'
-import { routes } from '@/router/routes'
+import { useTheme } from '@/composables/useTheme'
 
-/**
- * Screens with `meta.nav` in `src/router/routes.ts` get a link in the header. For now the `player` and `admin`
- * groups (`meta.navGroup`) stand side by side; track B builds the header bar with the gear menu "Beheer".
- */
-const navRoutes = routes.filter((route) => route.meta?.nav)
-const current = useRoute()
+const route = useRoute()
+// The login screen stands on its own, without navigation.
+const showNav = computed(() => route.name !== 'login')
 
-/** Active on the screen itself and on the screens below it (`/apparaten` and `/apparaten/:id`). */
-function isActive(route: RouteRecordRaw): boolean {
-  return current.path === route.path || current.path.startsWith(`${route.path}/`)
-}
+// Keeps the `dark` class on <html> in sync with the remembered choice (dark by default).
+const { isDark } = useTheme()
 </script>
 
 <template>
   <div class="flex min-h-screen flex-col">
-    <header class="flex items-center justify-between gap-4 border-b px-6 py-4">
-      <div class="flex min-w-0 items-center gap-6">
-        <h1 class="text-xl font-bold">
-          <RouterLink :to="{ name: 'home' }">{{ APP_NAME }}</RouterLink>
-        </h1>
-        <nav v-if="navRoutes.length" class="flex gap-4 text-sm">
-          <RouterLink
-            v-for="route in navRoutes"
-            :key="String(route.name)"
-            :to="{ name: route.name }"
-            :class="isActive(route) ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'"
-          >
-            {{ route.meta?.nav }}
-          </RouterLink>
-        </nav>
-      </div>
-      <!-- Help of the current screen (`meta.help` in src/router/routes.ts). -->
-      <HelpButton />
-    </header>
+    <AppHeader v-if="showNav" />
 
-    <main class="flex-1 p-6">
+    <main :class="showNav ? 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6' : 'flex flex-1'">
       <RouterView />
     </main>
 
     <!-- The one toaster of the app: `toast.success(...)` / `useApiError().showError(...)` from any screen. -->
-    <Toaster position="top-center" />
+    <Toaster position="top-center" :theme="isDark ? 'dark' : 'light'" />
   </div>
 </template>

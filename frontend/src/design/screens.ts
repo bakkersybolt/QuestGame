@@ -17,7 +17,8 @@ export const designScreens: DesignScreen[] = [
   {
     key: 'voorbeeld',
     title: 'Voorbeeldscherm',
-    description: 'Kleuren, letters, knoppen, een formulier en meldingen in de huidige uitstraling.',
+    description:
+      'Nacht-rood-goud: kleuren, Cinzel en Nunito, quest-kaarten, knoppen, een formulier en meldingen, in beide thema’s.',
     component: () => import('./screens/VoorbeeldScherm.vue'),
   },
 ]

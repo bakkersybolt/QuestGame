@@ -35,6 +35,17 @@ describe('design sandbox', () => {
     wrapper.unmount()
   })
 
+  it('switches the theme to look at a screen in both themes', async () => {
+    const { wrapper } = await mountView(DesignScreen, '/_ontwerp/voorbeeld')
+    const toggle = wrapper.get('[data-testid="design-theme-toggle"]')
+    const wasDark = document.documentElement.classList.contains('dark')
+    await toggle.trigger('click')
+    expect(document.documentElement.classList.contains('dark')).toBe(!wasDark)
+    await toggle.trigger('click')
+    expect(document.documentElement.classList.contains('dark')).toBe(wasDark)
+    wrapper.unmount()
+  })
+
   it('says so for an unknown screen', async () => {
     const { wrapper } = await mountView(DesignScreen, '/_ontwerp/bestaat-niet')
     expect(wrapper.find('[data-testid="design-not-found"]').exists()).toBe(true)
