@@ -39,7 +39,9 @@ function onClick(event: MouseEvent) {
 
     <article v-if="article" data-testid="help-article" class="flex flex-col gap-4">
       <header class="flex flex-col gap-1">
-        <p class="text-primary text-xs font-semibold tracking-wide uppercase">{{ categoryTitle(article.category) }}</p>
+        <p class="text-primary-ink text-xs font-semibold tracking-wide uppercase">
+          {{ categoryTitle(article.category) }}
+        </p>
         <h1 class="flex items-center gap-3 text-2xl font-bold">
           {{ article.title }}
           <span
@@ -86,7 +88,7 @@ function onClick(event: MouseEvent) {
   color: var(--foreground);
 }
 .help-body :deep(a) {
-  color: var(--primary);
+  color: var(--primary-ink);
   text-decoration: underline;
   text-underline-offset: 4px;
 }

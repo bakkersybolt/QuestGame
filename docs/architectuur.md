@@ -1,11 +1,11 @@
 ---
 onderwerp: Architectuur
 categorie: architectuur
-trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database]
+trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, inloggen]
 code:
   - backend/app/
   - frontend/src/
-bijgewerkt: start
+bijgewerkt: sprint-1
 ---
 
 # Architectuur
@@ -22,11 +22,13 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | Hardware | ESP32, C++ met PlatformIO | `firmware/` |
 | Broker | Mosquitto (MQTT) met dynamic security | `mosquitto/`, `docker-compose.yml` |
 | Contract | Berichten en topics tussen firmware en backend | `contract/messages.json` |
+| Kaart en plekken | Leaflet met Geoman in de browser; Nominatim en Overpass (OpenStreetMap) via de backend | `frontend/src/components/play-area/`, `backend/app/services/` |
 
 1. Alle endpoints staan onder `/api/v1` (`backend/app/api/v1/router.py`); per onderwerp een bestand in `endpoints/`.
-2. Modellen staan in `backend/app/models/`, schema's voor in- en uitvoer in `backend/app/schemas/`.
-3. De frontend praat met de API via `src/services/api.ts`. In ontwikkeling stuurt de Vite-proxy `/api` door naar de backend, dus er is geen CORS nodig.
-4. Types voor de API komen uit de OpenAPI-specificatie (`npm run generate:types` → `src/types/schema.d.ts`).
+2. Modellen staan in `backend/app/models/`, schema's voor in- en uitvoer in `backend/app/schemas/`. De regels zitten in `backend/app/services/`; de endpoints zijn dun en zetten de fouten van een service om naar een statuscode.
+3. Alles behalve `/health` en `/auth/*` staat achter één wachtwoord met een sessiecookie (zie [Inloggen en sessies](onderdelen/inloggen.md)). Bij het opstarten (lifespan in `backend/app/main.py`) controleert de backend die instelling, maakt hij de tabellen aan met `create_all` en zorgt hij dat er één speelveld is.
+4. De frontend praat met de API via `src/services/api.ts`, met het cookie (`withCredentials`). In ontwikkeling stuurt de Vite-proxy `/api` door naar de backend, dus er is geen CORS nodig.
+5. Types voor de API komen uit de OpenAPI-specificatie (`npm run generate:types` → `src/types/schema.d.ts`).
 
 ## Waar in de code
 
@@ -37,9 +39,12 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | Afhankelijkheden voor endpoints | `backend/app/api/deps.py` |
 | Koppeling met de broker | `backend/app/iot/` (zie [Koppeling met de hardware](onderdelen/koppeling.md)) |
 | Routes van de webapp | `frontend/src/router/routes.ts` |
-| Thema en design tokens | `frontend/src/assets/` |
+| Inloggen | `backend/app/core/security.py`, `backend/app/api/deps.py` (zie [Inloggen en sessies](onderdelen/inloggen.md)) |
+| Speelveld en OpenStreetMap | `backend/app/services/` (zie [Speelveld en plekken](onderdelen/speelveld.md)) |
+| Thema, design tokens en menu | `frontend/src/assets/`, `frontend/src/components/layout/` (zie [Uitstraling en navigatie](onderdelen/uitstraling-en-navigatie.md)) |
 
 ## Zie ook
 
 - [Lokaal ontwikkelen](lokaal-ontwikkelen.md)
 - [Configuratie](configuratie.md)
+- Ontwerp en besluiten: `.docs/ontwerp/README.md`

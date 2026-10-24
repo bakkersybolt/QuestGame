@@ -6,13 +6,13 @@ De tabellen `devices`, `telemetry` en `commands` bestaan al (`backend/app/models
 
 ## play_areas
 
-Het speelveld. In de PoC is er één.
+Het speelveld. In de PoC is er één; de backend maakt het bij het opstarten aan als het ontbreekt (naam "Speelveld", nog zonder grens, middelpunt uit `DEFAULT_CENTER_LAT`/`DEFAULT_CENTER_LON`, standaard het midden van Nederland).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | name | string(100) | ja | |
-| boundary | JSON | ja | Veelhoek als GeoJSON `Polygon` (WGS84) |
-| center_lat | float | ja | Middelpunt, voor het centreren van de kaart |
+| boundary | JSON | nee | Veelhoek als GeoJSON `Polygon` (WGS84, `[lon, lat]`, één buitenring, hooguit 25 km²). `null` = nog geen grens getekend (besluit sprint 1) |
+| center_lat | float | ja | Middelpunt, voor het centreren van de kaart; bij opslaan het zwaartepunt van de grens |
 | center_lon | float | ja | |
 
 ## places
@@ -22,12 +22,12 @@ Plekken in het speelveld, uit OpenStreetMap of zelf toegevoegd.
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | play_area_id | FK → play_areas | ja | |
-| name | string(100) | ja | Uit OSM, of zelf gekozen ("de grote eik") |
-| kind | string(32) | ja | `playground`, `bench`, `tree`, `square`, `custom`, … |
+| name | string(100) | ja | Uit OSM, of zelf gekozen ("de grote eik"). Een OSM-plek zonder naam krijgt de Nederlandse naam van zijn soort ("Bankje") |
+| kind | string(32) | ja | Vaste set (`PlaceKind`): `playground`, `bench`, `square`, `park`, `pitch`, `picnic_table`, `fountain`, `tree` (alleen OSM-bomen met een naam) of `custom` (eigen plek) |
 | lat | float | ja | |
 | lon | float | ja | |
 | source | string(8) | ja | `osm` of `custom` |
-| osm_id | string(32) | nee | Uniek per speelveld als gevuld; voorkomt dubbele plekken bij opnieuw ophalen |
+| osm_id | string(32) | nee | `"<type>/<id>"`, bijv. `node/123`. Uniek per speelveld als gevuld; voorkomt dubbele plekken bij opnieuw ophalen |
 | enabled | bool | ja | Standaard `true`. Uit = Claude gebruikt de plek niet; plekken die buiten een nieuwe grens vallen, gaan uit |
 
 ## players

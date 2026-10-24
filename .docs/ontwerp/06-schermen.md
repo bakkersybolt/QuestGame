@@ -14,13 +14,14 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 - **Doel:** het wachtwoord invullen.
 - **Inhoud:** één wachtwoordveld.
 - **Acties:** "Inloggen" (`POST /auth/login`), daarna naar #2, of naar de pagina die werd opgevraagd.
-- **Toestanden:** bij een fout wachtwoord de melding "Wachtwoord onjuist".
+- **Toestanden:** bij een fout wachtwoord de melding "Wachtwoord onjuist"; na 10 foute pogingen binnen een minuut "Te veel pogingen, wacht een minuut". Dit scherm heeft geen navigatie.
 - **Toegang:** iedereen. Staat de beveiliging lokaal uit, dan wordt dit scherm overgeslagen.
 
 ### #2 Avontuur (startscherm)
 
 - **Route:** `/`
 - **Doel:** het huidige hoofdstuk en de quest volgen, van begin tot resultaat.
+- **Stand na sprint 1:** tijdelijk een startscherm in de nieuwe stijl ("Je avontuur begint binnenkort") met de link "Speelveld instellen" naar #5. Het echte scherm komt in sprint 2.
 - **Inhoud:** het nieuwste hoofdstuk (`GET /chapters`) met de quest, de status van de controller (`GET /devices`) en het laatste rondje bij de quest. Live bijgewerkt via de WebSocket `/devices/stream` (berichten `quest`, `outing` en de apparaatstatus).
 - **Acties en toestanden**, afhankelijk van de stand:
 
@@ -61,11 +62,13 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 - **Doel:** de grens van het speelveld tekenen en de plekken beheren (stroom A).
 - **Inhoud:** een kaart (Leaflet met OpenStreetMap-tegels) met de grens en de plekken (`GET /play-area`). Naast of onder de kaart staat de lijst met plekken, elk met soort, bron (OSM of eigen) en een aan/uit-schakelaar.
 - **Acties:**
-  - de grens tekenen of wijzigen en "Opslaan" (`PUT /play-area`);
+  - een adres zoeken boven de kaart (`GET /play-area/geocode?q=`, vanaf 3 tekens); een keuze verplaatst alleen de kaart;
+  - de grens tekenen of wijzigen (Leaflet-Geoman) en "Opslaan" (`PUT /play-area`), alleen zichtbaar bij een gewijzigde grens;
   - "Plekken ophalen uit OpenStreetMap" (`POST /play-area/places/fetch-osm`), met daarna de melding "N plekken toegevoegd";
   - een eigen plek toevoegen met een klik op de kaart en een naam (`POST /play-area/places`);
   - een plek aan- of uitzetten of hernoemen (`PATCH`), of een eigen plek verwijderen (`DELETE`).
-- **Toestanden:** nog geen grens → de uitleg "Teken eerst je speelveld", met de kaart op het startadres. OSM geeft niets terug → "Geen plekken gevonden; voeg zelf plekken toe".
+- **Toestanden:** nog geen grens → de uitleg "Teken eerst je speelveld", met de kaart op het midden van Nederland; "Plek toevoegen" en "Plekken ophalen" staan dan uit. OSM geeft niets terug en de lijst is leeg → "Geen plekken gevonden; voeg zelf plekken toe"; staan er al plekken, dan de toast "Geen nieuwe plekken gevonden". Plekken ophalen kan tot een minuut duren.
+- **Opbouw:** compact; de kaart met de lijst ernaast vanaf 1024 px, eronder op een telefoon.
 - **Toegang:** beheerder.
 
 ### #6 Rondjes

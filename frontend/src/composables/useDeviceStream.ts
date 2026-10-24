@@ -1,8 +1,11 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+import { notifyUnauthorized } from '@/services/api'
 import type { DeviceEvent } from '@/types/device'
 
 const RETRY_MS = 3000
+/** Close code of the backend when the session cookie is missing or expired (`WS_UNAUTHORIZED`). */
+export const WS_UNAUTHORIZED = 4401
 
 /** WebSocket address of the live events, next to the REST API (same host, so the Vite proxy forwards it). */
 export function streamUrl(location: Pick<Location, 'protocol' | 'host'> = window.location): string {
@@ -14,7 +17,8 @@ export function streamUrl(location: Pick<Location, 'protocol' | 'host'> = window
 
 /**
  * Live events of all devices (telemetry, status, info, log, ack) while the component is mounted.
- * Reconnects by itself; `connected` is false while there is no connection, `brokerConnected` false when the
+ * Reconnects by itself, except after close code 4401 (not logged in): then it goes to the login screen.
+ * `connected` is false while there is no connection, `brokerConnected` false when the
  * backend has no connection to the MQTT broker.
  */
 export function useDeviceStream(onEvent: (event: DeviceEvent) => void) {
@@ -39,9 +43,15 @@ export function useDeviceStream(onEvent: (event: DeviceEvent) => void) {
       if (event.type === 'hello') brokerConnected.value = event.broker_connected
       onEvent(event)
     }
-    socket.onclose = () => {
+    socket.onclose = (event: Pick<CloseEvent, 'code'>) => {
       connected.value = false
-      if (!stopped) retry = setTimeout(connect, RETRY_MS)
+      if (stopped) return
+      if (event.code === WS_UNAUTHORIZED) {
+        stopped = true
+        notifyUnauthorized()
+        return
+      }
+      retry = setTimeout(connect, RETRY_MS)
     }
   }
 

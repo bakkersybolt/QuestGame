@@ -15,7 +15,7 @@ Aannames: één speler met één verhaal en één controller. Meerdere spelers, 
 
 ### A. Speelveld tekenen (rol: beheerder, één keer)
 
-1. De beheerder opent "Speelveld" en ziet een kaart (OpenStreetMap), gecentreerd op het eigen adres.
+1. De beheerder opent "Speelveld" en ziet een kaart (OpenStreetMap). Zolang er geen grens is, staat die op het midden van Nederland; hij zoekt zijn adres op en de kaart gaat erheen.
 2. Hij klikt een veelhoek rond bijvoorbeeld de tuin en de straat en slaat die op.
 3. De app haalt de bruikbare plekken binnen de grens op uit OpenStreetMap (speeltuin, bankje, boom, pleintje) en toont ze als punten.
 4. De beheerder zet plekken uit die hij niet wil gebruiken, of voegt een eigen plek toe ("de grote eik").

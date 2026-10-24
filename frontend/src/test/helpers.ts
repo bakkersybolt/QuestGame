@@ -5,6 +5,10 @@ import { defineComponent, h, type Component } from 'vue'
 import { AxiosError, AxiosHeaders } from 'axios'
 
 import { routes } from '@/router/routes'
+import { useAuthStore } from '@/stores/auth'
+import type { AuthStatus } from '@/types'
+
+import { loggedIn } from './fixtures/auth'
 
 // Shared test data builders (`makeItem(overrides)` etc.) go here too, next to these helpers.
 
@@ -35,12 +39,21 @@ export async function settle(): Promise<void> {
   }
 }
 
+/**
+ * Put the auth store of the active pinia in a login state without calling the API (default: logged in).
+ * `mountView` does this for every screen; call it again in `setup` for another state (`authOff`, `authOn`).
+ */
+export function setAuthState(status: AuthStatus = loggedIn): void {
+  useAuthStore().apply(status)
+}
+
 const Stub = defineComponent({ render: () => h('div') })
 
-/** Mount a view at `path` with a memory router (other routes stubbed) and a fresh pinia. */
+/** Mount a view at `path` with a memory router (other routes stubbed), a fresh pinia and a logged-in user. */
 export async function mountView(view: Component, path: string, setup?: () => void) {
   const pinia = createPinia()
   setActivePinia(pinia)
+  setAuthState()
   setup?.()
   const router = createRouter({
     history: createMemoryHistory(),

@@ -16,7 +16,7 @@ export class FakeWebSocket {
 
   onopen: (() => void) | null = null
   onmessage: ((message: { data: string }) => void) | null = null
-  onclose: (() => void) | null = null
+  onclose: ((event: { code: number }) => void) | null = null
   closed = false
 
   constructor(public url: string) {
@@ -31,9 +31,10 @@ export class FakeWebSocket {
     this.onmessage?.({ data: JSON.stringify(event) })
   }
 
-  close(): void {
+  /** Closes the socket; `code` as the server would send it (4401 = not logged in). */
+  close(code = 1000): void {
     this.closed = true
-    this.onclose?.()
+    this.onclose?.({ code })
   }
 }
 

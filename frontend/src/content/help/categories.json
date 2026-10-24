@@ -7,6 +7,10 @@
     {
       "key": "apparaten",
       "title": "Apparaten"
+    },
+    {
+      "key": "speelveld",
+      "title": "Speelveld"
     }
   ]
 }

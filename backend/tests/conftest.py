@@ -5,15 +5,19 @@ import os
 # Before the app is imported: the tests never connect to a real broker
 os.environ["MQTT_ENABLED"] = "false"
 
-from collections.abc import AsyncIterator  # noqa: E402
+from collections.abc import AsyncIterator, Callable, Iterator  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
 from typing import Any  # noqa: E402
 
+import httpx  # noqa: E402
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app import models  # noqa: E402, F401 - registers the tables
+from app.core.config import settings  # noqa: E402
+from app.core.security import login_throttle  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.iot import contract  # noqa: E402
@@ -21,6 +25,7 @@ from app.iot.broker import BrokerUnavailable  # noqa: E402
 from app.iot.hub import Hub  # noqa: E402
 from app.iot.service import get_iot  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.geocoding import get_http_client, nominatim_limiter  # noqa: E402
 
 
 class FakeBroker:
@@ -73,14 +78,97 @@ def iot() -> FakeIot:
     return FakeIot()
 
 
-@pytest.fixture
-async def client(session_maker, iot) -> AsyncIterator[AsyncClient]:
+HttpHandler = Callable[[httpx.Request], httpx.Response]
+
+
+def _offline(request: httpx.Request) -> httpx.Response:
+    raise AssertionError(f"unexpected request to {request.url}")
+
+
+class MockHttp:
+    """The answers of Nominatim and Overpass in a test: `mock_http(handler)` installs a handler and returns
+    the list of requests it receives. Until then every request fails the test (no test goes online)."""
+
+    def __init__(self) -> None:
+        self.handler: HttpHandler = _offline
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, handler: HttpHandler) -> list[httpx.Request]:
+        self.handler = handler
+        self.requests = []
+        return self.requests
+
+    def dispatch(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return self.handler(request)
+
+
+@pytest.fixture(autouse=True)
+def mock_http() -> Iterator[MockHttp]:
+    """`get_http_client` (Nominatim and Overpass) on an `httpx.MockTransport`, in every test; plus a fresh
+    Nominatim rate limiter, so a test never waits for the previous one."""
+    mock = MockHttp()
+
+    async def override() -> AsyncIterator[httpx.AsyncClient]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(mock.dispatch)) as http:
+            yield http
+
+    nominatim_limiter.reset()
+    app.dependency_overrides[get_http_client] = override
+    yield mock
+    app.dependency_overrides.pop(get_http_client, None)
+    nominatim_limiter.reset()
+
+
+TEST_PASSWORD = "test-wachtwoord"
+
+
+@pytest.fixture(autouse=True)
+def auth_on(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """Login is on in every test (a test password), with a fresh login brake."""
+    monkeypatch.setattr(settings, "APP_PASSWORD", TEST_PASSWORD)
+    monkeypatch.setattr(settings, "DEBUG", True)
+    login_throttle.reset()
+    yield TEST_PASSWORD
+    login_throttle.reset()
+
+
+@asynccontextmanager
+async def _http(session_maker, iot) -> AsyncIterator[AsyncClient]:
     async def override_db() -> AsyncIterator[AsyncSession]:
         async with session_maker() as session:
             yield session
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_iot] = lambda: iot
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+            yield http
+    finally:
+        # Only its own overrides: `mock_http` removes its own
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_iot, None)
+
+
+@pytest.fixture
+async def anon_client(session_maker, iot) -> AsyncIterator[AsyncClient]:
+    """Login is on, but this client has no session cookie."""
+    async with _http(session_maker, iot) as http:
         yield http
-    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def client(session_maker, iot) -> AsyncIterator[AsyncClient]:
+    """A logged-in client (login on, session cookie from POST /auth/login)."""
+    async with _http(session_maker, iot) as http:
+        response = await http.post("/api/v1/auth/login", json={"password": TEST_PASSWORD})
+        assert response.status_code == 204, response.text
+        yield http
+
+
+@pytest.fixture
+async def open_client(session_maker, iot, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    """Login off: no APP_PASSWORD with DEBUG on (local development)."""
+    monkeypatch.setattr(settings, "APP_PASSWORD", "")
+    async with _http(session_maker, iot) as http:
+        yield http

@@ -2,10 +2,14 @@
 /** One sandbox screen (`/_ontwerp/:scherm`), in a frame of a chosen width (phone 390 px, desktop 1280 px). */
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, Moon, Sun } from '@lucide/vue'
 
 import { Button } from '@/components/ui/button'
+import { useTheme } from '@/composables/useTheme'
 import { designScreens } from './screens'
+
+// Look at every sandbox screen in both themes (the same switch as in the menu "Beheer").
+const { isDark, toggle } = useTheme()
 
 const route = useRoute()
 const screen = computed(() => designScreens.find((s) => s.key === route.params.scherm))
@@ -39,6 +43,11 @@ const width = ref('100%')
           @click="width = option.value"
         >
           {{ option.label }}
+        </Button>
+        <Button size="sm" variant="outline" data-testid="design-theme-toggle" @click="toggle">
+          <Sun v-if="isDark" aria-hidden="true" />
+          <Moon v-else aria-hidden="true" />
+          {{ isDark ? 'Licht thema' : 'Donker thema' }}
         </Button>
       </div>
     </div>

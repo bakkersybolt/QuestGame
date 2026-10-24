@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 
-from app.api.deps import DbSession
+from app.api.deps import WS_UNAUTHORIZED, DbSession, websocket_authenticated
 from app.core.config import settings
 from app.iot import contract, dynsec
 from app.iot.broker import BrokerUnavailable, DynsecError
@@ -78,8 +78,14 @@ async def get_contract():
 
 @router.websocket("/stream")
 async def stream(websocket: WebSocket, iot: Iot) -> None:
-    """Live events of all devices: telemetry, status, info, log and ack (see contract/messages.json)."""
+    """Live events of all devices: telemetry, status, info, log and ack (see contract/messages.json).
+
+    Without a valid session cookie: accepted and closed at once with 4401 (the browser sees that code).
+    """
     await websocket.accept()
+    if not websocket_authenticated(websocket):
+        await websocket.close(code=WS_UNAUTHORIZED, reason="Log opnieuw in")
+        return
     async with iot.hub.subscribe() as queue:
         try:
             await websocket.send_json({"type": "hello", "broker_connected": iot.broker.connected})

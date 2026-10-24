@@ -14,10 +14,16 @@
       "allow": ["src/assets/*", "src/components/ui/*", "*/__tests__/*", "*.spec.ts"]
     },
     {
-      "pattern": "(?<![\\w-])dark:[\\w\\[-]",
-      "message": "Geen dark:-varianten: de app heeft (nog) geen donker thema. Kies je er een, volg dan de skill design-system.",
+      "pattern": "(?<![\\w-])(?:bg|text|border|ring|outline|fill|stroke|from|via|to|divide|decoration|shadow|caret|placeholder)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3})\\b",
+      "message": "Geen Tailwind-paletkleur zoals bg-blue-500 of text-white: die volgt het thema (donker/licht) niet. Gebruik een thema-klasse (bg-primary, text-highlight, bg-element-ice) of voeg een token toe in tokens.css.",
       "files": ["src/*.vue", "src/*.ts"],
       "allow": ["src/assets/*", "src/components/ui/*", "*/__tests__/*", "*.spec.ts"]
+    },
+    {
+      "pattern": "(?<![\\w-])text-primary(?![\\w-])|(?<![\\w-])color:\\s*var\\(--primary\\)",
+      "message": "Geen text-primary of color: var(--primary) als tekstkleur: in het donkere thema is primary een diep vlakrood dat op de achtergrond niet leesbaar genoeg is. Gebruik text-primary-ink (in CSS var(--primary-ink)) voor rode tekst, en text-primary-foreground voor tekst op een bg-primary-vlak. Geldt ook in src/components/ui/ (de knop- en badgevariant link).",
+      "files": ["src/*.vue", "src/*.ts", "src/*.css"],
+      "allow": ["src/assets/*", "*/__tests__/*", "*.spec.ts"]
     }
   ]
 }

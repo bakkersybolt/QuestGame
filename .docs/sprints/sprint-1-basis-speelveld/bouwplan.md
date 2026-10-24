@@ -139,6 +139,11 @@ genereren, met de hand proberen) wel:
 - **Thema**: donker en licht, standaard donker, met een schakelaar in het beheermenu. De keuze wordt per browser
   onthouden (`useDark` uit `@vueuse/core`, of een eigen composable daarbovenop). De lichte modus gebruikt dezelfde
   `--brand-*`-namen. Beide thema's halen een contrast van minstens 4,5:1.
+- **Vuurrood als vlak en als tekst** (open vraag beantwoord aan het eind van sprint 1, optie 2): in het donkere
+  thema is `--brand-primary` een dieper rood `oklch(0.57 0.21 28)` met witte tekst erop. Rood als tekstkleur is
+  het nieuwe token `--brand-primary-ink` (`text-primary-ink`; donker `oklch(0.7 0.19 32)`, licht gelijk aan
+  primary). `text-primary` als tekstkleur is verboden in `design-guard.json`. Dit vervangt de tijdelijke keuze
+  van track B in "Stand na fase 2". Zie `.docs/ontwerp/07-navigatie-en-uitstraling.md`.
 - **Adres zoeken**: via de backend met het nieuwe endpoint `GET /play-area/geocode?q=` (Nominatim). Zo zet de
   backend een eigen `User-Agent`, houdt hij 1 verzoek per seconde aan en staat het endpoint achter het wachtwoord.
   Het endpoint slaat niets op en verplaatst alleen de kaart. Dit is een aanvulling op `05-api-en-toegang.md`.
@@ -173,6 +178,150 @@ genereren, met de hand proberen) wel:
   oppervlak van hooguit 25 km². "Binnen de grens" betekent `polygon.covers(point)`.
 - **Tools**: `tools/devtools.py` logt in met `APP_PASSWORD` uit de omgeving of `backend/.env`, als dat is ingesteld,
   en stuurt het cookie mee.
+
+## Stand na fase 1 (Fundament) – klaar
+
+Sprintbranch op `26d11ef`; backend 107 tests, frontend 121 tests, lint/build/ruff groen.
+
+- **Besluiten (leider, fase 1)**:
+  - **Foutmeldingen in de frontend**: de regel van `useApiError` blijft: de frontend toont nooit de `detail` van de
+    backend. Schermen geven per aanroep `messages` (status → tekst) mee met de Nederlandse teksten uit de
+    foutcodetabel. Waar één status twee betekenissen heeft (409 bij ophalen vs. verwijderen, 422 bij aanzetten vs.
+    naam), kiest de aanroep de juiste tekst; de naam wordt al in het formulier gecontroleerd.
+  - **WebSocket**: `/devices/stream` accepteert eerst en sluit dan met 4401, want een weigering vóór `accept` komt
+    in de browser aan als 1006. `require_auth` laat WebSocket-verbindingen door; het endpoint controleert zelf
+    (`websocket_authenticated` in `api/deps.py`).
+  - **Inlogrem**: na de 10e fout binnen een minuut wordt ook het goede wachtwoord geweigerd (429).
+  - **Backend onbereikbaar bij `auth.check()`**: `checked` blijft `false`, de guard laat de navigatie door en
+    vraagt het bij de volgende navigatie opnieuw.
+- **Datamodel** (geen Alembic, `create_all`): `backend/app/models/play_area.py` met `PlayArea` (`play_areas`,
+  `boundary` `JSON(none_as_null=True)` nullable) en `Place` (`places`, `UniqueConstraint`
+  `uq_places_play_area_osm_id` op `(play_area_id, osm_id)`, FK `ondelete=CASCADE` + ORM-cascade, geen
+  `passive_deletes`). Async lazy loading van `play_area.places` faalt: gebruik `selectinload`.
+- **Backend**:
+  - `core/config.py`: `APP_PASSWORD`, `DEFAULT_CENTER_LAT/LON`, `NOMINATIM_URL`, `OVERPASS_URL`, `OSM_USER_AGENT`,
+    property `auth_enabled`.
+  - `core/security.py`: `make_session_token`, `verify_session_token`, `check_password`, `LoginThrottle` +
+    `login_throttle`, `SESSION_COOKIE`, `SESSION_MAX_AGE_S`.
+  - `api/deps.py`: `require_auth`, `is_authenticated`, `websocket_authenticated`, `WS_UNAUTHORIZED = 4401`.
+  - `services/play_area_setup.py`: `ensure_play_area(session)` en `check_auth_settings()`, in de lifespan van
+    `main.py` (controle → `create_all` → speelveld).
+  - `schemas/auth.py` (`LoginRequest`, `AuthStatus`) en `schemas/play_area.py` (alle schema's uit fase 1).
+  - `endpoints/play_area.py`: zeven stubs (501) met `responses=`; de Nederlandse `detail`-teksten staan er als
+    constanten (`NO_BOUNDARY`, `OUTSIDE_BOUNDARY`, …) voor track A.
+  - `shapely>=2.0` (2.2.0) in `requirements.txt` en `.venv`.
+  - `tools/devtools.py`: `app_password()` en `_session(api)`; notitie in `tools/README.md`, beheertaak in
+    `docs/beheer.md`.
+- **API**: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` af; `require_auth` op `devices`,
+  `contract_router` en `play_area`. `/play-area/*` geeft 501.
+- **Tests**: `conftest.py` (autouse `auth_on`, `client` ingelogd, `anon_client`, `open_client`), `test_auth.py`
+  (30), `test_contract_play_area.py` (17, eigendom track A), `test_play_area_setup.py` (4), `test_devtools.py`
+  (4), `factories.py` (`make_play_area`, `make_place`, `square()`, `SQUARE_UTRECHT`, `SQUARE_CENTER`,
+  `POINT_INSIDE/OUTSIDE`, `OVERPASS_SAMPLE`, `NOMINATIM_SAMPLE`).
+- **Frontend**:
+  - Afhankelijkheden: `leaflet`, `@types/leaflet`, `@geoman-io/leaflet-geoman-free`, `@fontsource-variable/cinzel`,
+    `@fontsource-variable/nunito`. shadcn: `dropdown-menu`, `sheet`, `switch`, `dialog`, `alert-dialog`, `badge`,
+    `skeleton`, `card`.
+  - `stores/auth.ts` (`authenticated`, `authEnabled`, `checked`, `check`, `login`, `logout`, `markLoggedOut`,
+    `apply`); `router/guard.ts` (`authGuard`, `goToLogin`), geregistreerd in `router/index.ts`.
+  - `services/api.ts`: geen JWT meer, `withCredentials: true`, `setUnauthorizedHandler`/`notifyUnauthorized`
+    (de 401-logica zit in `goToLogin`, zo is er geen importcyclus).
+  - `useDeviceStream.ts`: 4401 → niet opnieuw verbinden, `notifyUnauthorized()`.
+  - `routes.ts`: `meta.public`, `meta.navGroup`; routes `home` → `AdventureView`, `login` (`/inloggen`),
+    `play-area` (`/speelveld`). Stubschermen `AdventureView.vue`, `LoginView.vue`,
+    `views/play-area/PlayAreaView.vue`. `HomeView.vue` + spec staan nog (track B haalt ze weg).
+  - Types: `schema.d.ts` gegenereerd; `types/playArea.ts`, `types/auth.ts` via `types/index.ts`.
+  - Fixtures: `test/fixtures/playArea.ts` (`squareUtrecht`, `places`, `playAreaEmpty`, `playAreaBoundaryNoPlaces`,
+    `playAreaWithPlaces`, `fetchOsmAdded`, `fetchOsmNone`, `geocodeResults`, `geocodeEmpty`) en
+    `test/fixtures/auth.ts` (`authOn`, `authOff`, `loggedIn`); `test/helpers.ts`: `setAuthState()`, `mountView`
+    zet standaard "ingelogd".
+  - Hulp: categorie `speelveld`; concepten `aan-de-slag/inloggen.md`, `speelveld/speelveld.md`.
+- **Todo's**: geen. **Open vragen**: geen.
+- **Nog open**: alle `/play-area`-logica (→ track A), uitstraling/navigatie/inloggen (→ track B), scherm #5
+  (→ track C).
+
+## Stand na fase 2 (Uitstraling, speelveld-backend en -scherm) – klaar
+
+Sprintbranch op `b3924e6` (merges `3ccd893` A, `113e2cf` C, `b3924e6` B); backend 220 tests, frontend 196 tests,
+lint/build/ruff groen.
+
+- **Besluiten (track B, tijdelijk; later beantwoord met optie 2, zie "Besluiten" bovenaan)**:
+  in het donkere thema was `--brand-primary` `oklch(0.68 0.2 32)` met nachtblauwe tekst erop (`--brand-on-primary`), want wit op rood en rood als tekst halen niet allebei 4,5:1.
+  Licht thema: wit op rood. `--brand-success` is goud in donker, donker goud `oklch(0.5 0.11 75)` in licht.
+  → `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md`.
+- **Backend (track A)**:
+  - `services/geometry.py`: `to_shape`, `validate_boundary` (ValueError met Nederlandse reden; sluit een open
+    ring), `area_m2`, `centroid` → `(lat, lon)`, `contains` (`covers`).
+  - `services/geocoding.py`: `ExternalServiceError`, dependency `get_http_client`/`HttpClient` (ook voor Overpass;
+    in tests overschreven), `RateLimiter` + `nominatim_limiter` (`reset()`), `search_address(q, http)`.
+  - `services/osm_places.py`: `OsmPlace`, `DEFAULT_NAMES`, `TAG_KINDS`, `build_query`, `kind_for`,
+    `parse_elements`, `fetch_places(boundary, http)` (POST, time-out 30 s).
+  - `services/play_area.py`: fouten `NoBoundaryError`, `OutsideBoundaryError`, `PlaceNotFoundError`,
+    `OsmPlaceNotDeletableError`; `sort_places`, `build_place_read(s)`, `build_play_area_read`; `get_play_area`,
+    `update_play_area`, `add_custom_place`, `update_place`, `delete_place`, `merge_osm_places`,
+    `fetch_osm_places(session, http)`.
+  - `endpoints/play_area.py`: alle zeven endpoints af. 422 van PUT: `detail` "Controleer de invoer: <reden>".
+- **API**: alle `/play-area`-endpoints volgens de foutcodetabel.
+- **Frontend (track B)**:
+  - `assets/brand/tokens.css` (`:root` licht, `.dark` donker; nieuw `--brand-highlight`, `--brand-on-error`,
+    `--brand-element-fire/-ice/-nature` + `--brand-on-element-*`, `--brand-font-heading`), `index.css` (Cinzel,
+    Nunito, klassen `text-highlight`, `bg-element-*`, `text-element-*-foreground`, `text-destructive-foreground`).
+  - `index.html`: `class="dark"` + inline-script op `localStorage['questgame-theme']`. `composables/useTheme.ts`
+    (`theme`, `isDark`, `toggle`) op `useStorage`.
+  - `components/layout/AppHeader.vue`, `AdminMenu.vue`, `MobileMenu.vue`, `useNavigation.ts`; testids
+    `nav-admin-menu`, `nav-theme-toggle`, `nav-logout`, `nav-mobile-menu`, `nav-brand`, `nav-<route>`,
+    `nav-admin-<route>`, `nav-mobile-<route>`.
+  - `views/LoginView.vue` (401/429 via `messages`, alleen interne `redirect`), `views/AdventureView.vue`
+    (`adventure-play-area-link`). `HomeView.vue` + spec weg.
+  - `design-guard.json`: `dark:`-regel eruit, regel tegen Tailwind-paletkleuren erin. `design-rules.md` ingevuld.
+- **Frontend (track C)**:
+  - `services/playArea.ts`, `lib/places.ts` (labels, iconen, `canDelete`, `placeCount`, `boundaryToLatLngs`,
+    `latLngsToBoundary`, `sameBoundary`), `composables/usePlayArea.ts` (`PLAY_AREA_MESSAGES` per aanroep/status).
+  - `components/play-area/PlayAreaMap.vue` (async geladen met `defineAsyncComponent`), `PlaceList.vue`,
+    `AddressSearch.vue` (debounce 400 ms), `PlaceNameDialog.vue`, `AddPlaceDialog.vue`.
+  - `views/play-area/PlayAreaView.vue`; extra testids `place-rename-<id>`, `place-delete-<id>`,
+    `place-source-<id>`, `play-area-no-boundary`, `play-area-nothing-found`, `play-area-loading`,
+    `play-area-load-error`, `play-area-retry`.
+- **Gedrag per scherm (#5)**: "Plek toevoegen" en "Plekken ophalen" staan uit zonder opgeslagen grens. "Geen plekken
+  gevonden" alleen bij `added === 0` en een lege lijst; anders een toast "Geen nieuwe plekken gevonden". Een nieuwe
+  eigen plek komt achteraan tot opnieuw laden.
+- **Todo's**: nieuw `.todos/backend/app/services/http-fout-en-client-naar-gedeelde-plek.md`,
+  `.todos/frontend/src/assistant-names-opruimen.md`,
+  `.todos/.claude/skills/vue-shadcn/donker-thema-en-lettertypen-bijwerken.md`.
+- **Open vragen**: nieuw `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md` (blokkeert niet).
+- **Nog open (→ fase 3)**:
+  - `@fontsource-variable/inter` uit `frontend/package.json` halen.
+  - Een eigen geval voor de paletregel in `design-guard.spec.ts`; de testnaam "dark variants" aanpassen.
+  - Een gedeelde fixture `mock_http` in `backend/tests/conftest.py` (nu dubbel in drie testbestanden van track A).
+  - Met de hand: tekenen met Geoman in een echte browser, #5 op 390/1280 px en in beide thema's.
+  - De gekozen tokenwaarden in `.docs/ontwerp/07-navigatie-en-uitstraling.md` (bij het afsluiten).
+
+## Stand na fase 3 (Integratie) – klaar
+
+Sprintbranch op `25e07ee`; backend 221 tests, frontend 200 tests (3× achter elkaar groen), lint/build/ruff groen.
+
+- **Besluiten (fase 3)**: time-out van Overpass 60 s in de backend (`osm_places.py`); de frontend wacht 75 s op
+  fetch-osm en 20 s op geocode (`services/playArea.ts`). Overpass deed er in de praktijk 24–37 s over.
+- **Backend**: `tests/conftest.py` heeft een gedeelde autouse-fixture `mock_http` (elke test is standaard offline);
+  de teardown van `client` verwijdert alleen zijn eigen overrides. `tests/test_flow_play_area.py` doorloopt stroom A
+  (stap 1–11).
+- **Frontend**: `@fontsource-variable/inter` verwijderd. `AddressSearch.vue` gebruikt de index in de lijstsleutel
+  (Nominatim geeft soms dubbele resultaten). Fixtures `geocodeResults` met echte waarden en `nameTooShortDetail`
+  (Pydantic-422 als lijst; de melding komt onder het veld). `design-guard.spec.ts` heeft een eigen geval voor de
+  paletregel.
+- **Gecontroleerd tegen een echte backend**: de vijf aannames van track C kloppen; het middelpunt komt ongerond terug.
+- **Stroom A in de browser** (headless Chrome, 8210/5310): inloggen → adres zoeken → grens tekenen met Geoman →
+  opslaan → plekken ophalen (4) → aan/uit → eigen plek toevoegen en verwijderen → uitloggen (daarna 401). Kaart in
+  het donkere thema leesbaar, menu's boven de kaart, geen horizontale overflow op 390/1280 px.
+- **Tools**: `devtools` logt in met `APP_PASSWORD`; `simulate_device.py` komt tot `POST /devices` (503 zonder MQTT).
+- **Documentatie**: `docs/beheer.md` sectie `APP_PASSWORD` (lokaal, `APP_SECRETS`, ander wachtwoord, productie zonder
+  wachtwoord, inlogrem); `speelveld/speelveld.md` noemt de duur van het ophalen.
+- **Todo's**: nieuw `.todos/backend/app/services/overpass-traag-uitwijken-of-melden.md`,
+  `.todos/frontend/src/components/play-area/adresresultaten-dubbel-en-lang.md`,
+  `.todos/frontend/src/components/play-area/plekken-met-dezelfde-naam.md`; aangevuld
+  `.todos/frontend/e2e-tests-met-playwright.md`.
+- **Open vragen**: geen nieuwe.
+- **Nog open**: documentatieronde, `07-navigatie-en-uitstraling.md` bijwerken met de gekozen tokens, sprintverslag.
 
 ## Fase 1 – Fundament (sequentieel)
 
