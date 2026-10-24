@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
       // Fail instead of silently moving to another port: proxy and CORS are tied to this one.
       strictPort: true,
       // In a git worktree `node_modules` can be a symlink to the main checkout; allow its real path so
-      // assets such as the Inter font load.
+      // assets such as the Cinzel and Nunito fonts load.
       fs: {
         allow: [searchForWorkspaceRoot(process.cwd()), realpathSync(fileURLToPath(new URL('./node_modules', import.meta.url)))],
       },
