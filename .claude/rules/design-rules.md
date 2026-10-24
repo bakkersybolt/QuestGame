@@ -5,19 +5,45 @@ paths:
 
 # Stijlregels
 
-Deze regels houden elk scherm in dezelfde stijl. De skill `design-system` legt de uitstraling vast en neemt ontwerpen over; werk dit bestand daarbij bij. Staat hieronder nog "nog niet vastgelegd", vraag dan eerst om de uitstraling vast te leggen of houd het neutraal.
+Deze regels houden elk scherm in dezelfde stijl. De skill `design-system` legt de uitstraling vast en neemt ontwerpen over; werk dit bestand daarbij bij.
 
 ## Karakter
 
-Nog niet vastgelegd. Na de ontwerpronde "Navigatie en uitstraling" staat hier in een paar woorden de sfeer (bijv. "rustig en zakelijk", "speels en warm") en voor welk apparaat de app vooral is.
+Een episch avontuur voor kinderen van 8 tot 12, uitnodigend maar niet kinderachtig: dramatische donkere nacht, vuurrood en goud (sfeer LEGO Ninjago), met heldere, ronde kaarten en knoppen (sfeer Pokémon GO). Inspiratie, geen kopie: geen logo's, figuren of namen. Vooral voor een tablet of laptop binnen; alles werkt ook op een telefoon. Bron: `.docs/ontwerp/07-navigatie-en-uitstraling.md`.
 
 ## Kleur en typografie
 
-- Kleuren, hoekradius en lettertype staan alleen in `frontend/src/assets/brand/tokens.css`. `frontend/src/assets/index.css` koppelt ze aan de thema-klassen.
-- Gebruik in componenten alleen thema-klassen: `bg-primary`, `text-primary-foreground`, `bg-card`, `text-muted-foreground`, `bg-success/10`, `text-destructive`, `border-border`.
-- Nooit een vaste kleur in een component: geen hex, geen `bg-[#…]`, geen Tailwind-paletkleur zoals `bg-blue-500`. Mist er een kleur, voeg dan een token toe in `tokens.css` en koppel hem in `index.css`.
-- Groen (`success`) voor gelukt, `warning` voor iets waar de gebruiker nog iets mee moet, `destructive` voor fouten.
-- Eén lettertype (`--brand-font-sans`). Koppen `font-bold` of `font-semibold`, lopende tekst in de standaardgrootte.
+- Kleuren, hoekradius en lettertypen staan alleen in `frontend/src/assets/brand/tokens.css`. `frontend/src/assets/index.css` koppelt ze aan de thema-klassen.
+- **Twee thema's met dezelfde namen:** donker (standaard, klasse `dark` op `<html>`) en licht (`:root`). De keuze zit in het menu **Beheer** (`useTheme`). Elk paar tekst/achtergrond haalt in beide thema's minstens 4,5:1; controleer dat bij elke nieuwe kleur.
+- Gebruik in componenten alleen thema-klassen. Nooit een vaste kleur: geen hex, geen `bg-[#…]`, geen Tailwind-paletkleur (`bg-blue-500`, `text-white`). Mist er een kleur, voeg dan een token toe in `tokens.css` (in `:root` én `.dark`) en koppel hem in `index.css`.
+- `dark:`-varianten mogen, maar alleen als een thema-klasse het echt niet oplost; de tokens wisselen al per thema.
+
+| Klasse | Waarvoor |
+| :--- | :--- |
+| `bg-background`, `bg-card`, `bg-muted` | Achtergrond (nachtpaars-blauw), kaarten, verzonken vlakken |
+| `text-foreground`, `text-muted-foreground` | Tekst (warm wit), gedempte tekst |
+| `bg-primary text-primary-foreground` | Vuurrood: de hoofdactie. In het donkere thema is de tekst erop nachtblauw, in het lichte wit |
+| `bg-accent text-accent-foreground` | Goud als vlak: medaillons, beloningen, gekozen menu-item |
+| `text-highlight` | Goud als tekst: merk, titels, hoofdstukken, het actieve menu-item |
+| `text-success`, `bg-success/10` | Goud (`success`) voor gelukt, zoals "Quest gehaald" |
+| `text-warning` | Iets waar de gebruiker nog iets mee moet |
+| `text-destructive`, `bg-destructive text-destructive-foreground` | Fouten en verwijderen |
+| `bg-element-fire/-ice/-nature` + `text-element-*-foreground` | Kleur per quest-type: vuur `run_intervals`, ijs `stand_still`, natuur (jade) `be_outside`. Alleen voor quests; jade is nergens anders voor |
+
+- **Lettertypen:** Cinzel (`font-heading`) voor koppen, hoofdstuktitels, het merk en grote knoppen, vet en met `tracking-wide`. Nunito (`font-sans`, standaard) voor alle lopende tekst. Geen ander lettertype.
+- **Vormen:** ronde hoeken vanaf `--brand-radius: 1rem` (`rounded-lg` en groter; spelerkaarten `rounded-2xl`/`rounded-3xl`), dikke randen (`border-2`) en een lichte gloed (`shadow-md`, `ring-accent/30`) rond wat actief of belangrijk is.
+
+## Dichtheid
+
+- **Spelerschermen** (Avontuur, Verhaal): ruim. Grote koppen (`text-3xl` tot `md:text-5xl`), tekst `text-lg leading-relaxed`, kaarten `p-6`/`md:p-12`, knoppen minstens `h-11` (aanraakvlak tablet).
+- **Beheerschermen** (Speelveld, Apparaten, Help): rustiger en compact. Koppen `text-2xl font-bold`, kaarten `p-4`/`p-5`, `gap-4`, gewone knoppen.
+- Pagina: de inhoud staat in `<main>` van `App.vue` (`max-w-6xl`, `px-4 md:px-6`); een scherm kiest zelf een smallere `max-w-*`.
+
+## Navigatie
+
+- De bovenbalk (`components/layout/AppHeader.vue`) toont het merk en de schermen met `meta.navGroup: 'player'`. Het tandwiel **Beheer** (`AdminMenu.vue`) toont de schermen met `navGroup: 'admin'`, de themaschakelaar en **Uitloggen** (alleen als het wachtwoord aan staat). Onder 768 px staat alles in het hamburgermenu (`MobileMenu.vue`).
+- Een nieuw scherm in de navigatie: zet `meta.nav` en `meta.navGroup` in `router/routes.ts`; de menu's volgen vanzelf.
+- `/inloggen` heeft geen navigatie.
 
 ## Bouwstenen
 
@@ -26,9 +52,11 @@ Bouw schermen uit deze bouwstenen; maak geen eigen variant van iets dat hier al 
 | Bouwsteen | Wanneer |
 | :--- | :--- |
 | `FormAlert` (`components/common/`) | Algemene fout van een formulier, boven de verzendknop (`formError` van `useFormFeedback`) |
-| `Button` (`components/ui/button`) | Elke knop; `default` voor de hoofdactie, `outline` of `ghost` voor de rest, `destructive` voor verwijderen |
+| `Button` (`components/ui/button`) | Elke knop; `default` voor de hoofdactie, `outline` of `ghost` voor de rest, `destructive` voor verwijderen. Grote spelerknop: `size="lg"` met `font-heading h-11` |
 | `Input`, `Label`, `Form*` (`components/ui/`) | Formuliervelden, met vee-validate (skill `vue-shadcn`) |
 | `Alert` (`components/ui/alert`) | Melding in een scherm die geen formulierfout is |
+| `Card` (`components/ui/card`) | Kaart in een beheerscherm |
+| `DropdownMenu`, `Sheet` (`components/ui/`) | Menu's (tandwiel **Beheer**, hamburgermenu); zie `components/layout/` |
 | `Toaster` (`components/ui/sonner`) | Korte bevestiging na een actie (`toast.success(...)`), en fouten buiten een formulier |
 
 Andere shadcn-vue-componenten installeer je met `frontend/scripts/shadcn-add.sh <naam>` (skill `vue-shadcn`).
@@ -39,12 +67,12 @@ Deze regels worden automatisch bewaakt door `frontend/design-guard.json` (test `
 
 - Losse hex-kleuren (`color: #fff`, `{ color: '#fff' }`).
 - Willekeurige Tailwind-kleuren (`bg-[#…]`, `text-[oklch(…)]`).
-- `dark:`-varianten: er is (nog) geen donker thema.
+- Tailwind-paletkleuren (`bg-blue-500`, `text-white`, `border-black`): die volgen het thema niet.
 
 Verandert een regel bewust, pas dan dit bestand én `design-guard.json` aan.
 
 ## Controle
 
-- Bekijk elk nieuw of gewijzigd scherm op 390 px (telefoon) en 1280 px (desktop) breed: niets valt buiten beeld, niets overlapt, knoppen zijn te raken.
-- Probeer een nieuwe uitstraling eerst in de ontwerpomgeving (`/_ontwerp`, alleen in `npm run dev`, map `frontend/src/design/`).
+- Bekijk elk nieuw of gewijzigd scherm op 390 px (telefoon) en 1280 px (desktop) breed, in het donkere én het lichte thema: niets valt buiten beeld, niets overlapt, knoppen zijn te raken, alles is leesbaar.
+- Probeer een nieuwe uitstraling eerst in de ontwerpomgeving (`/_ontwerp`, alleen in `npm run dev`, map `frontend/src/design/`); daar zit ook een themaknop.
 - `cd frontend && npm run lint && npm run build && npm run test` slaagt, inclusief de stijlbewaking.
