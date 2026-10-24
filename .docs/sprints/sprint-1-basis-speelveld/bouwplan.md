@@ -291,6 +291,33 @@ lint/build/ruff groen.
   - Met de hand: tekenen met Geoman in een echte browser, #5 op 390/1280 px en in beide thema's.
   - De gekozen tokenwaarden in `.docs/ontwerp/07-navigatie-en-uitstraling.md` (bij het afsluiten).
 
+## Stand na fase 3 (Integratie) – klaar
+
+Sprintbranch op `25e07ee`; backend 221 tests, frontend 200 tests (3× achter elkaar groen), lint/build/ruff groen.
+
+- **Besluiten (fase 3)**: time-out van Overpass 60 s in de backend (`osm_places.py`); de frontend wacht 75 s op
+  fetch-osm en 20 s op geocode (`services/playArea.ts`). Overpass deed er in de praktijk 24–37 s over.
+- **Backend**: `tests/conftest.py` heeft een gedeelde autouse-fixture `mock_http` (elke test is standaard offline);
+  de teardown van `client` verwijdert alleen zijn eigen overrides. `tests/test_flow_play_area.py` doorloopt stroom A
+  (stap 1–11).
+- **Frontend**: `@fontsource-variable/inter` verwijderd. `AddressSearch.vue` gebruikt de index in de lijstsleutel
+  (Nominatim geeft soms dubbele resultaten). Fixtures `geocodeResults` met echte waarden en `nameTooShortDetail`
+  (Pydantic-422 als lijst; de melding komt onder het veld). `design-guard.spec.ts` heeft een eigen geval voor de
+  paletregel.
+- **Gecontroleerd tegen een echte backend**: de vijf aannames van track C kloppen; het middelpunt komt ongerond terug.
+- **Stroom A in de browser** (headless Chrome, 8210/5310): inloggen → adres zoeken → grens tekenen met Geoman →
+  opslaan → plekken ophalen (4) → aan/uit → eigen plek toevoegen en verwijderen → uitloggen (daarna 401). Kaart in
+  het donkere thema leesbaar, menu's boven de kaart, geen horizontale overflow op 390/1280 px.
+- **Tools**: `devtools` logt in met `APP_PASSWORD`; `simulate_device.py` komt tot `POST /devices` (503 zonder MQTT).
+- **Documentatie**: `docs/beheer.md` sectie `APP_PASSWORD` (lokaal, `APP_SECRETS`, ander wachtwoord, productie zonder
+  wachtwoord, inlogrem); `speelveld/speelveld.md` noemt de duur van het ophalen.
+- **Todo's**: nieuw `.todos/backend/app/services/overpass-traag-uitwijken-of-melden.md`,
+  `.todos/frontend/src/components/play-area/adresresultaten-dubbel-en-lang.md`,
+  `.todos/frontend/src/components/play-area/plekken-met-dezelfde-naam.md`; aangevuld
+  `.todos/frontend/e2e-tests-met-playwright.md`.
+- **Open vragen**: geen nieuwe.
+- **Nog open**: documentatieronde, `07-navigatie-en-uitstraling.md` bijwerken met de gekozen tokens, sprintverslag.
+
 ## Fase 1 – Fundament (sequentieel)
 
 **Doel**: toegang, datamodel, schema's, endpointstubs, gedeelde frontend-infrastructuur en de uitgangspunten voor
