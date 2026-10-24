@@ -19,7 +19,7 @@ en de quests komen er binnenkort; nu staat er al een eerste welkomstkaart.
 2. Rechtsboven zit het tandwiel **Beheer**. Daarin vind je **Speelveld**, **Apparaten** en **Help**, en de knop
    voor het thema. Op een telefoon staat alles in het menu met de drie streepjes.
 3. Wil je beginnen? Kies op **Avontuur** de knop **Speelveld instellen** en teken het gebied waarin je buiten
-   speelt.
+   speelt. Hoe dat gaat, lees je in [Speelveld](../speelveld/speelveld.md).
 4. Tik rechtsboven op het **?** om de uitleg bij het scherm te openen waar je nu bent. Zoek je iets bepaalds? Open
    **Help** en typ een woord in het zoekveld.
 

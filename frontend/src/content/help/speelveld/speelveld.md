@@ -1,41 +1,30 @@
 ---
 title: Speelveld
 category: speelveld
-keywords: [speelveld, kaart, grens, plekken, openstreetmap, adres, uitzetten, eigen plek]
+keywords: [speelveld, kaart, grens, gebied, tekenen, veelhoek, adres, adres zoeken, opslaan, grens aanpassen, kan niet opslaan, te groot]
 roles: []
-status: draft
+status: published
 updated: sprint-1
 ---
 
 ## Wat is het
 
 Het speelveld is het gebied buiten waarin de quests spelen. Je tekent de grens op de kaart en kiest welke plekken
-erin meedoen, zoals speeltuinen, bankjes en bomen. Plekken haal je op uit OpenStreetMap, of je voegt ze zelf toe.
+erin meedoen, zoals speeltuinen, bankjes en bomen. Je vindt het in **Beheer** onder **Speelveld**.
 
 ## Een grens tekenen
 
-1. Zoek bovenaan je adres en kies het juiste resultaat. De kaart gaat erheen.
+1. Typ je adres in het zoekveld boven de kaart en kies het juiste resultaat. De kaart gaat erheen.
 2. Klik links op de kaart op de knop met de veelhoek.
 3. Klik de hoeken van het gebied aan en klik op het eerste punt om de grens te sluiten.
-4. Kies **Opslaan**. Wil je de grens later aanpassen, kies dan de knop met het potlood, versleep de hoeken en kies
-   weer **Opslaan**.
+4. Kies **Opslaan**.
 
-## Plekken ophalen
-
-Kies **Plekken ophalen uit OpenStreetMap**. Dat kan tot een minuut duren. Opnieuw ophalen voegt alleen nieuwe plekken
-toe. Vindt OpenStreetMap niets, voeg dan zelf plekken toe.
-
-## Plekken uitzetten
-
-Met de schakelaar naast een plek zet je hem aan of uit. Een plek die uit staat, komt niet in de quests. Met het
-potlood geef je een plek een andere naam.
-
-## Eigen plekken
-
-Kies **Plek toevoegen**, klik op de kaart waar de plek ligt en geef hem een naam, bijvoorbeeld "de grote eik". Een
-eigen plek kun je verwijderen met het prullenbakje; een plek uit OpenStreetMap kun je alleen uitzetten.
+Grens aanpassen: kies de knop met het potlood, versleep de hoeken en kies weer **Opslaan**.
 
 ## Goed om te weten
 
-- Een plek moet binnen de grens liggen.
+- Zolang er geen grens is, zie je **Teken eerst je speelveld** en kun je nog geen plekken toevoegen of ophalen.
+- Lukt opslaan niet, dan snijdt de grens zichzelf of is het gebied groter dan 25 km². Teken hem opnieuw.
 - Teken je een kleinere grens, dan gaan de plekken die erbuiten vallen uit. Ze gaan niet vanzelf weer aan.
+- Zie ook: [Plekken ophalen en uitzetten](../speelveld/plekken-ophalen.md) en
+  [Een eigen plek toevoegen](../speelveld/eigen-plekken.md)

@@ -1,9 +1,9 @@
 ---
 title: Inloggen
 category: aan-de-slag
-keywords: [inloggen, wachtwoord, uitloggen, toegang, slot, te veel pogingen]
+keywords: [inloggen, wachtwoord, uitloggen, toegang, slot, te veel pogingen, wachtwoord onjuist, kan niet inloggen, wachtwoord vergeten]
 roles: []
-status: draft
+status: published
 updated: sprint-1
 ---
 
@@ -26,5 +26,6 @@ ingelogd op dit apparaat.
 - Na tien foute pogingen binnen een minuut zie je **Te veel pogingen, wacht een minuut**. Wacht even; daarna kun je
   het opnieuw proberen.
 - Is het wachtwoord veranderd, dan moet iedereen opnieuw inloggen.
+- Wachtwoord vergeten? Vraag het aan degene die de app beheert; je kunt het niet zelf opnieuw instellen.
 - Staat er geen **Uitloggen** in het menu? Dan staat het wachtwoord uit en is de app open, bijvoorbeeld tijdens het
   ontwikkelen.
