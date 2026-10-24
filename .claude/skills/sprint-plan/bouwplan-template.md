@@ -49,7 +49,11 @@ map (`verslag-fase-<n>-<titel>.md`, `verslag-sprint.md`).
   en `npm run test`. Voeg geen nieuwe meldingen toe.
 - **Shell in worktrees:** geen `cd x && y` of `cd x; y`, geen `git -C`, geen heredocs, geen shell-lussen (de hook
   `.claude/hooks/worktree-shell-guard.py` weigert die met uitleg). Eén frontend-testbestand:
-  `npm --prefix frontend run test -- <bestand>`. Nooit twee pytest-runs tegelijk op dezelfde testdatabase.
+  `npm --prefix frontend run test -- <bestand>`. Backend vanuit de root van een worktree:
+  `backend/.venv/bin/pytest --rootdir=backend -c backend/pyproject.toml backend/tests`. Nooit twee pytest-runs
+  tegelijk op dezelfde testdatabase. Geen pipe (`| tail`) achter een testcommando waarvan de uitkomst telt.
+- **Processen:** stop elk proces dat je start (uvicorn, vite, browser) voordat je rapporteert en drop je
+  testdatabase; noem de PID's in je rapport.
 - Schrijf tests bij wat je bouwt (skill `test-engineer`); een fase is pas klaar als de controles slagen.
 - Documentatie (skill `documentatie`, "Tijdens een fase"): nieuwe route → `meta.help` en een conceptartikel in
   `frontend/src/content/help/`; nieuwe configuratievariabele → `docs/configuratie.md`; nieuw CLI-commando of

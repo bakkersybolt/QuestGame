@@ -13,6 +13,22 @@ if echo "$staged" | grep -qE '^(docs/.*\.md|backend/app/core/config\.py)$'; then
   fi
 fi
 
+# Every commit stays green: run the backend tests when backend code or tests change.
+if echo "$staged" | grep -qE '^backend/(app|tests)/.*\.py$'; then
+  if [ -x backend/.venv/bin/pytest ]; then
+    echo "pre-commit: backendtests (pytest -x -q)"
+    (cd backend && .venv/bin/pytest -x -q)
+  fi
+fi
+
+# Help articles: Prettier must accept them, because the frontmatter parser only reads
+# one-line lists and `prettier --write` would split long keyword lists.
+help_files=$(echo "$staged" | grep -E '^frontend/src/content/help/.*\.md$' || true)
+if [ -n "$help_files" ] && [ -x frontend/node_modules/.bin/prettier ]; then
+  echo "pre-commit: hulpartikelen opmaak (prettier --check)"
+  # shellcheck disable=SC2086 # word splitting of the file list is intended
+  (cd frontend && node_modules/.bin/prettier --check $(echo "$help_files" | sed 's#^frontend/##'))
+fi
 
 if echo "$staged" | grep -qE '^frontend/src/(content/help/|router/)'; then
   if [ -x frontend/node_modules/.bin/vitest ]; then

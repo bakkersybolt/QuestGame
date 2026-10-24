@@ -25,6 +25,7 @@ Volg PEP 8 en geef alle functies type hints.
 
 - Gebruik `HTTPException` met een passende statuscode en een duidelijke melding.
 - Log onverwachte fouten en geef geen stack traces of interne details terug aan de client.
+- WebSocket: een eigen close-code (bijv. `4401` voor "niet ingelogd") bereikt de browser alleen na `await websocket.accept()`. Sluit je vóór `accept`, dan ziet de browser `1006`. Accepteer dus eerst en sluit dan met de eigen code.
 
 ## Suppressies
 
