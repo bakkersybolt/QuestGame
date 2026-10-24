@@ -1,7 +1,7 @@
 ---
 title: Speelveld
 category: speelveld
-keywords: [speelveld, kaart, grens, gebied, tekenen, veelhoek, adres, adres zoeken, opslaan, grens aanpassen, kan niet opslaan, te groot]
+keywords: [speelveld, kaart, grens, gebied, tekenen, veelhoek, adres zoeken, opslaan, kan niet opslaan, te groot]
 roles: []
 status: published
 updated: sprint-1

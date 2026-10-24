@@ -1,7 +1,7 @@
 ---
 title: Een eigen plek toevoegen
 category: speelveld
-keywords: [eigen plek, plek toevoegen, zelf toevoegen, verwijderen, prullenbak, de grote eik, buiten het speelveld, plek ligt buiten]
+keywords: [eigen plek, plek toevoegen, zelf toevoegen, verwijderen, prullenbak, plek ligt buiten het speelveld]
 roles: []
 status: published
 updated: sprint-1

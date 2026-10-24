@@ -1,7 +1,7 @@
 ---
 title: Inloggen
 category: aan-de-slag
-keywords: [inloggen, wachtwoord, uitloggen, toegang, slot, te veel pogingen, wachtwoord onjuist, kan niet inloggen, wachtwoord vergeten]
+keywords: [inloggen, wachtwoord, uitloggen, toegang, te veel pogingen, kan niet inloggen, wachtwoord vergeten]
 roles: []
 status: published
 updated: sprint-1

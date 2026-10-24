@@ -1,7 +1,7 @@
 ---
 title: Plekken ophalen en uitzetten
 category: speelveld
-keywords: [plekken, openstreetmap, ophalen, speeltuin, bankje, boom, uitzetten, aanzetten, hernoemen, naam wijzigen, geen plekken gevonden, duurt lang, kon niet worden opgehaald]
+keywords: [plekken, openstreetmap, ophalen, uitzetten, aanzetten, hernoemen, geen plekken gevonden, duurt lang]
 roles: []
 status: published
 updated: sprint-1
