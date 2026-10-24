@@ -8,8 +8,9 @@ from app import models  # noqa: F401 - Zorgt dat Base.metadata alle entiteiten r
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.db.base import Base
-from app.db.session import engine
+from app.db.session import async_session_maker, engine
 from app.iot.service import iot_service
+from app.services.play_area_setup import check_auth_settings, ensure_play_area
 
 # Messages of the app itself (broker connection, devices) next to the uvicorn logs
 logging.basicConfig(format="%(levelname)-9s %(name)s: %(message)s")
@@ -18,9 +19,12 @@ logging.getLogger("app").setLevel(logging.INFO)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup logica
+    # Startup logica: no password outside development = refuse to start
+    check_auth_settings()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    async with async_session_maker() as session:
+        await ensure_play_area(session)
     # Connection to the MQTT broker (devices); reconnects by itself, the app also starts without broker
     if settings.MQTT_ENABLED:
         await iot_service.start()
