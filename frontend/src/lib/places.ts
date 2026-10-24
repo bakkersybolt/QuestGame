@@ -1,0 +1,92 @@
+/**
+ * Display rules for the places of the play area: the Dutch label and lucide icon per `PlaceKind`, the source
+ * badge, and the conversion between the GeoJSON boundary (`[lon, lat]`) and map points (`[lat, lon]`).
+ * The backend uses the same labels only as the default name of an OSM place without a name.
+ */
+import { Armchair, Droplets, FerrisWheel, Goal, Grid2x2, MapPin, TreeDeciduous, Trees, Utensils } from '@lucide/vue'
+import type { Component } from 'vue'
+
+import type { GeoJsonPolygon, Place, PlaceKind, PlaceSource } from '@/types'
+
+export const PLACE_KIND_LABELS: Readonly<Record<PlaceKind, string>> = {
+  playground: 'Speeltuin',
+  bench: 'Bankje',
+  square: 'Plein',
+  park: 'Park',
+  pitch: 'Sportveld',
+  picnic_table: 'Picknicktafel',
+  fountain: 'Fontein',
+  tree: 'Boom',
+  custom: 'Eigen plek',
+}
+
+export const PLACE_KIND_ICONS: Readonly<Record<PlaceKind, Component>> = {
+  playground: FerrisWheel,
+  bench: Armchair,
+  square: Grid2x2,
+  park: Trees,
+  pitch: Goal,
+  picnic_table: Utensils,
+  fountain: Droplets,
+  tree: TreeDeciduous,
+  custom: MapPin,
+}
+
+export const PLACE_SOURCE_LABELS: Readonly<Record<PlaceSource, string>> = {
+  osm: 'OSM',
+  custom: 'Eigen',
+}
+
+/** Longest name of a place (`PlaceCreate`/`PlaceUpdate`: 1–100 characters). */
+export const PLACE_NAME_MAX = 100
+
+export function placeKindLabel(kind: PlaceKind): string {
+  return PLACE_KIND_LABELS[kind]
+}
+
+export function placeKindIcon(kind: PlaceKind): Component {
+  return PLACE_KIND_ICONS[kind]
+}
+
+export function placeSourceLabel(source: PlaceSource): string {
+  return PLACE_SOURCE_LABELS[source]
+}
+
+/** Only own places can be deleted; an OSM place can only be switched off. */
+export function canDelete(place: Place): boolean {
+  return place.source === 'custom'
+}
+
+/** "1 plek" / "3 plekken". */
+export function placeCount(count: number): string {
+  return count === 1 ? '1 plek' : `${count} plekken`
+}
+
+export interface LatLon {
+  lat: number
+  lon: number
+}
+
+/** The outer ring of a boundary as `[lat, lon]` points for the map, without the closing point. */
+export function boundaryToLatLngs(boundary: GeoJsonPolygon): [number, number][] {
+  const ring = boundary.coordinates[0] ?? []
+  const points = ring.map(([lon, lat]): [number, number] => [lat, lon])
+  const first = points[0]
+  const last = points[points.length - 1]
+  if (points.length > 1 && first && last && first[0] === last[0] && first[1] === last[1]) points.pop()
+  return points
+}
+
+/** A GeoJSON Polygon (`[lon, lat]`, closed ring) from the points of a drawn shape. */
+export function latLngsToBoundary(points: readonly LatLon[]): GeoJsonPolygon {
+  const ring = points.map(({ lat, lon }): [number, number] => [lon, lat])
+  const first = ring[0]
+  const last = ring[ring.length - 1]
+  if (first && last && (first[0] !== last[0] || first[1] !== last[1])) ring.push([first[0], first[1]])
+  return { type: 'Polygon', coordinates: [ring] }
+}
+
+/** Whether two boundaries are the same polygon (same points in the same order). */
+export function sameBoundary(a: GeoJsonPolygon | null, b: GeoJsonPolygon | null): boolean {
+  return JSON.stringify(a?.coordinates ?? null) === JSON.stringify(b?.coordinates ?? null)
+}
