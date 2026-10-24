@@ -17,19 +17,19 @@ De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kieze
 
 ## [ ] Sprint 1: [`sprint-1-basis-speelveld`](sprint-1-basis-speelveld/bouwplan.md)
 
-- [ ] **1. Basis:** de app heeft zijn eigen uitstraling en navigatie en staat achter een wachtwoord.
+- [x] **1. Basis:** de app heeft zijn eigen uitstraling en navigatie en staat achter een wachtwoord.
   - Entiteiten: geen
   - Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`; alle bestaande endpoints en de WebSocket achter het cookie
   - Schermen: #1 Inloggen; de bovenbalk met het beheermenu (zie `07-navigatie-en-uitstraling.md`); de design tokens, Cinzel en Nunito, het donkere thema, `design-rules.md` en `design-guard.json` (skill `design-system`)
   - Berichten: geen
   - Firmware: geen
-- [ ] **2. Speelveld tekenen:** de beheerder zoekt zijn adres op en tekent de grens van het speelveld op de kaart.
+- [x] **2. Speelveld tekenen:** de beheerder zoekt zijn adres op en tekent de grens van het speelveld op de kaart.
   - Entiteiten: `play_areas`
   - Endpoints: `GET /play-area`, `PUT /play-area`; Nominatim voor het zoeken van een adres
   - Schermen: #5 Speelveld (kaart en grens)
   - Berichten: geen
   - Firmware: geen
-- [ ] **3. Plekken in het speelveld:** de beheerder haalt plekken op uit OpenStreetMap en beheert ze, zodat een quest ze kan gebruiken. Hiermee is succescriterium 1 gehaald.
+- [x] **3. Plekken in het speelveld:** de beheerder haalt plekken op uit OpenStreetMap en beheert ze, zodat een quest ze kan gebruiken. Hiermee is succescriterium 1 gehaald.
   - Entiteiten: `places`
   - Endpoints: `POST /play-area/places/fetch-osm` (Overpass), `POST /play-area/places`, `PATCH`/`DELETE /play-area/places/{id}`
   - Schermen: #5 Speelveld (plekken op de kaart en in de lijst)
