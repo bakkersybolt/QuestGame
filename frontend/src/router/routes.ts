@@ -6,8 +6,12 @@ declare module 'vue-router' {
     help?: string
     /** Development-only screen (design sandbox); not registered in a production build. */
     devOnly?: boolean
-    /** Label of the link in the header navigation (`App.vue`); without it the screen is not in the navigation. */
+    /** Label of the link in the navigation (`App.vue`); without it the screen is not in the navigation. */
     nav?: string
+    /** Where the link goes: `player` in the header bar, `admin` in the gear menu "Beheer". */
+    navGroup?: 'player' | 'admin'
+    /** Reachable without logging in (only the login screen); every other screen needs the session. */
+    public?: boolean
   }
 }
 
@@ -41,14 +45,26 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    component: () => import('@/views/HomeView.vue'),
-    meta: { help: 'aan-de-slag/welkom' },
+    component: () => import('@/views/AdventureView.vue'),
+    meta: { help: 'aan-de-slag/welkom', nav: 'Avontuur', navGroup: 'player' },
+  },
+  {
+    path: '/inloggen',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { help: 'aan-de-slag/inloggen', public: true },
+  },
+  {
+    path: '/speelveld',
+    name: 'play-area',
+    component: () => import('@/views/play-area/PlayAreaView.vue'),
+    meta: { help: 'speelveld/speelveld', nav: 'Speelveld', navGroup: 'admin' },
   },
   {
     path: '/help',
     name: 'help',
     component: () => import('@/views/help/HelpView.vue'),
-    meta: { help: 'aan-de-slag/welkom' },
+    meta: { help: 'aan-de-slag/welkom', nav: 'Help', navGroup: 'admin' },
   },
   {
     path: '/help/:category/:slug',
@@ -60,7 +76,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/apparaten',
     name: 'devices',
     component: () => import('@/views/devices/DevicesView.vue'),
-    meta: { help: 'apparaten/overzicht', nav: 'Apparaten' },
+    meta: { help: 'apparaten/overzicht', nav: 'Apparaten', navGroup: 'admin' },
   },
   {
     path: '/apparaten/:deviceId',

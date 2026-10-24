@@ -6,7 +6,10 @@ import { Toaster } from '@/components/ui/sonner'
 import { APP_NAME } from '@/config'
 import { routes } from '@/router/routes'
 
-/** Screens with `meta.nav` in `src/router/routes.ts` get a link in the header. */
+/**
+ * Screens with `meta.nav` in `src/router/routes.ts` get a link in the header. For now the `player` and `admin`
+ * groups (`meta.navGroup`) stand side by side; track B builds the header bar with the gear menu "Beheer".
+ */
 const navRoutes = routes.filter((route) => route.meta?.nav)
 const current = useRoute()
 
