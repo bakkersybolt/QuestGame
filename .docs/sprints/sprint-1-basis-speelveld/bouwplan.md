@@ -174,6 +174,67 @@ genereren, met de hand proberen) wel:
 - **Tools**: `tools/devtools.py` logt in met `APP_PASSWORD` uit de omgeving of `backend/.env`, als dat is ingesteld,
   en stuurt het cookie mee.
 
+## Stand na fase 1 (Fundament) – klaar
+
+Sprintbranch op `26d11ef`; backend 107 tests, frontend 121 tests, lint/build/ruff groen.
+
+- **Besluiten (leider, fase 1)**:
+  - **Foutmeldingen in de frontend**: de regel van `useApiError` blijft: de frontend toont nooit de `detail` van de
+    backend. Schermen geven per aanroep `messages` (status → tekst) mee met de Nederlandse teksten uit de
+    foutcodetabel. Waar één status twee betekenissen heeft (409 bij ophalen vs. verwijderen, 422 bij aanzetten vs.
+    naam), kiest de aanroep de juiste tekst; de naam wordt al in het formulier gecontroleerd.
+  - **WebSocket**: `/devices/stream` accepteert eerst en sluit dan met 4401, want een weigering vóór `accept` komt
+    in de browser aan als 1006. `require_auth` laat WebSocket-verbindingen door; het endpoint controleert zelf
+    (`websocket_authenticated` in `api/deps.py`).
+  - **Inlogrem**: na de 10e fout binnen een minuut wordt ook het goede wachtwoord geweigerd (429).
+  - **Backend onbereikbaar bij `auth.check()`**: `checked` blijft `false`, de guard laat de navigatie door en
+    vraagt het bij de volgende navigatie opnieuw.
+- **Datamodel** (geen Alembic, `create_all`): `backend/app/models/play_area.py` met `PlayArea` (`play_areas`,
+  `boundary` `JSON(none_as_null=True)` nullable) en `Place` (`places`, `UniqueConstraint`
+  `uq_places_play_area_osm_id` op `(play_area_id, osm_id)`, FK `ondelete=CASCADE` + ORM-cascade, geen
+  `passive_deletes`). Async lazy loading van `play_area.places` faalt: gebruik `selectinload`.
+- **Backend**:
+  - `core/config.py`: `APP_PASSWORD`, `DEFAULT_CENTER_LAT/LON`, `NOMINATIM_URL`, `OVERPASS_URL`, `OSM_USER_AGENT`,
+    property `auth_enabled`.
+  - `core/security.py`: `make_session_token`, `verify_session_token`, `check_password`, `LoginThrottle` +
+    `login_throttle`, `SESSION_COOKIE`, `SESSION_MAX_AGE_S`.
+  - `api/deps.py`: `require_auth`, `is_authenticated`, `websocket_authenticated`, `WS_UNAUTHORIZED = 4401`.
+  - `services/play_area_setup.py`: `ensure_play_area(session)` en `check_auth_settings()`, in de lifespan van
+    `main.py` (controle → `create_all` → speelveld).
+  - `schemas/auth.py` (`LoginRequest`, `AuthStatus`) en `schemas/play_area.py` (alle schema's uit fase 1).
+  - `endpoints/play_area.py`: zeven stubs (501) met `responses=`; de Nederlandse `detail`-teksten staan er als
+    constanten (`NO_BOUNDARY`, `OUTSIDE_BOUNDARY`, …) voor track A.
+  - `shapely>=2.0` (2.2.0) in `requirements.txt` en `.venv`.
+  - `tools/devtools.py`: `app_password()` en `_session(api)`; notitie in `tools/README.md`, beheertaak in
+    `docs/beheer.md`.
+- **API**: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` af; `require_auth` op `devices`,
+  `contract_router` en `play_area`. `/play-area/*` geeft 501.
+- **Tests**: `conftest.py` (autouse `auth_on`, `client` ingelogd, `anon_client`, `open_client`), `test_auth.py`
+  (30), `test_contract_play_area.py` (17, eigendom track A), `test_play_area_setup.py` (4), `test_devtools.py`
+  (4), `factories.py` (`make_play_area`, `make_place`, `square()`, `SQUARE_UTRECHT`, `SQUARE_CENTER`,
+  `POINT_INSIDE/OUTSIDE`, `OVERPASS_SAMPLE`, `NOMINATIM_SAMPLE`).
+- **Frontend**:
+  - Afhankelijkheden: `leaflet`, `@types/leaflet`, `@geoman-io/leaflet-geoman-free`, `@fontsource-variable/cinzel`,
+    `@fontsource-variable/nunito`. shadcn: `dropdown-menu`, `sheet`, `switch`, `dialog`, `alert-dialog`, `badge`,
+    `skeleton`, `card`.
+  - `stores/auth.ts` (`authenticated`, `authEnabled`, `checked`, `check`, `login`, `logout`, `markLoggedOut`,
+    `apply`); `router/guard.ts` (`authGuard`, `goToLogin`), geregistreerd in `router/index.ts`.
+  - `services/api.ts`: geen JWT meer, `withCredentials: true`, `setUnauthorizedHandler`/`notifyUnauthorized`
+    (de 401-logica zit in `goToLogin`, zo is er geen importcyclus).
+  - `useDeviceStream.ts`: 4401 → niet opnieuw verbinden, `notifyUnauthorized()`.
+  - `routes.ts`: `meta.public`, `meta.navGroup`; routes `home` → `AdventureView`, `login` (`/inloggen`),
+    `play-area` (`/speelveld`). Stubschermen `AdventureView.vue`, `LoginView.vue`,
+    `views/play-area/PlayAreaView.vue`. `HomeView.vue` + spec staan nog (track B haalt ze weg).
+  - Types: `schema.d.ts` gegenereerd; `types/playArea.ts`, `types/auth.ts` via `types/index.ts`.
+  - Fixtures: `test/fixtures/playArea.ts` (`squareUtrecht`, `places`, `playAreaEmpty`, `playAreaBoundaryNoPlaces`,
+    `playAreaWithPlaces`, `fetchOsmAdded`, `fetchOsmNone`, `geocodeResults`, `geocodeEmpty`) en
+    `test/fixtures/auth.ts` (`authOn`, `authOff`, `loggedIn`); `test/helpers.ts`: `setAuthState()`, `mountView`
+    zet standaard "ingelogd".
+  - Hulp: categorie `speelveld`; concepten `aan-de-slag/inloggen.md`, `speelveld/speelveld.md`.
+- **Todo's**: geen. **Open vragen**: geen.
+- **Nog open**: alle `/play-area`-logica (→ track A), uitstraling/navigatie/inloggen (→ track B), scherm #5
+  (→ track C).
+
 ## Fase 1 – Fundament (sequentieel)
 
 **Doel**: toegang, datamodel, schema's, endpointstubs, gedeelde frontend-infrastructuur en de uitgangspunten voor
