@@ -89,12 +89,11 @@ describe('design guard', () => {
     expect(globToRegExp('src/*.vue').test('src/a.vue.bak')).toBe(false)
   })
 
-  it('flags colours and dark variants in views, not elsewhere', () => {
+  it('flags hex and arbitrary colours in views, not elsewhere', () => {
     const view = 'src/views/SomeView.vue'
     const flagged = (line: string, rel = view) => violations(rel, line).length > 0
     expect(flagged('<div class="bg-[#ff0000] p-2">')).toBe(true)
     expect(flagged('<div class="text-[oklch(0.5_0.2_30)]">')).toBe(true)
-    expect(flagged('<div class="bg-card dark:bg-black">')).toBe(true)
     expect(flagged('  color: #fff;')).toBe(true)
     expect(flagged(`const style = { color: '#a1b2c3' }`)).toBe(true)
     expect(flagged('<div class="bg-primary text-primary-foreground">')).toBe(false)
@@ -105,5 +104,21 @@ describe('design guard', () => {
     expect(flagged('<div class="rounded-[min(var(--radius-md),10px)]">')).toBe(false)
     expect(flagged('<div class="dark:bg-input/30">', 'src/components/ui/input/Input.vue')).toBe(false)
     expect(flagged('--brand-primary: #123456;', 'src/assets/brand/tokens.css')).toBe(false)
+  })
+
+  it('flags Tailwind palette colours, but allows theme classes and dark: variants of them', () => {
+    const view = 'src/components/layout/SomeMenu.vue'
+    const flagged = (line: string, rel = view) => violations(rel, line).length > 0
+    expect(flagged('<div class="bg-blue-500 p-2">')).toBe(true)
+    expect(flagged('<p class="text-white">')).toBe(true)
+    expect(flagged('<div class="border-black">')).toBe(true)
+    expect(flagged('<div class="bg-card dark:bg-black">')).toBe(true)
+    expect(flagged('<div class="hover:text-slate-700">')).toBe(true)
+    expect(flagged(`const cls = 'ring-emerald-400'`, 'src/lib/places.ts')).toBe(true)
+    expect(flagged('<div class="bg-card dark:bg-muted">')).toBe(false)
+    expect(flagged('<div class="text-highlight bg-element-ice text-element-ice-foreground">')).toBe(false)
+    expect(flagged('<div class="bg-primary/10 ring-accent/30 shadow-md">')).toBe(false)
+    expect(flagged('<div class="text-red-500">', 'src/components/ui/badge/Badge.vue')).toBe(false)
+    expect(flagged('<div class="text-white">', 'src/views/__tests__/X.spec.ts')).toBe(false)
   })
 })
