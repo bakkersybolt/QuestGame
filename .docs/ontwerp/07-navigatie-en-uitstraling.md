@@ -27,8 +27,9 @@ De tokens zijn in sprint 1 vastgelegd met de skill `design-system` in `frontend/
 | `--brand-ink` | `oklch(0.96 0.01 90)` | `oklch(0.2 0.035 270)` | Tekst |
 | `--brand-ink-muted` | `oklch(0.76 0.03 260)` | `oklch(0.46 0.035 265)` | Gedempte tekst |
 | `--brand-hairline` | `oklch(0.34 0.045 270)` | `oklch(0.86 0.025 270)` | Randen en invoervelden |
-| `--brand-primary` | `oklch(0.68 0.2 32)` | `oklch(0.52 0.2 28)` | Vuurrood, hoofdactie |
-| `--brand-on-primary` | `oklch(0.16 0.03 270)` (nachtblauw) | `oklch(0.99 0 0)` (wit) | Tekst op vuurrood |
+| `--brand-primary` | `oklch(0.57 0.21 28)` | `oklch(0.52 0.2 28)` | Vuurrood als vlak: hoofdactie, plekken en grens op de kaart |
+| `--brand-on-primary` | `oklch(0.99 0 0)` (wit) | `oklch(0.99 0 0)` (wit) | Tekst op vuurrood |
+| nieuw: `--brand-primary-ink` | `oklch(0.7 0.19 32)` | `oklch(0.52 0.2 28)` (gelijk aan primary) | Vuurrood als tekstkleur op achtergrond, kaart en verzonken vlak (`text-primary-ink`): links, labels, knopvariant `link` |
 | `--brand-accent` | `oklch(0.82 0.15 85)` | `oklch(0.82 0.15 85)` | Goud als vlak |
 | `--brand-on-accent` | `oklch(0.16 0.03 270)` | `oklch(0.2 0.035 270)` | Tekst op goud |
 | nieuw: `--brand-highlight` | `oklch(0.82 0.15 85)` | `oklch(0.5 0.11 75)` | Goud als tekst: merk, titels, actief menu-item |
@@ -45,7 +46,7 @@ De tokens zijn in sprint 1 vastgelegd met de skill `design-system` in `frontend/
 
 "Nachtblauw" is `oklch(0.16 0.03 270)`, "wit" `oklch(0.99 0 0)`.
 
-- **Afwijking: tekst op vuurrood in het donkere thema.** De startwaarde was "vuurrood `oklch(0.62 0.22 28)`, tekst erop wit". In het donkere thema kan één rood niet tegelijk wit erop en rood als tekst op de nachtachtergrond met 4,5:1 dragen. Daarom is het rood daar helderder (`oklch(0.68 0.2 32)`) met nachtblauwe tekst erop; in het lichte thema blijft de tekst op rood wit. Dit is een tijdelijke keuze; het besluit staat open in `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md`.
+- **Vuurrood als vlak en als tekst (besluit sprint 1):** in het donkere thema kan één rood niet tegelijk witte tekst dragen en als tekst op de nachtachtergrond 4,5:1 halen. Daarom zijn het twee tokens: `--brand-primary` is een dieper rood met witte tekst erop (`bg-primary text-primary-foreground`, 4,8:1), en `--brand-primary-ink` is het rood voor tekst (`text-primary-ink`, minstens 5,2:1 op achtergrond, kaart en verzonken vlak). In het lichte thema zijn ze gelijk. `text-primary` als tekstkleur is verboden in `design-guard.json`. Als vlak (knoppen, plekken, de grens op de kaart) haalt het donkere rood minstens 3:1 tegen alle achtergronden en 4,8:1 tegen de lichte kaarttegels.
 - **Kaart (#5):** de plekken zijn ronde icoontjes met een lucide-icoon per soort, in `primary` als ze aan staan en in `muted` als ze uit staan, in plaats van een eigen kleur per soort. Zo zijn er geen extra kleurtokens nodig. De OSM-kaarttegels blijven licht, ook in het donkere thema.
 - **Lettertypen:** `@fontsource-variable/cinzel` voor koppen (`--brand-font-heading`, klasse `font-heading`) en `@fontsource-variable/nunito` voor de lopende tekst (`--brand-font-sans`). `design-rules.md` is daarop aangepast; Inter is verwijderd.
 - **Donker thema:** standaard aan, met de keuze per browser onthouden (`localStorage`, sleutel `questgame-theme`). Een inline-script in `index.html` zet het thema vóór de eerste render. De `dark:`-regel is uit `design-guard.json`; daarvoor in de plaats verbiedt de bewaking Tailwind-paletkleuren.

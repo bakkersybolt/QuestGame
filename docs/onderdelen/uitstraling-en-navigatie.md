@@ -19,7 +19,7 @@ Het palet "nacht-rood-goud" met Cinzel en Nunito, een donker en een licht thema,
 ## Hoe het werkt
 
 1. **Tokens:** `assets/brand/tokens.css` is de enige plek voor kleuren, radius en lettertypen. `:root` is het lichte thema, `.dark` het donkere, met dezelfde namen (`--brand-*`).
-2. **Koppeling:** `assets/index.css` zet de tokens om naar de shadcn-variabelen en Tailwind-klassen (`bg-primary`, `text-highlight`, `bg-element-fire`, `font-heading`). Componenten gebruiken alleen die klassen.
+2. **Koppeling:** `assets/index.css` zet de tokens om naar de shadcn-variabelen en Tailwind-klassen (`bg-primary`, `text-primary-ink`, `text-highlight`, `bg-element-fire`, `font-heading`). Componenten gebruiken alleen die klassen.
 3. **Thema kiezen:** `index.html` begint met `class="dark"`; een inline-script haalt die klasse weg als `localStorage['questgame-theme']` `light` is, vóór de eerste render (geen witte flits). `useTheme` (`theme`, `isDark`, `toggle`) bewaart de keuze onder dezelfde sleutel. Alles behalve `light` is donker.
 4. **Navigatie:** `useNavigation.ts` bouwt de links uit de routes met `meta.nav`, gegroepeerd op `meta.navGroup`:
 
@@ -46,7 +46,7 @@ Een scherm komt in het menu door `meta.nav` en `meta.navGroup` in `router/routes
 
 - Een nieuwe kleur komt als token in `:root` én `.dark`, met minstens 4,5:1 contrast in beide thema's, en wordt gekoppeld in `index.css`.
 - De stijlbewaking weigert hexkleuren, `bg-[#…]` en Tailwind-paletkleuren (`text-white`, `bg-blue-500`) buiten `components/ui/`, `assets/` en tests.
-- In het donkere thema is de tekst op vuurrood nachtblauw, niet wit; dat is nog een open vraag (`.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md`).
+- Vuurrood heeft twee tokens: `--brand-primary` als vlak met witte tekst erop (`bg-primary text-primary-foreground`) en `--brand-primary-ink` als tekstkleur op de achtergrond (`text-primary-ink`, in CSS `var(--primary-ink)`). In het donkere thema is het vlakrood te donker voor tekst op de nachtachtergrond; in het lichte thema zijn ze gelijk. De stijlbewaking weigert `text-primary` en `color: var(--primary)`, ook in `components/ui/`.
 - De OSM-kaarttegels blijven licht in het donkere thema; de bediening van Leaflet is wel leesbaar.
 
 ## Zie ook

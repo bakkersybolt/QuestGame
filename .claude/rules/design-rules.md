@@ -22,7 +22,8 @@ Een episch avontuur voor kinderen van 8 tot 12, uitnodigend maar niet kinderacht
 | :--- | :--- |
 | `bg-background`, `bg-card`, `bg-muted` | Achtergrond (nachtpaars-blauw), kaarten, verzonken vlakken |
 | `text-foreground`, `text-muted-foreground` | Tekst (warm wit), gedempte tekst |
-| `bg-primary text-primary-foreground` | Vuurrood: de hoofdactie. In het donkere thema is de tekst erop nachtblauw, in het lichte wit |
+| `bg-primary text-primary-foreground` | Vuurrood als vlak: de hoofdactie, met witte tekst erop. Ook `border-primary` en de plekken en grens op de kaart |
+| `text-primary-ink` | Vuurrood als tekst op `background`, `card` of `muted`: links, labels boven een kop, de knopvariant `link`. In CSS `var(--primary-ink)` |
 | `bg-accent text-accent-foreground` | Goud als vlak: medaillons, beloningen, gekozen menu-item |
 | `text-highlight` | Goud als tekst: merk, titels, hoofdstukken, het actieve menu-item |
 | `text-success`, `bg-success/10` | Goud (`success`) voor gelukt, zoals "Quest gehaald" |
@@ -30,6 +31,7 @@ Een episch avontuur voor kinderen van 8 tot 12, uitnodigend maar niet kinderacht
 | `text-destructive`, `bg-destructive text-destructive-foreground` | Fouten en verwijderen |
 | `bg-element-fire/-ice/-nature` + `text-element-*-foreground` | Kleur per quest-type: vuur `run_intervals`, ijs `stand_still`, natuur (jade) `be_outside`. Alleen voor quests; jade is nergens anders voor |
 
+- **Rode tekst = `text-primary-ink`**, nooit `text-primary`: in het donkere thema is `primary` een diep vlakrood dat wit draagt en op de nachtachtergrond te weinig contrast heeft. Tekst óp een rood vlak is `text-primary-foreground`.
 - **Lettertypen:** Cinzel (`font-heading`) voor koppen, hoofdstuktitels, het merk en grote knoppen, vet en met `tracking-wide`. Nunito (`font-sans`, standaard) voor alle lopende tekst. Geen ander lettertype.
 - **Vormen:** ronde hoeken vanaf `--brand-radius: 1rem` (`rounded-lg` en groter; spelerkaarten `rounded-2xl`/`rounded-3xl`), dikke randen (`border-2`) en een lichte gloed (`shadow-md`, `ring-accent/30`) rond wat actief of belangrijk is.
 
@@ -68,6 +70,7 @@ Deze regels worden automatisch bewaakt door `frontend/design-guard.json` (test `
 - Losse hex-kleuren (`color: #fff`, `{ color: '#fff' }`).
 - Willekeurige Tailwind-kleuren (`bg-[#…]`, `text-[oklch(…)]`).
 - Tailwind-paletkleuren (`bg-blue-500`, `text-white`, `border-black`): die volgen het thema niet.
+- `text-primary` en `color: var(--primary)` als tekstkleur: gebruik `text-primary-ink` (of `var(--primary-ink)`). Deze regel geldt ook in `src/components/ui/`.
 
 Verandert een regel bewust, pas dan dit bestand én `design-guard.json` aan.
 

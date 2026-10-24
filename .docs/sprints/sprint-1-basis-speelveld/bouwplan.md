@@ -139,6 +139,11 @@ genereren, met de hand proberen) wel:
 - **Thema**: donker en licht, standaard donker, met een schakelaar in het beheermenu. De keuze wordt per browser
   onthouden (`useDark` uit `@vueuse/core`, of een eigen composable daarbovenop). De lichte modus gebruikt dezelfde
   `--brand-*`-namen. Beide thema's halen een contrast van minstens 4,5:1.
+- **Vuurrood als vlak en als tekst** (open vraag beantwoord aan het eind van sprint 1, optie 2): in het donkere
+  thema is `--brand-primary` een dieper rood `oklch(0.57 0.21 28)` met witte tekst erop. Rood als tekstkleur is
+  het nieuwe token `--brand-primary-ink` (`text-primary-ink`; donker `oklch(0.7 0.19 32)`, licht gelijk aan
+  primary). `text-primary` als tekstkleur is verboden in `design-guard.json`. Dit vervangt de tijdelijke keuze
+  van track B in "Stand na fase 2". Zie `.docs/ontwerp/07-navigatie-en-uitstraling.md`.
 - **Adres zoeken**: via de backend met het nieuwe endpoint `GET /play-area/geocode?q=` (Nominatim). Zo zet de
   backend een eigen `User-Agent`, houdt hij 1 verzoek per seconde aan en staat het endpoint achter het wachtwoord.
   Het endpoint slaat niets op en verplaatst alleen de kaart. Dit is een aanvulling op `05-api-en-toegang.md`.
@@ -240,8 +245,8 @@ Sprintbranch op `26d11ef`; backend 107 tests, frontend 121 tests, lint/build/ruf
 Sprintbranch op `b3924e6` (merges `3ccd893` A, `113e2cf` C, `b3924e6` B); backend 220 tests, frontend 196 tests,
 lint/build/ruff groen.
 
-- **Besluiten (track B, tijdelijk; open vraag)**: in het donkere thema is `--brand-primary` `oklch(0.68 0.2 32)`
-  met nachtblauwe tekst erop (`--brand-on-primary`), want wit op rood en rood als tekst halen niet allebei 4,5:1.
+- **Besluiten (track B, tijdelijk; later beantwoord met optie 2, zie "Besluiten" bovenaan)**:
+  in het donkere thema was `--brand-primary` `oklch(0.68 0.2 32)` met nachtblauwe tekst erop (`--brand-on-primary`), want wit op rood en rood als tekst halen niet allebei 4,5:1.
   Licht thema: wit op rood. `--brand-success` is goud in donker, donker goud `oklch(0.5 0.11 75)` in licht.
   → `.docs/open-vragen/tekstkleur-op-vuurrood-donker-thema.md`.
 - **Backend (track A)**:
