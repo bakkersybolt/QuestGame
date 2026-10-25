@@ -44,7 +44,7 @@ Welke OSM-objecten meekomen (`TAG_KINDS`, in deze volgorde van voorrang):
 
 | Wat | Pad |
 | :--- | :--- |
-| Adres zoeken, gedeelde HTTP-client (`get_http_client`), `ExternalServiceError`, `RateLimiter` | `backend/app/services/geocoding.py` |
+| Adres zoeken, gedeelde HTTP-client (`get_http_client`), `ExternalServiceError`, `RateLimiter` | `backend/app/services/geocoding.py`, `backend/app/services/http.py` |
 | Query, tags, verwerken van het antwoord | `backend/app/services/osm_places.py` |
 | Samenvoegen met de bestaande plekken | `backend/app/services/play_area.py` (`merge_osm_places`) |
 | Time-outs van de frontend | `frontend/src/services/playArea.ts` |

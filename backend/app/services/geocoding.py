@@ -1,58 +1,22 @@
 """Address search via Nominatim (OpenStreetMap). Stores nothing; the result only moves the map.
 
-Nominatim's usage policy: an identifying User-Agent and at most 1 request per second. Also home of the shared
-HTTP client dependency for the OpenStreetMap services, so tests can swap it for an `httpx.MockTransport`.
+Nominatim's usage policy: an identifying User-Agent and at most 1 request per second. The shared HTTP helpers
+live in `app/services/http.py`.
 """
 
-import asyncio
 import logging
-import time
-from collections.abc import AsyncIterator
-from typing import Annotated, Any
+from typing import Any
 
 import httpx
-from fastapi import Depends
 
 from app.core.config import settings
 from app.schemas.play_area import GeocodeResult
+from app.services.http import ExternalServiceError, RateLimiter
 
 logger = logging.getLogger(__name__)
 
 MAX_RESULTS = 5
 TIMEOUT_S = 10.0
-
-
-class ExternalServiceError(Exception):
-    """Nominatim or Overpass failed, timed out or answered something unusable (the endpoint answers 502)."""
-
-
-async def get_http_client() -> AsyncIterator[httpx.AsyncClient]:
-    """An HTTP client for the OpenStreetMap services; overridden in the tests, which never go online."""
-    async with httpx.AsyncClient(headers={"User-Agent": settings.OSM_USER_AGENT}) as client:
-        yield client
-
-
-HttpClient = Annotated[httpx.AsyncClient, Depends(get_http_client)]
-
-
-class RateLimiter:
-    """At most one call per `min_interval_s`, for all callers together; later callers wait their turn."""
-
-    def __init__(self, min_interval_s: float) -> None:
-        self.min_interval_s = min_interval_s
-        self._lock = asyncio.Lock()
-        self._last = -float("inf")
-
-    async def wait(self) -> None:
-        async with self._lock:
-            delay = self._last + self.min_interval_s - time.monotonic()
-            if delay > 0:
-                await asyncio.sleep(delay)
-            self._last = time.monotonic()
-
-    def reset(self) -> None:
-        self._lock = asyncio.Lock()
-        self._last = -float("inf")
 
 
 nominatim_limiter = RateLimiter(1.0)

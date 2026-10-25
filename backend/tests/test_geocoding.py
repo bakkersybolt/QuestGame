@@ -7,7 +7,9 @@ import pytest
 
 from app.core.config import settings
 from app.services import geocoding
-from app.services.geocoding import ExternalServiceError, RateLimiter, nominatim_limiter, search_address
+from app.services import http as http_helpers
+from app.services.geocoding import nominatim_limiter, search_address
+from app.services.http import ExternalServiceError, RateLimiter
 from tests.factories import NOMINATIM_SAMPLE
 
 
@@ -84,8 +86,8 @@ async def test_limiter_waits_until_a_second_has_passed(monkeypatch):
         slept.append(delay)
         clock[0] += delay
 
-    monkeypatch.setattr(geocoding.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(geocoding.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(http_helpers.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(http_helpers.asyncio, "sleep", fake_sleep)
 
     limiter = RateLimiter(1.0)
     await limiter.wait()

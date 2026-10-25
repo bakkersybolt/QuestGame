@@ -19,7 +19,8 @@ from app.schemas.play_area import (
     PlayAreaUpdate,
 )
 from app.services import play_area as service
-from app.services.geocoding import ExternalServiceError, HttpClient, search_address
+from app.services.geocoding import search_address
+from app.services.http import ExternalServiceError, HttpClient
 
 router = APIRouter()
 

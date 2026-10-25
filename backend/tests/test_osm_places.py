@@ -8,7 +8,7 @@ import pytest
 from app.core.config import settings
 from app.schemas.play_area import PlaceKind
 from app.services import osm_places
-from app.services.geocoding import ExternalServiceError
+from app.services.http import ExternalServiceError
 from app.services.osm_places import build_query, fetch_places, kind_for, parse_elements
 from tests.factories import OVERPASS_SAMPLE, square
 
@@ -93,7 +93,7 @@ async def test_fetch_posts_the_query_to_overpass():
     assert len(places) == 4
     (request,) = seen
     assert request.method == "POST"
-    assert str(request.url) == settings.OVERPASS_URL
+    assert str(request.url) == settings.OVERPASS_URLS[0]
     assert request.headers["User-Agent"] == settings.OSM_USER_AGENT
     # A busy Overpass first queues the query; 30 s was not enough in practice
     assert request.extensions["timeout"]["read"] == osm_places.TIMEOUT_S == 60.0

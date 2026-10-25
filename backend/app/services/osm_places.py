@@ -12,8 +12,8 @@ import httpx
 
 from app.core.config import settings
 from app.schemas.play_area import PlaceKind
-from app.services.geocoding import ExternalServiceError
 from app.services.geometry import to_shape
+from app.services.http import ExternalServiceError
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ async def fetch_places(boundary: dict[str, Any], http: httpx.AsyncClient) -> lis
     """The OSM places inside the boundary. Raises ExternalServiceError when Overpass fails."""
     try:
         response = await http.post(
-            settings.OVERPASS_URL,
+            settings.OVERPASS_URLS[0],
             data={"data": build_query(boundary)},
             headers={"User-Agent": settings.OSM_USER_AGENT},
             timeout=TIMEOUT_S,
