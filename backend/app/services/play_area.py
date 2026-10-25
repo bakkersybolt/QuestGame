@@ -1,7 +1,6 @@
 """The rules of the play area and its places, plus the response builders shared by all `/play-area` endpoints.
 
 - Saving a boundary switches places outside it off; places inside are not switched on again.
-- Fetching from OSM only adds new places (by `osm_id`), at most 100 per call, and only inside the boundary.
 - An own place is deleted; an OSM place is dismissed (never returned, and a new proposal leaves it alone).
 - A place must lie inside the boundary to be added, moved or switched on (the polygon is the hard limit).
 - Editing an OSM place (name, kind, position) sets `user_edited`.
@@ -10,7 +9,6 @@
 from collections.abc import Iterable
 from typing import Any
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -26,11 +24,9 @@ from app.schemas.play_area import (
     PlayAreaRead,
 )
 from app.schemas.yard_feature import DEFAULT_CROWN_RADIUS_M, YardFeatureRead, YardKind, YardSource
-from app.services import geometry, osm_places
+from app.services import geometry
 from app.services.play_area_setup import ensure_play_area
 from app.services.playfield.projection import distance_and_bearing
-
-MAX_NEW_OSM_PLACES = 100
 
 
 class NoBoundaryError(Exception):
@@ -275,39 +271,3 @@ async def delete_place(session: AsyncSession, place_id: int) -> None:
     else:
         await session.delete(place)
     await session.commit()
-
-
-def merge_osm_places(play_area: PlayArea, candidates: Iterable[osm_places.OsmPlace]) -> list[Place]:
-    """New places for the candidates, at most 100; known `osm_id`s and places outside are skipped."""
-    boundary = _require_boundary(play_area)
-    known = {place.osm_id for place in play_area.places if place.osm_id is not None}
-    added: list[Place] = []
-    for candidate in candidates:
-        if len(added) >= MAX_NEW_OSM_PLACES:
-            break
-        if candidate.osm_id in known or not geometry.contains(boundary, candidate.lat, candidate.lon):
-            continue
-        known.add(candidate.osm_id)
-        added.append(
-            Place(
-                name=candidate.name,
-                kind=candidate.kind.value,
-                lat=candidate.lat,
-                lon=candidate.lon,
-                source=PlaceSource.OSM.value,
-                osm_id=candidate.osm_id,
-                enabled=True,
-            )
-        )
-    play_area.places.extend(added)
-    return added
-
-
-async def fetch_osm_places(session: AsyncSession, http: httpx.AsyncClient) -> tuple[int, PlayArea]:
-    """Fetch from Overpass and add the new places; `(added, play area)`. ExternalServiceError -> 502."""
-    play_area = await get_play_area(session)
-    boundary = _require_boundary(play_area)
-    candidates = await osm_places.fetch_places(boundary, http)
-    added = merge_osm_places(play_area, candidates)
-    await session.commit()
-    return len(added), await get_play_area(session)

@@ -1,139 +1,16 @@
-"""Places: fetch from OSM (Overpass mocked, never online), add own places, switch on/off, rename, delete."""
+"""Places: add own places, switch on/off, rename, delete."""
 
-import httpx
 import pytest
 from sqlalchemy import func, select
 
 from app.models.play_area import Place
-from app.schemas.play_area import PlaceKind
-from app.services import play_area as service
-from app.services.osm_places import OsmPlace
-from tests.factories import OVERPASS_SAMPLE, POINT_INSIDE, POINT_OUTSIDE, make_place, make_play_area
+from tests.factories import POINT_INSIDE, POINT_OUTSIDE, make_place, make_play_area
 
 API = "/api/v1/play-area"
-OVERPASS_FAILED = "De plekken konden niet worden opgehaald, probeer het later opnieuw"
-
-
-def overpass(data=OVERPASS_SAMPLE):
-    return lambda _: httpx.Response(200, json=data)
 
 
 async def count_places(db) -> int:
     return await db.scalar(select(func.count()).select_from(Place))
-
-
-# --- POST /play-area/places/fetch-osm -----------------------------------------------------------------
-
-
-async def test_fetch_osm_adds_the_places_inside(client, db, mock_http):
-    await make_play_area(db)
-    seen = mock_http(overpass())
-    response = await client.post(f"{API}/places/fetch-osm")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["added"] == 3
-    # The unnamed tree is not wanted, the fountain lies outside the boundary
-    assert sorted((p["name"], p["kind"], p["osm_id"]) for p in body["places"]) == [
-        ("Bankje", "bench", "node/2001"),
-        ("De Oude Linde", "tree", "node/3001"),
-        ("Speeltuin De Wilg", "playground", "way/1001"),
-    ]
-    assert all(p["source"] == "osm" and p["enabled"] for p in body["places"])
-    assert len(seen) == 1
-
-
-async def test_fetch_osm_again_adds_no_duplicates_and_keeps_changes(client, db, mock_http):
-    play_area = await make_play_area(db)
-    own = await make_place(db, play_area, name="Eigen boom")
-    mock_http(overpass())
-    first = (await client.post(f"{API}/places/fetch-osm")).json()
-    bench = next(p for p in first["places"] if p["osm_id"] == "node/2001")
-    await client.patch(f"{API}/places/{bench['id']}", json={"name": "Rustbank", "enabled": False})
-
-    second = (await client.post(f"{API}/places/fetch-osm")).json()
-    assert second["added"] == 0
-    assert len(second["places"]) == 4
-    assert await count_places(db) == 4
-    again = next(p for p in second["places"] if p["osm_id"] == "node/2001")
-    assert (again["name"], again["enabled"]) == ("Rustbank", False)
-    assert own.id in {p["id"] for p in second["places"]}
-
-
-async def test_fetch_osm_adds_only_the_new_ones(client, db, mock_http):
-    play_area = await make_play_area(db)
-    await make_place(db, play_area, name="Al bekend", kind="bench", source="osm", osm_id="node/2001")
-    mock_http(overpass())
-    body = (await client.post(f"{API}/places/fetch-osm")).json()
-    assert body["added"] == 2
-    assert sorted(p["osm_id"] for p in body["places"]) == ["node/2001", "node/3001", "way/1001"]
-
-
-async def test_fetch_osm_adds_at_most_100(client, db, mock_http):
-    await make_play_area(db)
-    benches = {
-        "elements": [
-            {
-                "type": "node",
-                "id": i,
-                "lat": 52.0899 + i * 0.00001,
-                "lon": 5.1201,
-                "tags": {"amenity": "bench"},
-            }
-            for i in range(130)
-        ]
-    }
-    mock_http(overpass(benches))
-    first = (await client.post(f"{API}/places/fetch-osm")).json()
-    assert first["added"] == 100
-    assert len(first["places"]) == 100
-    second = (await client.post(f"{API}/places/fetch-osm")).json()
-    assert second["added"] == 30
-    assert await count_places(db) == 130
-
-
-async def test_fetch_osm_without_boundary_is_409_and_does_not_call_overpass(client, db, mock_http):
-    await make_play_area(db, boundary=None)
-    seen = mock_http(overpass())
-    response = await client.post(f"{API}/places/fetch-osm")
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Teken eerst je speelveld"
-    assert seen == []
-
-
-async def test_fetch_osm_on_a_fresh_install_is_409(client):
-    """No play area row yet (as right after startup without data): it is created, without boundary."""
-    response = await client.post(f"{API}/places/fetch-osm")
-    assert response.status_code == 409
-
-
-def _timeout(request: httpx.Request) -> httpx.Response:
-    raise httpx.ReadTimeout("too slow", request=request)
-
-
-@pytest.mark.parametrize(
-    "handler",
-    [
-        lambda _: httpx.Response(504, text="Gateway Timeout"),
-        lambda _: httpx.Response(200, text="<html/>"),
-        _timeout,
-    ],
-    ids=["504", "no-json", "timeout"],
-)
-async def test_fetch_osm_failure_is_502_and_adds_nothing(client, db, handler, mock_http):
-    await make_play_area(db)
-    mock_http(handler)
-    response = await client.post(f"{API}/places/fetch-osm")
-    assert response.status_code == 502
-    assert response.json()["detail"] == OVERPASS_FAILED
-    assert await count_places(db) == 0
-
-
-async def test_merge_skips_duplicates_in_one_answer(db):
-    await make_play_area(db)
-    play_area = await service.get_play_area(db)
-    twice = [OsmPlace("node/1", "Bankje", PlaceKind.BENCH, **POINT_INSIDE)] * 2
-    outside = [OsmPlace("node/2", "Bankje", PlaceKind.BENCH, **POINT_OUTSIDE)]
-    assert len(service.merge_osm_places(play_area, twice + outside)) == 1
 
 
 # --- POST /play-area/places ---------------------------------------------------------------------------
@@ -346,17 +223,6 @@ async def test_delete_osm_place_dismisses_it(client, db):
     # Error code table: DELETE 404 when already dismissed; PATCH 404 on a dismissed place
     assert (await client.delete(f"{API}/places/{place.id}")).status_code == 404
     assert (await client.patch(f"{API}/places/{place.id}", json={"enabled": True})).status_code == 404
-
-
-async def test_fetch_osm_does_not_bring_a_dismissed_place_back(client, db, mock_http):
-    await make_play_area(db)
-    mock_http(overpass())
-    first = (await client.post(f"{API}/places/fetch-osm")).json()
-    bench = next(p for p in first["places"] if p["osm_id"] == "node/2001")
-    assert (await client.delete(f"{API}/places/{bench['id']}")).status_code == 204
-    second = (await client.post(f"{API}/places/fetch-osm")).json()
-    assert second["added"] == 0
-    assert "node/2001" not in {p["osm_id"] for p in second["places"]}
 
 
 async def test_delete_unknown_place_is_404(client, db):

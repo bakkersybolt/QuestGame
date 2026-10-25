@@ -93,50 +93,6 @@ async def make_place(db: AsyncSession, play_area: PlayArea, **overrides: Any) ->
     return place
 
 
-# Overpass answer (`[out:json]`, `out center;`) for SQUARE_UTRECHT: a playground (a way with a center),
-# a bench without a name, a tree with and a tree without a name, and a fountain outside the boundary.
-OVERPASS_SAMPLE: dict[str, Any] = {
-    "version": 0.6,
-    "generator": "Overpass API (test sample)",
-    "elements": [
-        {
-            "type": "way",
-            "id": 1001,
-            "center": {"lat": 52.0908, "lon": 5.1215},
-            "nodes": [1, 2, 3, 4, 1],
-            "tags": {"leisure": "playground", "name": "Speeltuin De Wilg"},
-        },
-        {
-            "type": "node",
-            "id": 2001,
-            "lat": 52.0903,
-            "lon": 5.1205,
-            "tags": {"amenity": "bench", "backrest": "yes"},
-        },
-        {
-            "type": "node",
-            "id": 3001,
-            "lat": 52.0911,
-            "lon": 5.1222,
-            "tags": {"natural": "tree", "name": "De Oude Linde"},
-        },
-        {
-            "type": "node",
-            "id": 3002,
-            "lat": 52.0912,
-            "lon": 5.1210,
-            "tags": {"natural": "tree", "species": "Quercus robur"},
-        },
-        {
-            "type": "node",
-            "id": 4001,
-            "lat": 52.1000,
-            "lon": 5.1300,
-            "tags": {"amenity": "fountain", "name": "Fontein buiten de grens"},
-        },
-    ],
-}
-
 # Nominatim answer (`/search?format=jsonv2`): lat and lon are strings, as Nominatim sends them
 NOMINATIM_SAMPLE: list[dict[str, Any]] = [
     {

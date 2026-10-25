@@ -10,7 +10,6 @@ import pytest
 
 from tests.factories import (
     NOMINATIM_SAMPLE,
-    OVERPASS_SAMPLE,
     PDOK_SAMPLE,
     POINT_INSIDE,
     make_place,
@@ -24,7 +23,6 @@ ENDPOINTS = [
     ("GET", API, None),
     ("PUT", API, {"name": "Speelveld", "boundary": square()}),
     ("GET", f"{API}/geocode?q=Domplein", None),
-    ("POST", f"{API}/places/fetch-osm", None),
     ("POST", f"{API}/places", {"name": "De grote eik", **POINT_INSIDE}),
     ("PATCH", f"{API}/places/1", {"enabled": False}),
     ("DELETE", f"{API}/places/1", None),
@@ -32,16 +30,16 @@ ENDPOINTS = [
 IDS = [f"{method} {path.removeprefix(API) or '/'}" for method, path, _ in ENDPOINTS]
 
 
-SUCCESS = [200, 200, 200, 200, 201, 200, 204]
+SUCCESS = [200, 200, 200, 201, 200, 204]
 
 
 def _osm_service(request: httpx.Request) -> httpx.Response:
-    """PDOK, Nominatim and Overpass, mocked: no test goes online."""
+    """PDOK and Nominatim, mocked: no test goes online."""
     if "locatieserver" in request.url.path:
         return httpx.Response(200, json=PDOK_SAMPLE)
     if "/search" in request.url.path:
         return httpx.Response(200, json=NOMINATIM_SAMPLE)
-    return httpx.Response(200, json=OVERPASS_SAMPLE)
+    return httpx.Response(404)
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +74,8 @@ async def test_openapi_has_the_contract(client):
     # Sprint 2: an OSM place is dismissed instead of refused, so DELETE has no 409 any more
     assert set(paths[f"{API}/places/{{place_id}}"]["delete"]["responses"]) >= {"204", "404"}
     assert "409" not in paths[f"{API}/places/{{place_id}}"]["delete"]["responses"]
-    assert set(paths[f"{API}/places/fetch-osm"]["post"]["responses"]) >= {"200", "409", "502"}
+    # Sprint 2, phase 3: fetch-osm is replaced by POST /play-area/map/refresh
+    assert f"{API}/places/fetch-osm" not in paths
     assert set(paths[f"{API}/geocode"]["get"]["responses"]) >= {"200", "422", "502"}
     get_schema = paths[API]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert get_schema["$ref"].endswith("/PlayAreaRead")

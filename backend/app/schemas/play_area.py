@@ -201,12 +201,6 @@ class PlaceUpdate(BaseModel):
         return self
 
 
-class FetchOsmResult(BaseModel):
-    added: int
-    # The complete new list, sorted like PlayAreaRead.places
-    places: list[PlaceRead]
-
-
 class GeocodeResult(BaseModel):
     display_name: str
     lat: float

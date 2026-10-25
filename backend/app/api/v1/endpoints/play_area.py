@@ -10,7 +10,6 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import DbSession
 from app.schemas.play_area import (
-    FetchOsmResult,
     GeocodeResult,
     PlaceCreate,
     PlaceRead,
@@ -30,7 +29,6 @@ NOT_FOUND = "Niet gevonden"
 NO_BOUNDARY = "Teken eerst je speelveld"
 OUTSIDE_BOUNDARY = "Deze plek ligt buiten het speelveld"
 GEOCODE_FAILED = "Het adres kon niet worden gezocht, probeer het later opnieuw"
-OVERPASS_FAILED = "De plekken konden niet worden opgehaald, probeer het later opnieuw"
 
 
 async def _place_read(db: DbSession, place_id: int) -> PlaceRead:
@@ -84,27 +82,6 @@ async def geocode(
         return await search_address(q, http)
     except ExternalServiceError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, GEOCODE_FAILED) from exc
-
-
-@router.post(
-    "/places/fetch-osm",
-    response_model=FetchOsmResult,
-    summary="Plekken ophalen uit OpenStreetMap",
-    responses={
-        409: {"description": NO_BOUNDARY},
-        502: {"description": OVERPASS_FAILED},
-    },
-)
-async def fetch_osm_places(db: DbSession, http: HttpClient) -> FetchOsmResult:
-    """Adds only new places (by `osm_id`), at most 100 per call, and only inside the boundary."""
-    try:
-        added, play_area = await service.fetch_osm_places(db, http)
-    except service.NoBoundaryError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY) from exc
-    except ExternalServiceError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, OVERPASS_FAILED) from exc
-    places = service.build_place_reads(play_area.places, service.resolve_base(play_area))
-    return FetchOsmResult(added=added, places=places)
 
 
 @router.post(
