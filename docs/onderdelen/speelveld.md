@@ -1,69 +1,82 @@
 ---
-onderwerp: Speelveld en plekken
+onderwerp: Speelveld, doelen en erf-onderdelen
 categorie: onderdeel
-trefwoorden: [speelveld, play area, plekken, places, grens, boundary, veelhoek, polygon, geojson, shapely, kaart, leaflet, geoman, osm, eigen plek, uitzetten, PlaceKind]
+trefwoorden: [speelveld, play area, plekken, doelen, places, grens, boundary, veelhoek, polygon, cirkel, straal, radius, marge, warning_margin, basis, base, adres, geojson, shapely, erf, yard features, onderdelen, palet, kroonstraal, dismissed, user_edited, verslepen, PlaceKind, YardKind]
 code:
   - backend/app/models/play_area.py
+  - backend/app/models/yard_feature.py
   - backend/app/schemas/play_area.py
+  - backend/app/schemas/yard_feature.py
   - backend/app/services/play_area.py
+  - backend/app/services/yard_features.py
   - backend/app/services/geometry.py
-  - backend/app/services/play_area_setup.py
   - backend/app/api/v1/endpoints/play_area.py
+  - backend/app/api/v1/endpoints/yard_features.py
   - frontend/src/views/play-area/
   - frontend/src/components/play-area/
-bijgewerkt: sprint-1
+bijgewerkt: sprint-2 (concept, track B)
 ---
 
-# Speelveld en plekken
+# Speelveld, doelen en erf-onderdelen
 
-Het gebied buiten waarin de quests spelen (scherm #5, stroom A), met de plekken die Claude mag gebruiken. Ontwerp: `.docs/ontwerp/04-datamodel.md` en `05-api-en-toegang.md`. De endpoints staan onder `/api/v1/play-area` (zie `/docs`).
+Het gebied buiten waarin de quests spelen (scherm #5): twee grenzen, de doelen voor Claude en de erf-onderdelen
+voor de kaart. Ontwerp: `.docs/ontwerp/04-datamodel.md` en `05-api-en-toegang.md`; endpoints onder
+`/api/v1/play-area` (zie `/docs`).
 
-## Hoe het werkt
+## Twee grenzen
 
-| Tabel | Belangrijkste velden |
+| Grens | Velden | Betekenis |
+| :--- | :--- | :--- |
+| Veelhoek | `boundary` (GeoJSON `Polygon`, `[lon, lat]`) | Harde spelgrens: geen doel erbuiten. Nodig voor doelen, OSM-laag en kaart. |
+| Cirkel | basis, `radius_m` (20–150, standaard 50), `warning_margin_m` (standaard 10) | Meetgrens voor de controller. |
+
+Basis = `base_lat`/`base_lon`, anders het zwaartepunt van de veelhoek (`resolve_base`). Zone van een punt:
+`circle_zone` in `services/playfield/projection.py`.
+
+## Regels
+
+| Onderwerp | Regel |
 | :--- | :--- |
-| `play_areas` | `name`, `boundary` (GeoJSON `Polygon`, `[lon, lat]`; `null` = nog geen grens), `center_lat`, `center_lon` |
-| `places` | `play_area_id` (cascade), `name`, `kind`, `lat`, `lon`, `source` (`osm`/`custom`), `osm_id` (`"node/123"`, uniek per speelveld), `enabled` |
+| `PUT /play-area` | Als PATCH: ontbrekend = ongewijzigd. Basis alleen samen; beide `null` wist hem. `address: null` wist het adres. |
+| Marge | `0 < marge < straal`; komt er maar één mee, dan telt de opgeslagen ander. |
+| Zonder veelhoek | Adres en basis opslaan mag; de kaart opent op de basis. |
+| Nieuwe veelhoek | Middelpunt = zwaartepunt; doelen erbuiten gaan uit en niet vanzelf weer aan. |
+| Doel toevoegen, verslepen, aanzetten | Alleen binnen de veelhoek (422); toevoegen zonder veelhoek 409. |
+| OSM-doel bewerken | `name`, `kind` of positie zet `user_edited`: een nieuw voorstel laat het met rust. |
+| Doel verwijderen | Eigen doel weg; OSM-doel `dismissed` (nooit meer getoond of voorgesteld, daarna 404). |
+| Volgorde | Aan-staande doelen genummerd op afstand (gelijk: `id`), dan de uitgezette zonder nummer. |
+| Erf: soort ↔ geometrie | Vast per soort (`YARD_GEOMETRY`): boom `Point`, lijnsoorten `LineString`, rest `Polygon`. Een soort met een ander type alleen met nieuwe `geometry`. |
+| Erf: geldig | shapely `is_valid`; een lijn heeft 2 verschillende punten. |
+| Erf: kroonstraal | Alleen bij een boom, 0,5–15, standaard 2,5 (`null` = 2,5); een andere soort verliest hem. |
+| Erf: ligging | Mag buiten de veelhoek (tekening, geen doel); toevoegen vraagt wel een veelhoek (409). |
 
-`PlaceKind`: `playground`, `bench`, `square`, `park`, `pitch`, `picnic_table`, `fountain`, `tree`, `custom`.
+Statuscodes: de foutcodetabel in `.docs/sprints/sprint-2-speelveld-kaart/bouwplan.md`. Een 422 van de service heeft
+als `detail` `Controleer de invoer: <reden>`; de frontend toont altijd zijn eigen tekst.
 
-Regels (`services/play_area.py`):
-
-1. Er is altijd precies één speelveld. Bij het opstarten maakt `ensure_play_area` het aan: naam "Speelveld", geen grens, middelpunt `DEFAULT_CENTER_LAT/LON`.
-2. `PUT /play-area` controleert de grens (hieronder), zet het middelpunt op het zwaartepunt en zet plekken buiten de nieuwe grens uit. Ze gaan niet vanzelf weer aan.
-3. Plekken ophalen, een eigen plek toevoegen en een plek aanzetten kan alleen binnen de grens; zonder grens geeft het 409 of 422.
-4. Een eigen plek mag weg, een OSM-plek alleen uit (409).
-5. Elk antwoord sorteert de plekken: aan vóór uit, dan op naam (hoofdletterongevoelig), dan op `id`. De frontend sorteert niet zelf. Coördinaten worden niet afgerond.
-
-Geometrie (`services/geometry.py`, met `shapely`):
+## Geometrie van de veelhoek
 
 | Controle | Grens |
 | :--- | :--- |
-| Vorm | `Polygon` met precies één buitenring, geen gaten |
+| Vorm | `Polygon` met één buitenring, geen gaten |
 | Punten | minstens 3 verschillende, binnen WGS84 |
 | Geldig | snijdt zichzelf niet (`is_valid`) |
-| Oppervlak | hooguit 25 km² (lokale projectie, geen `pyproj`) |
+| Oppervlak | hooguit 25 km² |
 | Binnen | `polygon.covers(point)`: de rand telt mee |
-
-Een fout wordt een 422 met "Controleer de invoer: <reden>".
 
 ## Waar in de code
 
 | Wat | Pad |
 | :--- | :--- |
-| Modellen en schema's | `backend/app/models/play_area.py`, `backend/app/schemas/play_area.py` |
 | Regels en response-bouwers | `backend/app/services/play_area.py` |
-| Ophalen uit OpenStreetMap | zie [OpenStreetMap](openstreetmap.md) |
+| Erf-onderdelen | `backend/app/services/yard_features.py`, `endpoints/yard_features.py` |
+| Veelhoek controleren | `backend/app/services/geometry.py` |
 | Scherm en state | `frontend/src/views/play-area/PlayAreaView.vue`, `frontend/src/composables/usePlayArea.ts` |
-| Kaart (Leaflet + Geoman) | `frontend/src/components/play-area/PlayAreaMap.vue` |
-| Labels en iconen per soort | `frontend/src/lib/places.ts` |
 
 ## Beheer en valkuilen
 
-- Geen Alembic: `create_all` maakt de tabellen aan. Een kolom wijzigen vraagt eerst een migratie-setup (skill `database-architect`).
-- `play_area.places` lazy laden faalt in async: gebruik `selectinload` (zoals `get_play_area`).
-- Alle Leaflet-code zit in `PlayAreaMap.vue`; schermtests vervangen het door een stub. Tekenen met Geoman is alleen met de hand getest.
-- De Nederlandse labels per soort staan in de frontend; de backend gebruikt ze alleen als naam van een OSM-plek zonder naam.
+- Kolommen veranderen gaat met een Alembic-migratie (zie [Beheer](../beheer.md)).
+- `places` en `yard_features` lazy laden faalt in async: gebruik `get_play_area`.
+- De kaart-endpoints gebruiken de response-bouwers ook: verander hun signatuur niet zomaar.
 
 ## Zie ook
 
