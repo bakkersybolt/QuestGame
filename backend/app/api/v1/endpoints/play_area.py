@@ -49,8 +49,14 @@ async def get_play_area(db: DbSession) -> PlayAreaRead:
 @router.put(
     "",
     response_model=PlayAreaRead,
-    summary="Naam en grens opslaan",
-    responses={422: {"description": f"{CHECK_INPUT} (ongeldige veelhoek, te groot, naam leeg of te lang)"}},
+    summary="Naam, veelhoek, adres, basis, straal en marge opslaan",
+    responses={
+        422: {
+            "description": f"{CHECK_INPUT} (ongeldige veelhoek; radius_m buiten 20-150; "
+            "marge <= 0 of >= straal; "
+            "alleen base_lat of alleen base_lon; naam leeg of te lang)"
+        }
+    },
 )
 async def update_play_area(payload: PlayAreaUpdate, db: DbSession) -> PlayAreaRead:
     """Places outside the new boundary are switched off; places inside are not switched on again."""
@@ -131,11 +137,11 @@ async def create_place(payload: PlaceCreate, db: DbSession) -> PlaceRead:
 @router.patch(
     "/places/{place_id}",
     response_model=PlaceRead,
-    summary="Plek aan- of uitzetten of hernoemen",
+    summary="Doel aan- of uitzetten, hernoemen, verslepen of van soort veranderen",
     responses={
         404: {"description": NOT_FOUND},
         422: {
-            "description": f"`name` of `enabled` is null, de naam is leeg, of aanzetten: {OUTSIDE_BOUNDARY}"
+            "description": f"Een veld is null, alleen lat of lon, of verslepen/aanzetten: {OUTSIDE_BOUNDARY}"
         },
     },
 )

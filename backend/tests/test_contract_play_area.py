@@ -75,6 +75,22 @@ async def test_openapi_has_the_contract(client):
     assert set(paths[f"{API}/geocode"]["get"]["responses"]) >= {"200", "422", "502"}
     get_schema = paths[API]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert get_schema["$ref"].endswith("/PlayAreaRead")
+    # Sprint 2 (fundament): the new fields and error codes
+    assert set(paths[API]["put"]["responses"]) >= {"200", "422"}
+    assert set(paths[f"{API}/places/{{place_id}}"]["patch"]["responses"]) >= {"200", "404", "422"}
+    schemas = (await client.get("/openapi.json")).json()["components"]["schemas"]
+    assert set(schemas["PlayAreaRead"]["properties"]) >= {
+        "address",
+        "base",
+        "radius_m",
+        "warning_margin_m",
+        "warning_radius_m",
+        "has_map_layers",
+        "osm_fetched_at",
+        "yard_features",
+    }
+    assert set(schemas["PlaceRead"]["properties"]) >= {"number", "distance_m", "direction", "bearing_deg"}
+    assert set(schemas["PlaceUpdate"]["properties"]) == {"name", "enabled", "kind", "lat", "lon"}
 
 
 async def test_patch_refuses_explicit_null(client):
