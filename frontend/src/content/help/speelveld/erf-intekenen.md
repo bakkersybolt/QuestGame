@@ -3,7 +3,7 @@ title: Het erf intekenen
 category: speelveld
 keywords: [erf, intekenen, luchtfoto, boom, pad, haag, schuur, grasveld, verschuiven, kroon, luchtfoto niet beschikbaar]
 roles: []
-status: draft
+status: published
 updated: sprint-2
 ---
 
