@@ -7,7 +7,7 @@ code:
   - .env
   - firmware/platformio.ini
   - frontend/.env
-bijgewerkt: sprint-1
+bijgewerkt: sprint-2
 ---
 
 # Configuratie
@@ -37,6 +37,11 @@ Elke instelling uit `backend/app/core/config.py` staat hieronder; `backend/tests
 | `DEFAULT_CENTER_LAT`, `DEFAULT_CENTER_LON` | nee | `52.1326`, `5.2913` | Middelpunt van de kaart zolang het speelveld geen grens heeft (midden van Nederland) | nee |
 | `NOMINATIM_URL` | nee | `https://nominatim.openstreetmap.org` | Adres zoeken (OpenStreetMap) | nee |
 | `OVERPASS_URL` | nee | `https://overpass-api.de/api/interpreter` | Plekken ophalen uit OpenStreetMap | nee |
+| `OVERPASS_URLS` | nee | leeg = `OVERPASS_URL`, dan `https://overpass.kumi.systems/api/interpreter` | Overpass-servers op volgorde; de volgende is de reserve als de vorige faalt (JSON-lijst) | nee |
+| `PDOK_LOCATIESERVER_URL` | nee | `https://api.pdok.nl/bzk/locatieserver/search/v3_1/free` | Adres zoeken via PDOK (eerste keus, Nominatim is de reserve) | nee |
+| `PLAYFIELD_DEFAULT_RADIUS_M` | nee | `50` | Standaardstraal van de cirkel rond de basis (m) | nee |
+| `PLAYFIELD_MAX_TARGETS` | nee | `20` | Hoeveel doelen een voorstel hooguit bevat | nee |
+| `EXTERNAL_FIXTURES_DIR` | nee | leeg | Alleen voor tests en alleen met `DEBUG` aan: PDOK, Nominatim en Overpass worden beantwoord uit JSON-bestanden in deze map (e2e) | nee |
 | `OSM_USER_AGENT` | nee | `QuestGame/0.1 (+https://aaronbakker.nl)` | `User-Agent` naar Nominatim en Overpass | nee |
 
 ## Poorten (`.env` in de projectroot)

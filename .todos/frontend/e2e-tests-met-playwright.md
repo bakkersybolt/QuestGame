@@ -1,40 +1,33 @@
 ---
 aangemaakt: 2026-10-24
 bron: gebruiker
-prioriteit: middel
+prioriteit: laag
 bestanden:
-  - frontend/package.json
   - .claude/skills/sprint-plan/SKILL.md
 ---
 
-# E2E-tests met Playwright opzetten
+# E2E met Playwright vastleggen in de skill sprint-plan
 
 ## Wat
 
-Zet Playwright op in `frontend/` (bijv. `frontend/e2e/`), met een backend en een frontend op de e2e-poorten
-8210/5310 en een eigen testdatabase. Voeg een script `npm run test:e2e` toe, en een eerste scenario voor stroom A
-(inloggen → grens tekenen → plekken ophalen) waarin Overpass en Nominatim gemockt zijn.
+Neem in de skill `sprint-plan` op dat elke integratiefase een Playwright-scenario schrijft of bijwerkt
+(`npm run test:e2e`, backend 8210 met `EXTERNAL_FIXTURES_DIR`, Vite 5310), met de tips hieronder.
 
 ## Waarom
 
-In sprint 1 (`.docs/sprints/sprint-1-basis-speelveld/bouwplan.md`) is er geen e2e-opzet. De integratiefase test
-de stromen daardoor alleen via een backend-flowtest en een handmatige klikronde. Met Playwright kan een agent
-de stromen zelf in een echte browser doorlopen, ook op 390 px en in beide thema's.
+De opzet en het scenario voor stroom A staan er sinds sprint 2 (`frontend/e2e/play-area.spec.ts`). Alleen de
+werkafspraak in de skill ontbreekt (de tips hieronder zitten al in de helpers van
+`frontend/e2e/support/map.ts`, zoals `drawPolygon`, `dragMarker` en `waitForMapToSettle`); een skill wijzigen vraagt akkoord van de gebruiker.
 
-## Aanpak
+## Tips voor een scenario op de kaart (sprint 2, fase 3)
 
-Bij voorkeur vóór of in sprint 2, zodat de schermen van stroom B meteen e2e-tests krijgen. Leg in de werkafspraken
-van het bouwplan vast hoe e2e draait.
-
-## Ervaring uit sprint 1, fase 3
-
-De integratie-agent liep stroom A met `playwright-core` (1.48.2, in de scratchpad) en de geïnstalleerde Google
-Chrome (`executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'`). Dat werkte zonder het
-downloaden van browsers. Valkuilen voor een scenario:
-
-- Tekenen met Geoman: klik `.leaflet-pm-icon-polygon`, klik de hoeken met `page.mouse.click`, en sluit met een
-  klik op het eerste punt. Wacht na het kiezen van een adres ruim 3 s (de `flyTo`); met 2,5 s mislukte het tekenen.
-- Na het opslaan verdwijnt de melding "Teken eerst je speelveld" en schuift de kaart omhoog. Bepaal de
-  `boundingBox` van de kaart daarna opnieuw, anders valt een klik buiten de grens (422).
-- `waitForURL(/\/speelveld/)` matcht ook `/inloggen?redirect=/speelveld`; gebruik een strengere expressie.
-- Echte Overpass deed er 24-37 s over: mock Overpass en Nominatim in e2e (bijv. met `page.route`).
+- **Na een adres:** wacht tot de basismarker stilstaat (drie gelijke metingen, elke 500 ms) in plaats van een vaste
+  pauze. Tekenen tijdens de `flyTo` mist.
+- **Veelhoek met Geoman:** klik `.leaflet-pm-icon-polygon`, klik de hoeken met `page.mouse.click` en sluit met de
+  actie "Bewaar" (`.leaflet-pm-action.action-finish`). Het eerste hoekpunt kan onder die knop liggen.
+- **Lijn:** klik op het laatste punt nog een keer om hem af te maken. Verschuiven: `.leaflet-pm-icon-drag`.
+- **Meet de kaart opnieuw** na elke wijziging erboven (een melding die verdwijnt verschuift hem).
+- **Marker slepen naar de rand:** Leaflet schuift de kaart mee (`autoPan`). Vergelijk de positie met de
+  basismarker, niet met het scherm.
+- **Dialoog:** wacht tot een dialoog dicht is voordat je op de kaart sleept; de overlay vangt de muis.
+- `toHaveURL(/\/speelveld/)` matcht ook `/inloggen?redirect=/speelveld`; gebruik een strengere expressie.

@@ -1,11 +1,11 @@
 ---
 onderwerp: Architectuur
 categorie: architectuur
-trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, inloggen]
+trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, pdok, game-map, alembic, inloggen]
 code:
   - backend/app/
   - frontend/src/
-bijgewerkt: sprint-1
+bijgewerkt: sprint-2
 ---
 
 # Architectuur
@@ -22,11 +22,12 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | Hardware | ESP32, C++ met PlatformIO | `firmware/` |
 | Broker | Mosquitto (MQTT) met dynamic security | `mosquitto/`, `docker-compose.yml` |
 | Contract | Berichten en topics tussen firmware en backend | `contract/messages.json` |
-| Kaart en plekken | Leaflet met Geoman in de browser; Nominatim en Overpass (OpenStreetMap) via de backend | `frontend/src/components/play-area/`, `backend/app/services/` |
+| Kaart en doelen | Leaflet met Geoman in de browser, met PDOK-luchtfoto en OSM-tegels; adres zoeken via PDOK (reserve Nominatim) en Overpass via de backend | `frontend/src/components/play-area/`, `backend/app/services/` |
+| Game-map | Eigen kaartmotor (SVG en `playfield.json`) | `backend/app/services/playfield/` |
 
 1. Alle endpoints staan onder `/api/v1` (`backend/app/api/v1/router.py`); per onderwerp een bestand in `endpoints/`.
 2. Modellen staan in `backend/app/models/`, schema's voor in- en uitvoer in `backend/app/schemas/`. De regels zitten in `backend/app/services/`; de endpoints zijn dun en zetten de fouten van een service om naar een statuscode.
-3. Alles behalve `/health` en `/auth/*` staat achter één wachtwoord met een sessiecookie (zie [Inloggen en sessies](onderdelen/inloggen.md)). Bij het opstarten (lifespan in `backend/app/main.py`) controleert de backend die instelling, maakt hij de tabellen aan met `create_all` en zorgt hij dat er één speelveld is.
+3. Alles behalve `/health` en `/auth/*` staat achter één wachtwoord met een sessiecookie (zie [Inloggen en sessies](onderdelen/inloggen.md)). Bij het opstarten (lifespan in `backend/app/main.py`) controleert de backend die instelling, voert hij de Alembic-migraties uit (`backend/app/db/migrations.py`) en zorgt hij dat er één speelveld is.
 4. De frontend praat met de API via `src/services/api.ts`, met het cookie (`withCredentials`). In ontwikkeling stuurt de Vite-proxy `/api` door naar de backend, dus er is geen CORS nodig.
 5. Types voor de API komen uit de OpenAPI-specificatie (`npm run generate:types` → `src/types/schema.d.ts`).
 
@@ -40,7 +41,9 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | Koppeling met de broker | `backend/app/iot/` (zie [Koppeling met de hardware](onderdelen/koppeling.md)) |
 | Routes van de webapp | `frontend/src/router/routes.ts` |
 | Inloggen | `backend/app/core/security.py`, `backend/app/api/deps.py` (zie [Inloggen en sessies](onderdelen/inloggen.md)) |
-| Speelveld en OpenStreetMap | `backend/app/services/` (zie [Speelveld en plekken](onderdelen/speelveld.md)) |
+| Speelveld, doelen en erf | `backend/app/services/play_area.py`, `yard_features.py` (zie [Speelveld en plekken](onderdelen/speelveld.md)) |
+| Game-map en `playfield.json` | `backend/app/services/playfield/`, `play_area_map.py` (zie [De game-map](onderdelen/game-map.md)) |
+| Migraties | `backend/alembic/` (zie [Beheer](beheer.md)) |
 | Thema, design tokens en menu | `frontend/src/assets/`, `frontend/src/components/layout/` (zie [Uitstraling en navigatie](onderdelen/uitstraling-en-navigatie.md)) |
 
 ## Zie ook

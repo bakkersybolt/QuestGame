@@ -45,6 +45,8 @@ cd backend
 
 Lees elke gegenereerde migratie na voordat je hem toepast. Autogenerate herkent een hernoemde kolom als verwijderen plus toevoegen, en dat kost de data in die kolom.
 
+Server-defaults moeten op elke database werken: de app draait op Postgres, maar de tests en e2e draaien op SQLite. Autogenerate schrijft `server_default=sa.text('now()')`, en dat werkt alleen op Postgres. Vervang het door `server_default=sa.func.now()`, en booleans door `sa.false()`/`sa.true()`.
+
 `alembic downgrade` verwijdert kolommen en tabellen, inclusief de data. Voer het alleen uit als de gebruiker daar om vraagt.
 
 ## Modellen

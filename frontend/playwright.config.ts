@@ -1,0 +1,62 @@
+import { fileURLToPath } from 'node:url'
+
+import { defineConfig, devices } from '@playwright/test'
+
+import { E2E_PASSWORD } from './e2e/support/mocks'
+
+/**
+ * End-to-end tests (`npm run test:e2e`): a test backend on 8210 and Vite on 5310 (the e2e ports in CLAUDE.md).
+ *
+ * - The backend uses its own SQLite file (fresh per run, migrated by Alembic at startup), login on with the
+ *   password `e2e`, no broker, and `EXTERNAL_FIXTURES_DIR`: it answers PDOK, Nominatim and Overpass from the
+ *   playfield fixtures and never goes online.
+ * - The browser blocks map tiles and serves a placeholder instead (`e2e/support/mocks.ts`).
+ * - Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed.
+ */
+const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT) || 8210
+const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT) || 5310
+const backendDir = fileURLToPath(new URL('../backend', import.meta.url))
+const fixturesDir = fileURLToPath(new URL('../backend/tests/fixtures/playfield', import.meta.url))
+const dbFile = fileURLToPath(new URL('./node_modules/.tmp/e2e.sqlite', import.meta.url))
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  reporter: [['list']],
+  timeout: 30_000,
+  use: {
+    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  webServer: [
+    {
+      // A fresh database per run: remove the file, then the backend migrates the empty database
+      command: `rm -f "${dbFile}" && mkdir -p "$(dirname "${dbFile}")" && .venv/bin/uvicorn app.main:app --port ${BACKEND_PORT}`,
+      cwd: backendDir,
+      url: `http://localhost:${BACKEND_PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        DATABASE_URL: `sqlite+aiosqlite:///${dbFile}`,
+        MQTT_ENABLED: 'false',
+        DEBUG: 'true',
+        APP_PASSWORD: E2E_PASSWORD,
+        EXTERNAL_FIXTURES_DIR: fixturesDir,
+        CORS_ORIGINS: `["http://localhost:${FRONTEND_PORT}"]`,
+      },
+    },
+    {
+      command: 'npx vite',
+      url: `http://localhost:${FRONTEND_PORT}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        FRONTEND_PORT: String(FRONTEND_PORT),
+        VITE_PROXY_TARGET: `http://localhost:${BACKEND_PORT}`,
+      },
+    },
+  ],
+})

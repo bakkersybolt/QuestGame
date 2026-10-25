@@ -5,7 +5,7 @@ trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatie
 code:
   - backend/tests/
   - frontend/src/**/__tests__/
-bijgewerkt: sprint-1
+bijgewerkt: sprint-2
 ---
 
 # Testen
@@ -20,6 +20,8 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | Backend-lint | `cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .` |
 | Frontend-tests | `cd frontend && npm run test` |
 | Frontend-lint en types | `cd frontend && npm run lint && npm run build` |
+| End-to-end (Playwright, Chrome) | `cd frontend && npm run test:e2e`: start zelf een backend op 8210 (SQLite, `EXTERNAL_FIXTURES_DIR`) en Vite op 5310; tegels gemockt in `e2e/support/mocks.ts`, kaarthelpers (Leaflet, Geoman) in `e2e/support/map.ts` |
+| Migraties op Postgres | `TEST_DATABASE_URL=…/questgame_<naam>_test .venv/bin/pytest tests/test_migrations.py` |
 | Alleen de documentatie | `cd backend && .venv/bin/pytest tests/test_docs.py` |
 | Contract firmware ↔ backend | `cd backend && .venv/bin/pytest tests/test_contract.py` |
 | Firmware compileren | `cd firmware && pio run -e dev && pio run -e prod` |
@@ -33,7 +35,7 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | Fixture | Wat |
 | :--- | :--- |
 | `auth_on` (autouse) | Inloggen aan met een testwachtwoord, `DEBUG` aan en een lege inlogrem |
-| `mock_http` (autouse) | Nominatim en Overpass op een `httpx.MockTransport`. Zonder handler faalt elk verzoek, dus geen test gaat online. `mock_http(handler)` zet een antwoord en geeft de lijst met verzoeken terug |
+| `mock_http` (autouse) | PDOK, Nominatim en Overpass op een `httpx.MockTransport`. Zonder handler faalt elk verzoek, dus geen test gaat online. `mock_http(handler)` zet een antwoord en geeft de lijst met verzoeken terug |
 | `client` | Ingelogde client (doet `POST /auth/login`) |
 | `anon_client` | Client zonder cookie, voor de 401-gevallen |
 | `open_client` | Inloggen uit (`APP_PASSWORD` leeg, `DEBUG` aan) |

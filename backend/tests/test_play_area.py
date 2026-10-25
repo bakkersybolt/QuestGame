@@ -1,4 +1,5 @@
-"""GET/PUT /play-area and the address search GET /play-area/geocode (Nominatim mocked, never online)."""
+"""GET/PUT /play-area and the address search GET /play-area/geocode (PDOK and Nominatim mocked, never
+online)."""
 
 import httpx
 import pytest
@@ -7,8 +8,10 @@ from sqlalchemy import func, select
 from app.core.config import settings
 from app.models.play_area import Place, PlayArea
 from tests.factories import (
+    MEENSCHARWEG_ADDRESS,
+    MEENSCHARWEG_BASE,
     NOMINATIM_SAMPLE,
-    POINT_INSIDE,
+    PDOK_SAMPLE,
     SQUARE_CENTER,
     make_place,
     make_play_area,
@@ -38,29 +41,57 @@ async def test_get_creates_the_play_area_without_boundary(client, db):
 
 async def test_get_returns_boundary_and_sorted_places(client, db):
     play_area = await make_play_area(db)
-    off_b = await make_place(db, play_area, name="b uit", enabled=False)
-    zebra = await make_place(db, play_area, name="Zebrapad")
-    alpha = await make_place(db, play_area, name="appelboom")
-    alpha2 = await make_place(db, play_area, name="Appelboom")
-    off_a = await make_place(db, play_area, name="A uit", enabled=False)
-    osm = await make_place(db, play_area, name="Bankje", kind="bench", source="osm", osm_id="node/7")
+    # The base is the centroid of the square (SQUARE_CENTER); distances grow with the latitude offset
+    far = {"lat": SQUARE_CENTER["lat"] + 0.0006, "lon": SQUARE_CENTER["lon"]}
+    near = {"lat": SQUARE_CENTER["lat"] + 0.0001, "lon": SQUARE_CENTER["lon"]}
+    off_far = await make_place(db, play_area, name="b uit", enabled=False, **far)
+    zebra = await make_place(db, play_area, name="Zebrapad", **far)
+    tie_a = await make_place(db, play_area, name="appelboom", **near)
+    tie_b = await make_place(db, play_area, name="Appelboom", **near)
+    off_near = await make_place(db, play_area, name="A uit", enabled=False, **near)
+    osm = await make_place(
+        db, play_area, name="Bankje", kind="bench", source="osm", osm_id="node/7", **SQUARE_CENTER
+    )
+    await make_place(db, play_area, name="Weg", source="osm", osm_id="node/8", dismissed=True)
 
     body = (await client.get(API)).json()
     assert body["boundary"] == square()
     assert (body["center_lat"], body["center_lon"]) == (SQUARE_CENTER["lat"], SQUARE_CENTER["lon"])
-    # enabled first, then name without case, then id
-    assert [p["id"] for p in body["places"]] == [alpha.id, alpha2.id, osm.id, zebra.id, off_a.id, off_b.id]
-    bench = next(p for p in body["places"] if p["id"] == osm.id)
+    # enabled by distance (equal distance by id), then disabled by distance; dismissed never
+    assert [p["id"] for p in body["places"]] == [
+        osm.id,
+        tie_a.id,
+        tie_b.id,
+        zebra.id,
+        off_near.id,
+        off_far.id,
+    ]
+    assert [p["number"] for p in body["places"]] == [1, 2, 3, 4, None, None]
+    bench = body["places"][0]
     assert bench == {
         "id": osm.id,
         "name": "Bankje",
         "kind": "bench",
-        "lat": POINT_INSIDE["lat"],
-        "lon": POINT_INSIDE["lon"],
+        "lat": SQUARE_CENTER["lat"],
+        "lon": SQUARE_CENTER["lon"],
         "source": "osm",
         "osm_id": "node/7",
         "enabled": True,
+        "user_edited": False,
+        "number": 1,
+        "distance_m": 0.0,
+        "direction": "N",
+        "bearing_deg": 0,
     }
+    zebra_read = body["places"][3]
+    assert (zebra_read["direction"], zebra_read["distance_m"]) == ("N", pytest.approx(66.3, abs=0.1))
+    assert body["base"] == {
+        "lat": pytest.approx(SQUARE_CENTER["lat"]),
+        "lon": pytest.approx(SQUARE_CENTER["lon"]),
+        "found": False,
+    }
+    assert (body["radius_m"], body["warning_margin_m"], body["warning_radius_m"]) == (50, 10, 40)
+    assert (body["has_map_layers"], body["osm_fetched_at"], body["yard_features"]) == (False, None, [])
 
 
 async def test_get_works_with_login_off(open_client):
@@ -148,40 +179,174 @@ async def test_put_refuses_an_invalid_polygon_with_the_reason(client, db, bounda
     [
         {"name": "", "boundary": square()},
         {"name": "x" * 101, "boundary": square()},
-        {"boundary": square()},
-        {"name": "Speelveld"},
         {"name": "Speelveld", "boundary": None},
         {"name": "Speelveld", "boundary": {"type": "Point", "coordinates": [5.1, 52.0]}},
         {"name": "Speelveld", "boundary": {"type": "Polygon", "coordinates": [[[5.1, 52.0, 3.0]]]}},
     ],
-    ids=["empty-name", "long-name", "no-name", "no-boundary", "null-boundary", "point", "3d"],
+    ids=["empty-name", "long-name", "null-boundary", "point", "3d"],
 )
 async def test_put_refuses_invalid_input(client, body):
     assert (await client.put(API, json=body)).status_code == 422
 
 
+async def test_put_left_out_fields_stay(client, db):
+    """PATCH semantics: a left-out name or boundary stays as it is."""
+    await make_play_area(db)
+    body = (await client.put(API, json={"name": "Achtertuin"})).json()
+    assert (body["name"], body["boundary"]) == ("Achtertuin", square())
+
+
+async def test_put_without_boundary_saves_address_and_base(client, db):
+    """Step 1 starts with the address: base and address can be saved before a polygon is drawn; the map
+    then opens on the base."""
+    await make_play_area(db, boundary=None)
+    body = {
+        "address": MEENSCHARWEG_ADDRESS,
+        "base_lat": MEENSCHARWEG_BASE[0],
+        "base_lon": MEENSCHARWEG_BASE[1],
+    }
+    response = await client.put(API, json=body)
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    assert saved["boundary"] is None
+    assert saved["address"] == MEENSCHARWEG_ADDRESS
+    assert (saved["base"]["lat"], saved["base"]["lon"]) == MEENSCHARWEG_BASE
+    assert (saved["center_lat"], saved["center_lon"]) == MEENSCHARWEG_BASE
+
+
+async def test_put_saves_address_base_radius_and_margin(client, db):
+    await make_play_area(db)
+    body = {
+        "address": "Domplein 1, Utrecht",
+        "base_lat": 52.0906,
+        "base_lon": 5.1212,
+        "radius_m": 80,
+        "warning_margin_m": 15,
+    }
+    saved = (await client.put(API, json=body)).json()
+    assert saved["address"] == "Domplein 1, Utrecht"
+    assert saved["base"] == {"lat": 52.0906, "lon": 5.1212, "found": False}
+    assert (saved["radius_m"], saved["warning_margin_m"], saved["warning_radius_m"]) == (80, 15, 65)
+    # The center stays the centroid of the polygon, not the base
+    assert saved["center_lat"] == pytest.approx(SQUARE_CENTER["lat"])
+    # Left out next time: everything stays
+    again = (await client.put(API, json={"name": "Anders"})).json()
+    assert (again["address"], again["radius_m"], again["base"]["lat"]) == ("Domplein 1, Utrecht", 80, 52.0906)
+
+
+async def test_put_base_null_clears_the_base_to_the_centroid(client, db):
+    play_area = await make_play_area(db)
+    play_area.base_lat, play_area.base_lon = 52.0906, 5.1212
+    await db.commit()
+    saved = (await client.put(API, json={"base_lat": None, "base_lon": None})).json()
+    assert saved["base"]["lat"] == pytest.approx(SQUARE_CENTER["lat"])
+    assert saved["base"]["lon"] == pytest.approx(SQUARE_CENTER["lon"])
+    await db.refresh(play_area)
+    assert (play_area.base_lat, play_area.base_lon) == (None, None)
+
+
+async def test_put_address_null_clears_the_address(client, db):
+    play_area = await make_play_area(db)
+    play_area.address = "Ergens 1"
+    await db.commit()
+    assert (await client.put(API, json={"address": None})).json()["address"] is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"radius_m": 19},
+        {"radius_m": 151},
+        {"warning_margin_m": 0},
+        {"warning_margin_m": -1},
+        {"radius_m": 30, "warning_margin_m": 30},
+        {"base_lat": 52.09},
+        {"base_lon": 5.12},
+        {"base_lat": 52.09, "base_lon": None},
+        {"base_lat": 95, "base_lon": 5.12},
+    ],
+    ids=[
+        "radius-low",
+        "radius-high",
+        "margin-0",
+        "margin-neg",
+        "margin-is-radius",
+        "only-lat",
+        "only-lon",
+        "lon-null",
+        "lat-range",
+    ],
+)
+async def test_put_refuses_bad_circle_or_base(client, db, body):
+    """Error code table, PUT /play-area 422: radius 20-150, 0 < margin < radius, base only together."""
+    await make_play_area(db)
+    assert (await client.put(API, json=body)).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"warning_margin_m": 50}, {"warning_margin_m": 60}, {"radius_m": 20}],
+    ids=["margin-is-stored-radius", "margin-above-stored-radius", "radius-at-stored-margin"],
+)
+async def test_put_checks_margin_against_the_stored_radius(client, db, body):
+    """Stored: radius 50, margin 10. A margin alone is checked against the stored radius, and vice versa."""
+    play_area = await make_play_area(db)
+    play_area.warning_margin_m = 20
+    await db.commit()
+    response = await client.put(API, json=body)
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith("Controleer de invoer")
+    await db.refresh(play_area)
+    assert (play_area.radius_m, play_area.warning_margin_m) == (50, 20)
+
+
 # --- GET /play-area/geocode ---------------------------------------------------------------------------
 
 
-async def test_geocode_returns_the_results(client, mock_http):
-    seen: list[httpx.Request] = []
-
+def _pdok(data=PDOK_SAMPLE):
     def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(200, json=NOMINATIM_SAMPLE)
+        assert request.url.host == "api.pdok.nl", f"unexpected request to {request.url}"
+        return httpx.Response(200, json=data)
 
-    mock_http(handler)
-    response = await client.get(f"{API}/geocode", params={"q": "Domplein"})
+    return handler
+
+
+async def test_geocode_returns_the_pdok_results(client, mock_http):
+    seen = mock_http(_pdok())
+    response = await client.get(f"{API}/geocode", params={"q": "Meenscharweg 39"})
     assert response.status_code == 200
     assert response.json() == [
-        {"display_name": "Domplein, Binnenstad, Utrecht, Nederland", "lat": 52.0907374, "lon": 5.1214209},
-        {"display_name": "Lange Smeestraat, Utrecht, Nederland", "lat": 52.0894, "lon": 5.11},
+        {"display_name": MEENSCHARWEG_ADDRESS, "lat": MEENSCHARWEG_BASE[0], "lon": MEENSCHARWEG_BASE[1]},
+        {"display_name": "Meenscharweg 37, 8467SC Vegelinsoord", "lat": 52.9851, "lon": 5.8629},
     ]
-    assert seen[0].url.params["q"] == "Domplein"
+    (request,) = seen
+    assert request.url.params["q"] == "Meenscharweg 39"
+    assert request.url.params["fq"] == "type:adres"
+
+
+async def test_geocode_falls_back_to_nominatim_when_pdok_fails(client, mock_http):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.pdok.nl":
+            return httpx.Response(503, text="down")
+        return httpx.Response(200, json=NOMINATIM_SAMPLE)
+
+    seen = mock_http(handler)
+    response = await client.get(f"{API}/geocode", params={"q": "Domplein"})
+    assert response.status_code == 200
+    assert [r["display_name"] for r in response.json()] == [
+        "Domplein, Binnenstad, Utrecht",
+        "Lange Smeestraat, Utrecht, Nederland",
+    ]
+    assert len(seen) == 2
 
 
 async def test_geocode_may_be_empty_and_stores_nothing(client, db, mock_http):
-    mock_http(lambda _: httpx.Response(200, json=[]))
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.pdok.nl":
+            return httpx.Response(200, json={"response": {"numFound": 0, "docs": []}})
+        return httpx.Response(200, json=[])
+
+    mock_http(handler)
     response = await client.get(f"{API}/geocode", params={"q": "Nergensland"})
     assert (response.status_code, response.json()) == (200, [])
     assert await db.scalar(select(func.count()).select_from(PlayArea)) == 0
@@ -196,11 +361,13 @@ def _timeout(request: httpx.Request) -> httpx.Response:
     [lambda _: httpx.Response(503, text="down"), lambda _: httpx.Response(200, text="not json"), _timeout],
     ids=["503", "no-json", "timeout"],
 )
-async def test_geocode_failure_is_502(client, handler, mock_http):
-    mock_http(handler)
+async def test_geocode_failure_of_pdok_and_nominatim_is_502(client, handler, mock_http):
+    """Error code table, GET /play-area/geocode 502: PDOK and Nominatim both fail."""
+    seen = mock_http(handler)
     response = await client.get(f"{API}/geocode", params={"q": "Domplein"})
     assert response.status_code == 502
     assert response.json()["detail"] == "Het adres kon niet worden gezocht, probeer het later opnieuw"
+    assert {r.url.host for r in seen} == {"api.pdok.nl", "nominatim.openstreetmap.org"}
 
 
 @pytest.mark.parametrize("q", ["", "ab", "  "], ids=["empty", "two", "spaces-two"])

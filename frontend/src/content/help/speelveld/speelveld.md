@@ -1,30 +1,36 @@
 ---
 title: Speelveld
 category: speelveld
-keywords: [speelveld, kaart, grens, gebied, tekenen, veelhoek, adres zoeken, opslaan, kan niet opslaan, te groot]
+keywords: [speelveld, grens, veelhoek, adres zoeken, basis, cirkel, straal, marge, stappen, opslaan, kan niet opslaan]
 roles: []
 status: published
-updated: sprint-1
+updated: sprint-2
 ---
 
 ## Wat is het
 
-Het speelveld is het gebied buiten waarin de quests spelen. Je tekent de grens op de kaart en kiest welke plekken
-erin meedoen, zoals speeltuinen, bankjes en bomen. Je vindt het in **Beheer** onder **Speelveld**.
+Het speelveld is het gebied buiten waarin de quests spelen. Je maakt het in vier stappen: **1. Grenzen**,
+**2. Erf**, **3. Doelen** en **4. Kaart**. Je vindt het in **Beheer** onder **Speelveld**.
 
-## Een grens tekenen
+De **veelhoek** die je tekent is de grens van het spel: daarbuiten komen nooit doelen. De **cirkel** rond je huis is
+wat de controller meet: na de oranje rand gaat het lampje oranje, buiten de rode rand rood.
 
-1. Typ je adres in het zoekveld boven de kaart en kies het juiste resultaat. De kaart gaat erheen.
-2. Klik links op de kaart op de knop met de veelhoek.
-3. Klik de hoeken van het gebied aan en klik op het eerste punt om de grens te sluiten.
-4. Kies **Opslaan**.
+## Stap 1: Grenzen
+
+1. Zoek je adres en kies het juiste resultaat. Dat wordt de **basis** (het huisje op de kaart). Sleep het huisje
+   als het niet goed staat.
+2. Klik links op de kaart op de knop met de veelhoek, klik de hoeken aan en klik op het eerste punt.
+3. Stel met de schuiven de **straal** (20 tot 150 meter) en de **waarschuwingsmarge** in.
+4. Kies **Opslaan**. Die knop zie je alleen als er iets veranderd is.
 
 Grens aanpassen: kies de knop met het potlood, versleep de hoeken en kies weer **Opslaan**.
 
 ## Goed om te weten
 
-- Zolang er geen grens is, zie je **Teken eerst je speelveld** en kun je nog geen plekken toevoegen of ophalen.
-- Lukt opslaan niet, dan snijdt de grens zichzelf of is het gebied groter dan 25 km². Teken hem opnieuw.
-- Teken je een kleinere grens, dan gaan de plekken die erbuiten vallen uit. Ze gaan niet vanzelf weer aan.
-- Zie ook: [Plekken ophalen en uitzetten](../speelveld/plekken-ophalen.md) en
-  [Een eigen plek toevoegen](../speelveld/eigen-plekken.md)
+- Zonder veelhoek zie je **Teken eerst je speelveld** en staan stap 2 tot en met 4 uit.
+- Lukt opslaan niet, dan snijdt de grens zichzelf of is het gebied groter dan 25 km².
+- Doelen buiten een kleinere grens gaan uit.
+- In stap 3 sleep je een doel naar een andere plek. Buiten de veelhoek springt het terug met **Deze plek ligt
+  buiten het speelveld**.
+- Zie ook: [Het erf intekenen](../speelveld/erf-intekenen.md) en
+  [Doelen kiezen](../speelveld/doelen.md)

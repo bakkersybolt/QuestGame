@@ -1,7 +1,10 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Reserve Overpass server when the first one fails or is too slow
+OVERPASS_FALLBACK_URL = "https://overpass.kumi.systems/api/interpreter"
 
 
 class Settings(BaseSettings):
@@ -53,8 +56,26 @@ class Settings(BaseSettings):
     # OpenStreetMap services: address search (Nominatim) and places in the play area (Overpass)
     NOMINATIM_URL: str = "https://nominatim.openstreetmap.org"
     OVERPASS_URL: str = "https://overpass-api.de/api/interpreter"
+    # Overpass servers in order; empty = OVERPASS_URL first, then OVERPASS_FALLBACK_URL as a reserve
+    OVERPASS_URLS: list[str] = []
     # Both services ask for an identifying User-Agent
     OSM_USER_AGENT: str = "QuestGame/0.1 (+https://aaronbakker.nl)"
+
+    # PDOK Locatieserver: Dutch address search (first choice; Nominatim is the reserve)
+    PDOK_LOCATIESERVER_URL: str = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free"
+
+    # Play field (game map): default circle radius and the most targets in a proposal
+    PLAYFIELD_DEFAULT_RADIUS_M: float = 50
+    PLAYFIELD_MAX_TARGETS: int = 20
+
+    # Test only, and only with DEBUG on: answer PDOK, Nominatim and Overpass from JSON files in this directory
+    EXTERNAL_FIXTURES_DIR: str = ""
+
+    @model_validator(mode="after")
+    def _default_overpass_urls(self) -> "Settings":
+        if not self.OVERPASS_URLS:
+            self.OVERPASS_URLS = [self.OVERPASS_URL, OVERPASS_FALLBACK_URL]
+        return self
 
     @property
     def auth_enabled(self) -> bool:

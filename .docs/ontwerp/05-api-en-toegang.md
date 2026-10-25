@@ -20,7 +20,7 @@ Alle paden staan onder `/api/v1`. "Wie mag" is overal: ingelogd (met het wachtwo
 
 ## Speelveld (stroom A)
 
-Er is één speelveld, dus de paden hebben geen id. De backend maakt het bij het opstarten aan als het nog ontbreekt. Speelveld 2.0 (sprints 2 en 3) breidt de API uit volgens `.docs/brainstorm/map-creator/`.
+Er is één speelveld, dus de paden hebben geen id. De backend maakt het bij het opstarten aan als het nog ontbreekt. Speelveld 2.0 (sprints 2 en 3) breidt de API uit volgens `.docs/game-design/brainstorm/map-creator/`.
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |

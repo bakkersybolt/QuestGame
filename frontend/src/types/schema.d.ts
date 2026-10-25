@@ -211,8 +211,9 @@ export interface paths {
         /** Het speelveld met alle plekken */
         get: operations["get_play_area_api_v1_play_area_get"];
         /**
-         * Naam en grens opslaan
-         * @description Places outside the new boundary are switched off; places inside are not switched on again.
+         * Naam, veelhoek, adres, basis, straal en marge opslaan
+         * @description PATCH semantics: a left-out field stays as it is. Places outside a new boundary are switched off;
+         *     places inside are not switched on again.
          */
         put: operations["update_play_area_api_v1_play_area_put"];
         post?: never;
@@ -230,32 +231,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Adres zoeken (Nominatim)
+         * Adres zoeken (PDOK, met Nominatim als reserve)
          * @description At most 5 results, possibly none. Stores nothing; only moves the map.
          */
         get: operations["geocode_api_v1_play_area_geocode_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/play-area/places/fetch-osm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plekken ophalen uit OpenStreetMap
-         * @description Adds only new places (by `osm_id`), at most 100 per call, and only inside the boundary.
-         */
-        post: operations["fetch_osm_places_api_v1_play_area_places_fetch_osm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -289,15 +270,118 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Eigen plek verwijderen */
+        /**
+         * Doel verwijderen (een OSM-doel komt niet terug bij een nieuw voorstel)
+         * @description An own place is deleted; an OSM place is dismissed: never shown again, and kept out of proposals.
+         */
         delete: operations["delete_place_api_v1_play_area_places__place_id__delete"];
         options?: never;
         head?: never;
         /**
-         * Plek aan- of uitzetten of hernoemen
+         * Doel aan- of uitzetten, hernoemen, verslepen of van soort veranderen
          * @description A left-out field stays as it is (`exclude_unset`).
          */
         patch: operations["update_place_api_v1_play_area_places__place_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/play-area/map/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voorstel maken: OSM ophalen en doelen voorstellen
+         * @description Fetch OSM around the base, store the OSM layer and merge the proposed targets (at most 20, only inside
+         *     the polygon; targets with `user_edited` or `dismissed` are left alone).
+         */
+        post: operations["refresh_map_api_v1_play_area_map_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/play-area/map.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De game-map als SVG
+         * @description The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets).
+         */
+        get: operations["get_map_svg_api_v1_play_area_map_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/play-area/playfield.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Het speelveld als playfield.json */
+        get: operations["get_playfield_api_v1_play_area_playfield_json_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/play-area/yard-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alle erf-onderdelen */
+        get: operations["list_yard_features_api_v1_play_area_yard_features_get"];
+        put?: never;
+        /**
+         * Een onderdeel uit het palet toevoegen
+         * @description May lie outside the polygon: a drawing, not a target.
+         */
+        post: operations["create_yard_feature_api_v1_play_area_yard_features_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/play-area/yard-features/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Een onderdeel verwijderen */
+        delete: operations["delete_yard_feature_api_v1_play_area_yard_features__feature_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Verschuiven, vervormen, soort, label, kroonstraal of 'Nog controleren' wijzigen
+         * @description PATCH semantics: left out = unchanged, `label: null` clears, `crown_radius_m: null` = 2.5.
+         */
+        patch: operations["update_yard_feature_api_v1_play_area_yard_features__feature_id__patch"];
         trace?: never;
     };
     "/": {
@@ -330,6 +414,19 @@ export interface components {
             authenticated: boolean;
             /** Auth Enabled */
             auth_enabled: boolean;
+        };
+        /**
+         * BasePoint
+         * @description The base: `base_lat`/`base_lon`, or the centroid of the boundary when those are empty (or the center
+         *     when there is no boundary). `found`: the last map refresh found the base building in OpenStreetMap.
+         */
+        BasePoint: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Found */
+            found: boolean;
         };
         /** CommandCreate */
         CommandCreate: {
@@ -365,6 +462,13 @@ export interface components {
             /** Acked At */
             acked_at: string | null;
         };
+        /**
+         * CompassDirection
+         * @description Direction from the base in sectors of 45 degrees; N runs from -22.5 to 22.5. The frontend translates
+         *     (`NE` -> "NO").
+         * @enum {string}
+         */
+        CompassDirection: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
         /** DeviceCreate */
         DeviceCreate: {
             /**
@@ -433,21 +537,40 @@ export interface components {
              */
             created_at: string;
         };
-        /** FetchOsmResult */
-        FetchOsmResult: {
-            /** Added */
-            added: number;
-            /** Places */
-            places: components["schemas"]["PlaceRead"][];
+        /** GeoJsonLineString */
+        GeoJsonLineString: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "LineString";
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][];
+        };
+        /** GeoJsonPoint */
+        GeoJsonPoint: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Point";
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ];
         };
         /**
          * GeoJsonPolygon
-         * @description A GeoJSON `Polygon`: rings of `[lon, lat]` positions (the order of GeoJSON, not of Leaflet).
+         * @description A GeoJSON `Polygon`: rings of `[lon, lat]` positions.
          */
         GeoJsonPolygon: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "Polygon";
             /** Coordinates */
@@ -470,14 +593,39 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LatLon */
+        LatLon: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Password */
             password: string;
         };
         /**
+         * MapRefreshResult
+         * @description `POST /play-area/map/refresh` ("Voorstel maken").
+         */
+        MapRefreshResult: {
+            /** Added */
+            added: number;
+            /** Updated */
+            updated: number;
+            /** Kept Edited */
+            kept_edited: number;
+            /** Base Found */
+            base_found: boolean;
+            /** Layer Counts */
+            layer_counts: {
+                [key: string]: number;
+            };
+        };
+        /**
          * PlaceCreate
-         * @description An own place; `kind` and `source` are always `custom`.
+         * @description An own place; `source` is always `custom`, `kind` defaults to `custom`.
          */
         PlaceCreate: {
             /** Name */
@@ -486,13 +634,19 @@ export interface components {
             lat: number;
             /** Lon */
             lon: number;
+            /** @default custom */
+            kind: components["schemas"]["PlaceKind"];
         };
         /**
          * PlaceKind
          * @enum {string}
          */
-        PlaceKind: "playground" | "bench" | "square" | "park" | "pitch" | "picnic_table" | "fountain" | "tree" | "custom";
-        /** PlaceRead */
+        PlaceKind: "playground" | "bench" | "square" | "park" | "pitch" | "picnic_table" | "fountain" | "tree" | "water" | "bridge" | "gate" | "stile" | "post_box" | "info_board" | "waste_basket" | "street_lamp" | "flagpole" | "shed" | "lawn" | "yard" | "path" | "custom";
+        /**
+         * PlaceRead
+         * @description A target. Dismissed targets are never returned. `number`, `distance_m`, `direction` and
+         *     `bearing_deg` are computed from the base when reading (shared display rules, sprint 2 build plan).
+         */
         PlaceRead: {
             /** Id */
             id: number;
@@ -508,6 +662,15 @@ export interface components {
             osm_id: string | null;
             /** Enabled */
             enabled: boolean;
+            /** User Edited */
+            user_edited: boolean;
+            /** Number */
+            number: number | null;
+            /** Distance M */
+            distance_m: number;
+            direction: components["schemas"]["CompassDirection"];
+            /** Bearing Deg */
+            bearing_deg: number;
         };
         /**
          * PlaceSource
@@ -516,13 +679,20 @@ export interface components {
         PlaceSource: "osm" | "custom";
         /**
          * PlaceUpdate
-         * @description Both fields optional; a left-out field stays as it is, an explicit null is refused (422).
+         * @description All fields optional; a left-out field stays as it is, an explicit null is refused (422). `lat` and
+         *     `lon` only together (moving). `name`, `kind` or a move on an OSM target sets `user_edited`.
          */
         PlaceUpdate: {
             /** Name */
             name?: string;
             /** Enabled */
             enabled?: boolean;
+            /** Kind */
+            kind?: components["schemas"]["PlaceKind"];
+            /** Lat */
+            lat?: number;
+            /** Lon */
+            lon?: number;
         };
         /**
          * PlayAreaRead
@@ -538,14 +708,116 @@ export interface components {
             center_lat: number;
             /** Center Lon */
             center_lon: number;
+            /** Address */
+            address: string | null;
+            base: components["schemas"]["BasePoint"];
+            /** Radius M */
+            radius_m: number;
+            /** Warning Margin M */
+            warning_margin_m: number;
+            /** Warning Radius M */
+            warning_radius_m: number;
+            /** Has Map Layers */
+            has_map_layers: boolean;
+            /** Osm Fetched At */
+            osm_fetched_at: string | null;
             /** Places */
             places: components["schemas"]["PlaceRead"][];
+            /** Yard Features */
+            yard_features: components["schemas"]["YardFeatureRead"][];
         };
-        /** PlayAreaUpdate */
+        /**
+         * PlayAreaUpdate
+         * @description PATCH semantics: a left-out field stays as it is. `boundary`, `name`, `radius_m` and `warning_margin_m`
+         *     may not be null. `base_lat`/`base_lon` only together; both null = clear the base (the centroid applies).
+         *     `0 < warning_margin_m < radius_m` is checked against the stored values by the service (422).
+         */
         PlayAreaUpdate: {
             /** Name */
-            name: string;
+            name?: string;
+            /** Boundary */
+            boundary?: components["schemas"]["GeoJsonPolygon"];
+            /** Address */
+            address?: string | null;
+            /** Base Lat */
+            base_lat?: number | null;
+            /** Base Lon */
+            base_lon?: number | null;
+            /** Radius M */
+            radius_m?: number;
+            /** Warning Margin M */
+            warning_margin_m?: number;
+        };
+        /** Playfield */
+        Playfield: {
+            /** Address */
+            address: string | null;
+            center: components["schemas"]["LatLon"];
+            /** Radius M */
+            radius_m: number;
+            /** Warning Radius M */
+            warning_radius_m: number;
             boundary: components["schemas"]["GeoJsonPolygon"];
+            boundary_polygon: components["schemas"]["GeoJsonPolygon"];
+            circle: components["schemas"]["PlayfieldCircle"];
+            /** Base Building Found */
+            base_building_found: boolean;
+            counts: components["schemas"]["PlayfieldCounts"];
+            /** Pois */
+            pois: components["schemas"]["PlayfieldTarget"][];
+            /** Generated */
+            generated: string;
+            /** Attribution */
+            attribution: string;
+        };
+        /**
+         * PlayfieldCircle
+         * @description The measuring boundary around the base.
+         */
+        PlayfieldCircle: {
+            center: components["schemas"]["LatLon"];
+            /** Radius M */
+            radius_m: number;
+            /** Warning Radius M */
+            warning_radius_m: number;
+        };
+        /** PlayfieldCounts */
+        PlayfieldCounts: {
+            /** Buildings */
+            buildings: number;
+            /** Roads */
+            roads: number;
+            /** Paths */
+            paths: number;
+            /** Waterways */
+            waterways: number;
+            /** Trees */
+            trees: number;
+        };
+        /**
+         * PlayfieldTarget
+         * @description An enabled target; `id` is its number on the map (1 = nearest).
+         */
+        PlayfieldTarget: {
+            /** Id */
+            id: number;
+            /** Place Id */
+            place_id: number;
+            kind: components["schemas"]["PlaceKind"];
+            /** Label */
+            label: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Distance M */
+            distance_m: number;
+            direction: components["schemas"]["CompassDirection"];
+            /** Bearing Deg */
+            bearing_deg: number;
+            source: components["schemas"]["PlaceSource"];
+            /** Osm Id */
+            osm_id: string | null;
         };
         /** TelemetryRead */
         TelemetryRead: {
@@ -574,6 +846,67 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * YardFeatureCreate
+         * @description The geometry type must fit `kind` (`YARD_GEOMETRY`); `crown_radius_m` only for `tree` (default 2.5).
+         */
+        YardFeatureCreate: {
+            kind: components["schemas"]["YardKind"];
+            /** Geometry */
+            geometry: components["schemas"]["GeoJsonPoint"] | components["schemas"]["GeoJsonLineString"] | components["schemas"]["GeoJsonPolygon"];
+            /** Label */
+            label?: string | null;
+            /** Crown Radius M */
+            crown_radius_m?: number | null;
+            /**
+             * Needs Check
+             * @default false
+             */
+            needs_check: boolean;
+        };
+        /** YardFeatureRead */
+        YardFeatureRead: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["YardKind"];
+            /** Geometry */
+            geometry: components["schemas"]["GeoJsonPoint"] | components["schemas"]["GeoJsonLineString"] | components["schemas"]["GeoJsonPolygon"];
+            /** Label */
+            label: string | null;
+            /** Crown Radius M */
+            crown_radius_m: number | null;
+            /** Needs Check */
+            needs_check: boolean;
+            source: components["schemas"]["YardSource"];
+        };
+        /**
+         * YardFeatureUpdate
+         * @description PATCH semantics: left out = unchanged; `label: null` clears the label; `crown_radius_m: null` = the
+         *     default 2.5 (only for a tree); `geometry` replaces the whole geometry. A `kind` with another geometry type
+         *     needs a new `geometry` (checked by the service against the stored feature).
+         */
+        YardFeatureUpdate: {
+            /** Kind */
+            kind?: components["schemas"]["YardKind"];
+            /** Geometry */
+            geometry?: components["schemas"]["GeoJsonPoint"] | components["schemas"]["GeoJsonLineString"] | components["schemas"]["GeoJsonPolygon"];
+            /** Label */
+            label?: string | null;
+            /** Crown Radius M */
+            crown_radius_m?: number | null;
+            /** Needs Check */
+            needs_check?: boolean;
+        };
+        /**
+         * YardKind
+         * @enum {string}
+         */
+        YardKind: "tree" | "tree_belt" | "lawn" | "paved" | "garden" | "water" | "playground" | "sand" | "shed" | "path" | "hedge" | "fence" | "wall" | "ditch" | "stream";
+        /**
+         * YardSource
+         * @enum {string}
+         */
+        YardSource: "user";
     };
     responses: never;
     parameters: never;
@@ -1004,7 +1337,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlayAreaRead"];
                 };
             };
-            /** @description Controleer de invoer (ongeldige veelhoek, te groot, naam leeg of te lang) */
+            /** @description Controleer de invoer (ongeldige veelhoek; radius_m buiten 20-150; marge <= 0 of >= straal; alleen base_lat of alleen base_lon; naam leeg of te lang) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1041,40 +1374,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Het adres kon niet worden gezocht, probeer het later opnieuw */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    fetch_osm_places_api_v1_play_area_places_fetch_osm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FetchOsmResult"];
-                };
-            };
-            /** @description Teken eerst je speelveld */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description De plekken konden niet worden opgehaald, probeer het later opnieuw */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -1139,15 +1438,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Niet gevonden */
+            /** @description Niet gevonden (of al verwijderd) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Een plek uit OpenStreetMap kun je alleen uitzetten */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1195,7 +1487,229 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `name` of `enabled` is null, de naam is leeg, of aanzetten: Deze plek ligt buiten het speelveld */
+            /** @description Een veld is null, alleen lat of lon, of verslepen/aanzetten: Deze plek ligt buiten het speelveld */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refresh_map_api_v1_play_area_map_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapRefreshResult"];
+                };
+            };
+            /** @description Teken eerst je speelveld */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description De kaart kon niet worden opgehaald, probeer het later opnieuw (alle Overpass-servers, 60 s per server) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_map_svg_api_v1_play_area_map_svg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De kaart */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+            /** @description Teken eerst je speelveld */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_playfield_api_v1_play_area_playfield_json_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playfield"];
+                };
+            };
+            /** @description Teken eerst je speelveld */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_yard_features_api_v1_play_area_yard_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YardFeatureRead"][];
+                };
+            };
+        };
+    };
+    create_yard_feature_api_v1_play_area_yard_features_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YardFeatureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YardFeatureRead"];
+                };
+            };
+            /** @description Teken eerst je speelveld */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Controleer de invoer (geometrie past niet bij de soort, ongeldige geometrie, of kroonstraal buiten 0,5-15 of bij een niet-boom) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_yard_feature_api_v1_play_area_yard_features__feature_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Niet gevonden */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_yard_feature_api_v1_play_area_yard_features__feature_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YardFeatureUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YardFeatureRead"];
+                };
+            };
+            /** @description Niet gevonden */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Controleer de invoer (geometrie past niet bij de soort, ongeldige geometrie, of kroonstraal buiten 0,5-15 of bij een niet-boom; of een andere geometriesoort zonder geometry) */
             422: {
                 headers: {
                     [name: string]: unknown;

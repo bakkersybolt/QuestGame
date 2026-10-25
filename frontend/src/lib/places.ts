@@ -3,7 +3,30 @@
  * badge, and the conversion between the GeoJSON boundary (`[lon, lat]`) and map points (`[lat, lon]`).
  * The backend uses the same labels only as the default name of an OSM place without a name.
  */
-import { Armchair, Droplets, FerrisWheel, Goal, Grid2x2, MapPin, TreeDeciduous, Trees, Utensils } from '@lucide/vue'
+import {
+  Armchair,
+  Bridge,
+  DoorOpen,
+  Droplets,
+  FerrisWheel,
+  Fence,
+  Flag,
+  Footprints,
+  Goal,
+  Grid2x2,
+  House,
+  LampFloor,
+  Mailbox,
+  MapPin,
+  Signpost,
+  Sprout,
+  Trash,
+  TreeDeciduous,
+  Trees,
+  Utensils,
+  Warehouse,
+  WavesHorizontal,
+} from '@lucide/vue'
 import type { Component } from 'vue'
 
 import type { GeoJsonPolygon, Place, PlaceKind, PlaceSource } from '@/types'
@@ -17,8 +40,29 @@ export const PLACE_KIND_LABELS: Readonly<Record<PlaceKind, string>> = {
   picnic_table: 'Picknicktafel',
   fountain: 'Fontein',
   tree: 'Boom',
+  water: 'Water',
+  bridge: 'Brug',
+  gate: 'Hek',
+  stile: 'Overstapje',
+  post_box: 'Brievenbus',
+  info_board: 'Informatiebord',
+  waste_basket: 'Afvalbak',
+  street_lamp: 'Lantaarnpaal',
+  flagpole: 'Vlaggenmast',
+  shed: 'Schuur',
+  lawn: 'Grasveld',
+  yard: 'Erf',
+  path: 'Pad',
   custom: 'Eigen plek',
 }
+
+/** The kinds for a choice list (adding or editing a target), sorted on their Dutch name. */
+export const PLACE_KIND_OPTIONS: readonly { value: PlaceKind; label: string }[] = Object.entries(PLACE_KIND_LABELS)
+  .map(([value, label]) => ({ value: value as PlaceKind, label }))
+  .sort((a, b) => a.label.localeCompare(b.label, 'nl'))
+
+/** The kind values as a non-empty tuple, for `z.enum`. */
+export const PLACE_KIND_VALUES = PLACE_KIND_OPTIONS.map((kind) => kind.value) as [PlaceKind, ...PlaceKind[]]
 
 export const PLACE_KIND_ICONS: Readonly<Record<PlaceKind, Component>> = {
   playground: FerrisWheel,
@@ -29,6 +73,19 @@ export const PLACE_KIND_ICONS: Readonly<Record<PlaceKind, Component>> = {
   picnic_table: Utensils,
   fountain: Droplets,
   tree: TreeDeciduous,
+  water: WavesHorizontal,
+  bridge: Bridge,
+  gate: DoorOpen,
+  stile: Fence,
+  post_box: Mailbox,
+  info_board: Signpost,
+  waste_basket: Trash,
+  street_lamp: LampFloor,
+  flagpole: Flag,
+  shed: Warehouse,
+  lawn: Sprout,
+  yard: House,
+  path: Footprints,
   custom: MapPin,
 }
 
@@ -61,6 +118,9 @@ export function canDelete(place: Place): boolean {
 export function placeCount(count: number): string {
   return count === 1 ? '1 plek' : `${count} plekken`
 }
+
+/** The four tabs of #5 Speelveld: Grenzen, Erf, Doelen, Kaart. */
+export type PlayAreaStep = 'boundary' | 'yard' | 'targets' | 'map'
 
 export interface LatLon {
   lat: number

@@ -1,0 +1,26 @@
+{
+  "response": {
+    "numFound": 2,
+    "start": 0,
+    "maxScore": 18.3,
+    "numFoundExact": true,
+    "docs": [
+      {
+        "type": "adres",
+        "weergavenaam": "Meenscharweg 39, 8467SC Vegelinsoord",
+        "id": "adr-test-meenscharweg-39",
+        "centroide_ll": "POINT(5.86354759 52.98491268)",
+        "centroide_rd": "POINT(182046.0 548393.0)",
+        "score": 18.3
+      },
+      {
+        "type": "adres",
+        "weergavenaam": "Meenscharweg 37, 8467SC Vegelinsoord",
+        "id": "adr-test-meenscharweg-37",
+        "centroide_ll": "POINT(5.8629 52.9851)",
+        "centroide_rd": "POINT(182000.0 548410.0)",
+        "score": 15.1
+      }
+    ]
+  }
+}

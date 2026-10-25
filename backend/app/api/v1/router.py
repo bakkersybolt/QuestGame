@@ -6,6 +6,8 @@ from app.api.v1.endpoints import (
     devices,
     health,
     play_area,
+    play_area_map,
+    yard_features,
 )
 
 # Everything except /health and /auth/* needs the session cookie (when APP_PASSWORD is set).
@@ -20,3 +22,9 @@ api_router.include_router(
     devices.contract_router, prefix="/contract", tags=["Devices"], dependencies=protected
 )
 api_router.include_router(play_area.router, prefix="/play-area", tags=["Play area"], dependencies=protected)
+api_router.include_router(
+    play_area_map.router, prefix="/play-area", tags=["Play area"], dependencies=protected
+)
+api_router.include_router(
+    yard_features.router, prefix="/play-area/yard-features", tags=["Play area"], dependencies=protected
+)

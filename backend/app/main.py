@@ -4,10 +4,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import models  # noqa: F401 - Zorgt dat Base.metadata alle entiteiten registreert
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.db.base import Base
+from app.db.migrations import run_migrations
 from app.db.session import async_session_maker, engine
 from app.iot.service import iot_service
 from app.services.play_area_setup import check_auth_settings, ensure_play_area
@@ -21,8 +20,8 @@ logging.getLogger("app").setLevel(logging.INFO)
 async def lifespan(app: FastAPI):
     # Startup logica: no password outside development = refuse to start
     check_auth_settings()
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # Alembic instead of create_all: it also adds columns to existing tables (app/db/migrations.py)
+    await run_migrations()
     async with async_session_maker() as session:
         await ensure_play_area(session)
     # Connection to the MQTT broker (devices); reconnects by itself, the app also starts without broker

@@ -25,7 +25,8 @@ from app.iot.broker import BrokerUnavailable  # noqa: E402
 from app.iot.hub import Hub  # noqa: E402
 from app.iot.service import get_iot  # noqa: E402
 from app.main import app  # noqa: E402
-from app.services.geocoding import get_http_client, nominatim_limiter  # noqa: E402
+from app.services.geocoding import nominatim_limiter  # noqa: E402
+from app.services.http import get_http_client  # noqa: E402
 
 
 class FakeBroker:

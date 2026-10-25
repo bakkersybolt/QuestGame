@@ -10,7 +10,6 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import DbSession
 from app.schemas.play_area import (
-    FetchOsmResult,
     GeocodeResult,
     PlaceCreate,
     PlaceRead,
@@ -19,7 +18,8 @@ from app.schemas.play_area import (
     PlayAreaUpdate,
 )
 from app.services import play_area as service
-from app.services.geocoding import ExternalServiceError, HttpClient, search_address
+from app.services.geocoding import search_address
+from app.services.http import ExternalServiceError, HttpClient
 
 router = APIRouter()
 
@@ -28,9 +28,14 @@ CHECK_INPUT = "Controleer de invoer"
 NOT_FOUND = "Niet gevonden"
 NO_BOUNDARY = "Teken eerst je speelveld"
 OUTSIDE_BOUNDARY = "Deze plek ligt buiten het speelveld"
-OSM_PLACE_DELETE = "Een plek uit OpenStreetMap kun je alleen uitzetten"
 GEOCODE_FAILED = "Het adres kon niet worden gezocht, probeer het later opnieuw"
-OVERPASS_FAILED = "De plekken konden niet worden opgehaald, probeer het later opnieuw"
+
+
+async def _place_read(db: DbSession, place_id: int) -> PlaceRead:
+    """The target as it appears in the full list (with its number)."""
+    play_area = await service.get_play_area(db)
+    base = service.resolve_base(play_area)
+    return next(p for p in service.build_place_reads(play_area.places, base) if p.id == place_id)
 
 
 @router.get("", response_model=PlayAreaRead, summary="Het speelveld met alle plekken")
@@ -41,13 +46,20 @@ async def get_play_area(db: DbSession) -> PlayAreaRead:
 @router.put(
     "",
     response_model=PlayAreaRead,
-    summary="Naam en grens opslaan",
-    responses={422: {"description": f"{CHECK_INPUT} (ongeldige veelhoek, te groot, naam leeg of te lang)"}},
+    summary="Naam, veelhoek, adres, basis, straal en marge opslaan",
+    responses={
+        422: {
+            "description": f"{CHECK_INPUT} (ongeldige veelhoek; radius_m buiten 20-150; "
+            "marge <= 0 of >= straal; "
+            "alleen base_lat of alleen base_lon; naam leeg of te lang)"
+        }
+    },
 )
 async def update_play_area(payload: PlayAreaUpdate, db: DbSession) -> PlayAreaRead:
-    """Places outside the new boundary are switched off; places inside are not switched on again."""
+    """PATCH semantics: a left-out field stays as it is. Places outside a new boundary are switched off;
+    places inside are not switched on again."""
     try:
-        play_area = await service.update_play_area(db, payload.name, payload.boundary.model_dump())
+        play_area = await service.update_play_area(db, payload.model_dump(mode="json", exclude_unset=True))
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{CHECK_INPUT}: {exc}") from exc
     return service.build_play_area_read(play_area)
@@ -56,7 +68,7 @@ async def update_play_area(payload: PlayAreaUpdate, db: DbSession) -> PlayAreaRe
 @router.get(
     "/geocode",
     response_model=list[GeocodeResult],
-    summary="Adres zoeken (Nominatim)",
+    summary="Adres zoeken (PDOK, met Nominatim als reserve)",
     responses={
         422: {"description": "Zoekterm korter dan 3 tekens"},
         502: {"description": GEOCODE_FAILED},
@@ -73,26 +85,6 @@ async def geocode(
 
 
 @router.post(
-    "/places/fetch-osm",
-    response_model=FetchOsmResult,
-    summary="Plekken ophalen uit OpenStreetMap",
-    responses={
-        409: {"description": NO_BOUNDARY},
-        502: {"description": OVERPASS_FAILED},
-    },
-)
-async def fetch_osm_places(db: DbSession, http: HttpClient) -> FetchOsmResult:
-    """Adds only new places (by `osm_id`), at most 100 per call, and only inside the boundary."""
-    try:
-        added, play_area = await service.fetch_osm_places(db, http)
-    except service.NoBoundaryError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY) from exc
-    except ExternalServiceError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, OVERPASS_FAILED) from exc
-    return FetchOsmResult(added=added, places=service.build_place_reads(play_area.places))
-
-
-@router.post(
     "/places",
     response_model=PlaceRead,
     status_code=status.HTTP_201_CREATED,
@@ -104,22 +96,22 @@ async def fetch_osm_places(db: DbSession, http: HttpClient) -> FetchOsmResult:
 )
 async def create_place(payload: PlaceCreate, db: DbSession) -> PlaceRead:
     try:
-        place = await service.add_custom_place(db, payload.name, payload.lat, payload.lon)
+        place = await service.add_custom_place(db, payload.name, payload.lat, payload.lon, payload.kind)
     except service.NoBoundaryError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY) from exc
     except service.OutsideBoundaryError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OUTSIDE_BOUNDARY) from exc
-    return service.build_place_read(place)
+    return await _place_read(db, place.id)
 
 
 @router.patch(
     "/places/{place_id}",
     response_model=PlaceRead,
-    summary="Plek aan- of uitzetten of hernoemen",
+    summary="Doel aan- of uitzetten, hernoemen, verslepen of van soort veranderen",
     responses={
         404: {"description": NOT_FOUND},
         422: {
-            "description": f"`name` of `enabled` is null, de naam is leeg, of aanzetten: {OUTSIDE_BOUNDARY}"
+            "description": f"Een veld is null, alleen lat of lon, of verslepen/aanzetten: {OUTSIDE_BOUNDARY}"
         },
     },
 )
@@ -131,22 +123,18 @@ async def update_place(place_id: int, payload: PlaceUpdate, db: DbSession) -> Pl
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
     except service.OutsideBoundaryError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OUTSIDE_BOUNDARY) from exc
-    return service.build_place_read(place)
+    return await _place_read(db, place.id)
 
 
 @router.delete(
     "/places/{place_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Eigen plek verwijderen",
-    responses={
-        404: {"description": NOT_FOUND},
-        409: {"description": OSM_PLACE_DELETE},
-    },
+    summary="Doel verwijderen (een OSM-doel komt niet terug bij een nieuw voorstel)",
+    responses={404: {"description": f"{NOT_FOUND} (of al verwijderd)"}},
 )
 async def delete_place(place_id: int, db: DbSession) -> None:
+    """An own place is deleted; an OSM place is dismissed: never shown again, and kept out of proposals."""
     try:
         await service.delete_place(db, place_id)
     except service.PlaceNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
-    except service.OsmPlaceNotDeletableError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, OSM_PLACE_DELETE) from exc
