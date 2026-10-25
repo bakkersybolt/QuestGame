@@ -199,7 +199,9 @@ def _require_boundary(play_area: PlayArea) -> dict[str, Any]:
 # --- Places --------------------------------------------------------------------------------------------
 
 
-async def add_custom_place(session: AsyncSession, name: str, lat: float, lon: float) -> Place:
+async def add_custom_place(
+    session: AsyncSession, name: str, lat: float, lon: float, kind: PlaceKind = PlaceKind.CUSTOM
+) -> Place:
     play_area = await get_play_area(session)
     boundary = _require_boundary(play_area)
     if not geometry.contains(boundary, lat, lon):
@@ -207,7 +209,7 @@ async def add_custom_place(session: AsyncSession, name: str, lat: float, lon: fl
     place = Place(
         play_area_id=play_area.id,
         name=name,
-        kind=PlaceKind.CUSTOM.value,
+        kind=kind.value,
         lat=lat,
         lon=lon,
         source=PlaceSource.CUSTOM.value,

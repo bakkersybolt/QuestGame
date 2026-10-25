@@ -63,14 +63,24 @@ async def test_create_place_without_boundary_is_409(client, db):
         {**POINT_INSIDE},
         {"name": "Eik", "lat": POINT_INSIDE["lat"]},
         {"name": "Eik", "lat": 91, "lon": 5.12},
-        {"name": "Eik", **POINT_INSIDE, "kind": "bench"},
+        {"name": "Eik", **POINT_INSIDE, "kind": "rocket"},
         {"name": "Eik", **POINT_INSIDE, "source": "osm"},
     ],
-    ids=["empty-name", "long-name", "no-name", "no-lon", "lat-range", "kind", "source"],
+    ids=["empty-name", "long-name", "no-name", "no-lon", "lat-range", "unknown-kind", "source"],
 )
 async def test_create_place_refuses_invalid_input(client, db, body):
     await make_play_area(db)
     assert (await client.post(f"{API}/places", json=body)).status_code == 422
+
+
+async def test_create_place_with_a_kind(client, db):
+    """06-schermen: an own target gets a kind and a name; the source stays custom."""
+    await make_play_area(db)
+    response = await client.post(
+        f"{API}/places", json={"name": "Bankje bij de sloot", "kind": "bench", **POINT_INSIDE}
+    )
+    assert response.status_code == 201, response.text
+    assert (response.json()["kind"], response.json()["source"]) == ("bench", "custom")
 
 
 # --- PATCH /play-area/places/{id} ---------------------------------------------------------------------

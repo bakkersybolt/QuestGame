@@ -164,13 +164,14 @@ class PlayAreaUpdate(BaseModel):
 
 
 class PlaceCreate(BaseModel):
-    """An own place; `kind` and `source` are always `custom`."""
+    """An own place; `source` is always `custom`, `kind` defaults to `custom`."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: Name
     lat: Latitude
     lon: Longitude
+    kind: PlaceKind = PlaceKind.CUSTOM
 
 
 class PlaceUpdate(BaseModel):

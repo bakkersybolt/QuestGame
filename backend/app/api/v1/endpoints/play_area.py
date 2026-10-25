@@ -96,7 +96,7 @@ async def geocode(
 )
 async def create_place(payload: PlaceCreate, db: DbSession) -> PlaceRead:
     try:
-        place = await service.add_custom_place(db, payload.name, payload.lat, payload.lon)
+        place = await service.add_custom_place(db, payload.name, payload.lat, payload.lon, payload.kind)
     except service.NoBoundaryError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY) from exc
     except service.OutsideBoundaryError as exc:
