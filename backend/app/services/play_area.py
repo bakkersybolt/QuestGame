@@ -2,8 +2,9 @@
 
 - Saving a boundary switches places outside it off; places inside are not switched on again.
 - Fetching from OSM only adds new places (by `osm_id`), at most 100 per call, and only inside the boundary.
-- An own place can be deleted; an OSM place only switched off. A place must lie inside the boundary to be
-  added or switched on.
+- An own place is deleted; an OSM place is dismissed (never returned, and a new proposal leaves it alone).
+- A place must lie inside the boundary to be added, moved or switched on (the polygon is the hard limit).
+- Editing an OSM place (name, kind, position) sets `user_edited`.
 """
 
 from collections.abc import Iterable
@@ -42,10 +43,6 @@ class OutsideBoundaryError(Exception):
 
 class PlaceNotFoundError(Exception):
     """No place with this id in the play area (404)."""
-
-
-class OsmPlaceNotDeletableError(Exception):
-    """A place from OpenStreetMap can only be switched off (409)."""
 
 
 # --- Response builders ---------------------------------------------------------------------------------
@@ -160,16 +157,39 @@ async def get_play_area(session: AsyncSession) -> PlayArea:
     return play_area
 
 
-async def update_play_area(session: AsyncSession, name: str, boundary: dict[str, Any]) -> PlayArea:
-    """Save name and boundary (ValueError with a Dutch reason if the boundary is not valid)."""
-    clean = geometry.validate_boundary(boundary)
+async def update_play_area(session: AsyncSession, changes: dict[str, Any]) -> PlayArea:
+    """Apply the fields that were sent (PATCH semantics, `exclude_unset`): `name`, `boundary`, `address`,
+    `base_lat`/`base_lon` (both null = clear the base), `radius_m`, `warning_margin_m`.
+
+    ValueError with a Dutch reason if the boundary is not valid or the margin is not smaller than the radius
+    (checked against the stored value of the one that was not sent). The center is the centroid of the
+    boundary; targets outside a new boundary are switched off.
+    """
     play_area = await get_play_area(session)
-    play_area.name = name
-    play_area.boundary = clean
-    play_area.center_lat, play_area.center_lon = geometry.centroid(clean)
-    for place in play_area.places:
-        if place.enabled and not geometry.contains(clean, place.lat, place.lon):
-            place.enabled = False
+    clean = geometry.validate_boundary(changes["boundary"]) if changes.get("boundary") is not None else None
+    radius = changes.get("radius_m", play_area.radius_m)
+    margin = changes.get("warning_margin_m", play_area.warning_margin_m)
+    if not 0 < margin < radius:
+        raise ValueError("de waarschuwingsmarge moet kleiner zijn dan de straal")
+
+    if "name" in changes:
+        play_area.name = changes["name"]
+    if "address" in changes:
+        play_area.address = changes["address"]
+    if "base_lat" in changes:
+        play_area.base_lat = changes["base_lat"]
+        play_area.base_lon = changes["base_lon"]
+    play_area.radius_m = radius
+    play_area.warning_margin_m = margin
+    if clean is not None:
+        play_area.boundary = clean
+        play_area.center_lat, play_area.center_lon = geometry.centroid(clean)
+        for place in play_area.places:
+            if place.enabled and not geometry.contains(clean, place.lat, place.lon):
+                place.enabled = False
+    elif play_area.boundary is None and play_area.base_lat is not None and play_area.base_lon is not None:
+        # No boundary yet: the map opens on the base
+        play_area.center_lat, play_area.center_lon = play_area.base_lat, play_area.base_lon
     await session.commit()
     return await get_play_area(session)
 
@@ -205,34 +225,55 @@ async def add_custom_place(session: AsyncSession, name: str, lat: float, lon: fl
 
 
 async def _get_place(session: AsyncSession, place_id: int) -> tuple[PlayArea, Place]:
+    """The place, if it belongs to the play area and is not dismissed (PlaceNotFoundError otherwise)."""
     play_area = await get_play_area(session)
-    place = next((p for p in play_area.places if p.id == place_id), None)
+    place = next((p for p in play_area.places if p.id == place_id and not p.dismissed), None)
     if place is None:
         raise PlaceNotFoundError
     return play_area, place
 
 
+def _inside(play_area: PlayArea, lat: float, lon: float) -> bool:
+    return play_area.boundary is not None and geometry.contains(play_area.boundary, lat, lon)
+
+
 async def update_place(session: AsyncSession, place_id: int, changes: dict[str, Any]) -> Place:
-    """Apply only the fields that were sent (`name`, `enabled`); switching on needs a place inside."""
+    """Apply only the fields that were sent (`name`, `enabled`, `kind`, `lat`/`lon`).
+
+    The (new) position must lie inside the boundary when the place is moved, and when it is (or stays)
+    enabled after the change; otherwise OutsideBoundaryError. `name`, `kind` or a move on an OSM place sets
+    `user_edited`, so a new proposal leaves it alone.
+    """
     play_area, place = await _get_place(session, place_id)
-    if changes.get("enabled") is True and (
-        play_area.boundary is None or not geometry.contains(play_area.boundary, place.lat, place.lon)
-    ):
+    lat = changes.get("lat", place.lat)
+    lon = changes.get("lon", place.lon)
+    moved = "lat" in changes and (lat, lon) != (place.lat, place.lon)
+    if (moved or changes.get("enabled") is True) and not _inside(play_area, lat, lon):
         raise OutsideBoundaryError
     if "name" in changes:
         place.name = changes["name"]
     if "enabled" in changes:
         place.enabled = changes["enabled"]
+    if "kind" in changes:
+        place.kind = PlaceKind(changes["kind"]).value
+    if moved:
+        place.lat, place.lon = lat, lon
+    edited = {"name", "kind"} & changes.keys() or moved
+    if edited and place.source == PlaceSource.OSM:
+        place.user_edited = True
     await session.commit()
     await session.refresh(place)
     return place
 
 
 async def delete_place(session: AsyncSession, place_id: int) -> None:
+    """An own place is deleted; an OSM place is dismissed, so a new proposal does not bring it back."""
     _, place = await _get_place(session, place_id)
     if place.source == PlaceSource.OSM:
-        raise OsmPlaceNotDeletableError
-    await session.delete(place)
+        place.dismissed = True
+        place.enabled = False
+    else:
+        await session.delete(place)
     await session.commit()
 
 

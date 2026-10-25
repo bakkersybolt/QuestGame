@@ -11,6 +11,7 @@ import pytest
 from tests.factories import (
     NOMINATIM_SAMPLE,
     OVERPASS_SAMPLE,
+    PDOK_SAMPLE,
     POINT_INSIDE,
     make_place,
     make_play_area,
@@ -35,7 +36,9 @@ SUCCESS = [200, 200, 200, 200, 201, 200, 204]
 
 
 def _osm_service(request: httpx.Request) -> httpx.Response:
-    """Nominatim and Overpass, mocked: no test goes online."""
+    """PDOK, Nominatim and Overpass, mocked: no test goes online."""
+    if "locatieserver" in request.url.path:
+        return httpx.Response(200, json=PDOK_SAMPLE)
     if "/search" in request.url.path:
         return httpx.Response(200, json=NOMINATIM_SAMPLE)
     return httpx.Response(200, json=OVERPASS_SAMPLE)
@@ -70,7 +73,9 @@ async def test_openapi_has_the_contract(client):
     """Response models and error codes are fixed now, so the frontend types can be generated."""
     paths = (await client.get("/openapi.json")).json()["paths"]
     assert set(paths[f"{API}/places"]["post"]["responses"]) >= {"201", "409", "422"}
-    assert set(paths[f"{API}/places/{{place_id}}"]["delete"]["responses"]) >= {"204", "404", "409"}
+    # Sprint 2: an OSM place is dismissed instead of refused, so DELETE has no 409 any more
+    assert set(paths[f"{API}/places/{{place_id}}"]["delete"]["responses"]) >= {"204", "404"}
+    assert "409" not in paths[f"{API}/places/{{place_id}}"]["delete"]["responses"]
     assert set(paths[f"{API}/places/fetch-osm"]["post"]["responses"]) >= {"200", "409", "502"}
     assert set(paths[f"{API}/geocode"]["get"]["responses"]) >= {"200", "422", "502"}
     get_schema = paths[API]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
@@ -98,6 +103,12 @@ async def test_patch_refuses_explicit_null(client):
     for body in ({"name": None}, {"enabled": None}, {"name": ""}):
         response = await client.patch(f"{API}/places/1", json=body)
         assert response.status_code == 422, body
+
+
+async def test_put_refuses_explicit_null(client):
+    """PATCH semantics of PUT: `boundary`, `name`, `radius_m` and `warning_margin_m` may not be null."""
+    for body in ({"boundary": None}, {"name": None}, {"radius_m": None}, {"warning_margin_m": None}):
+        assert (await client.put(API, json=body)).status_code == 422, body
 
 
 async def test_geocode_needs_three_characters(client):
