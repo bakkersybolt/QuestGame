@@ -1,5 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import {
+  center,
+  clickMap,
+  drag,
+  drawPolygon,
+  mapBox,
+  mapPoint,
+  relativeOffset,
+  waitForMapToSettle,
+} from './support/map'
 import { blockExternal, E2E_PASSWORD, login, mockTiles } from './support/mocks'
 
 /**
@@ -30,36 +40,6 @@ async function openStep(page: Page, step: 'boundary' | 'yard' | 'targets' | 'map
   await expect(page.getByTestId(`play-area-step-${step}`)).toHaveAttribute('data-state', 'active')
 }
 
-/** The box of the map, measured again: it moves when an alert above it appears or goes away. */
-async function mapBox(page: Page) {
-  const box = await page.getByTestId('play-area-map').boundingBox()
-  if (!box) throw new Error('map not visible')
-  return box
-}
-
-/** A point of the map, as a fraction of its width and height. */
-async function mapPoint(page: Page, fx: number, fy: number): Promise<{ x: number; y: number }> {
-  const box = await mapBox(page)
-  return { x: box.x + box.width * fx, y: box.y + box.height * fy }
-}
-
-async function clickMap(page: Page, fx: number, fy: number): Promise<void> {
-  const { x, y } = await mapPoint(page, fx, fy)
-  await page.mouse.click(x, y)
-}
-
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 })
-  await page.mouse.move(to.x, to.y, { steps: 5 })
-  await page.mouse.up()
-}
-
-function center(box: { x: number; y: number; width: number; height: number }) {
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
 /** The numbered marker of target `number` on the Leaflet map. */
 function marker(page: Page, number: number): Locator {
   return page.locator('.leaflet-marker-icon').filter({ hasText: new RegExp(`^${number}$`) })
@@ -71,11 +51,7 @@ async function dragTargetOutside(page: Page): Promise<void> {
   const base = page.locator('.play-area-base')
   await expect(target).toBeVisible()
   // Relative to the base marker: the map pans by itself (autoPan) while a marker is dragged to the edge
-  const offset = async (): Promise<{ x: number; y: number }> => {
-    const [t, b] = [await target.boundingBox(), await base.boundingBox()]
-    if (!t || !b) throw new Error('marker not visible')
-    return { x: t.x - b.x, y: t.y - b.y }
-  }
+  const offset = () => relativeOffset(target, base)
   const before = await offset()
   const start = await target.boundingBox()
   if (!start) throw new Error('marker not visible')
@@ -91,23 +67,6 @@ async function dragTargetOutside(page: Page): Promise<void> {
       return Math.hypot(after.x - before.x, after.y - before.y)
     })
     .toBeLessThan(2)
-}
-
-/** Waits until the base marker stands still (the `flyTo` to the address is over). */
-async function waitForMapToSettle(page: Page): Promise<void> {
-  const base = page.locator('.play-area-base')
-  await expect(base).toBeVisible()
-  const readings: string[] = []
-  await expect
-    .poll(
-      async () => {
-        readings.push(JSON.stringify(await base.boundingBox()))
-        const recent = readings.slice(-3)
-        return recent.length === 3 && new Set(recent).size === 1
-      },
-      { intervals: [500], timeout: 15_000 },
-    )
-    .toBe(true)
 }
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
@@ -132,20 +91,14 @@ test('flow A: boundaries, yard, targets and the game map (desktop, dark theme)',
   // The map flies to the address; drawing during the flight misses (tips in the e2e todo)
   await waitForMapToSettle(page)
 
-  // 3. Draw the polygon: four corners around the base and a click on the first corner to close it
-  await page.locator('.leaflet-pm-icon-polygon').click()
-  const corners: [number, number][] = [
+  // 3. Draw the polygon
+  // Four corners around the base; closed with Geoman's "Bewaar" action (see drawPolygon)
+  await drawPolygon(page, [
     [0.2, 0.2],
     [0.8, 0.2],
     [0.8, 0.8],
     [0.2, 0.8],
-  ]
-  for (const [fx, fy] of corners) {
-    await clickMap(page, fx, fy)
-    await page.waitForTimeout(150)
-  }
-  // Close the ring with the "Bewaar" action of Geoman: the first vertex can lie under that very button
-  await page.locator('.leaflet-pm-action.action-finish').filter({ visible: true }).click()
+  ])
 
   // 4. Radius 50 and save
   await page.getByTestId('boundary-radius').fill('50')

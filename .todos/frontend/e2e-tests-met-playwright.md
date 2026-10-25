@@ -16,7 +16,8 @@ Neem in de skill `sprint-plan` op dat elke integratiefase een Playwright-scenari
 ## Waarom
 
 De opzet en het scenario voor stroom A staan er sinds sprint 2 (`frontend/e2e/play-area.spec.ts`). Alleen de
-werkafspraak in de skill ontbreekt; een skill wijzigen vraagt akkoord van de gebruiker.
+werkafspraak in de skill ontbreekt (de tips hieronder zitten al in de helpers van
+`frontend/e2e/support/map.ts`, zoals `drawPolygon`, `dragMarker` en `waitForMapToSettle`); een skill wijzigen vraagt akkoord van de gebruiker.
 
 ## Tips voor een scenario op de kaart (sprint 2, fase 3)
 
