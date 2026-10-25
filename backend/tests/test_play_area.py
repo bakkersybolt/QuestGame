@@ -8,7 +8,6 @@ from app.core.config import settings
 from app.models.play_area import Place, PlayArea
 from tests.factories import (
     NOMINATIM_SAMPLE,
-    POINT_INSIDE,
     SQUARE_CENTER,
     make_place,
     make_play_area,
@@ -38,29 +37,57 @@ async def test_get_creates_the_play_area_without_boundary(client, db):
 
 async def test_get_returns_boundary_and_sorted_places(client, db):
     play_area = await make_play_area(db)
-    off_b = await make_place(db, play_area, name="b uit", enabled=False)
-    zebra = await make_place(db, play_area, name="Zebrapad")
-    alpha = await make_place(db, play_area, name="appelboom")
-    alpha2 = await make_place(db, play_area, name="Appelboom")
-    off_a = await make_place(db, play_area, name="A uit", enabled=False)
-    osm = await make_place(db, play_area, name="Bankje", kind="bench", source="osm", osm_id="node/7")
+    # The base is the centroid of the square (SQUARE_CENTER); distances grow with the latitude offset
+    far = {"lat": SQUARE_CENTER["lat"] + 0.0006, "lon": SQUARE_CENTER["lon"]}
+    near = {"lat": SQUARE_CENTER["lat"] + 0.0001, "lon": SQUARE_CENTER["lon"]}
+    off_far = await make_place(db, play_area, name="b uit", enabled=False, **far)
+    zebra = await make_place(db, play_area, name="Zebrapad", **far)
+    tie_a = await make_place(db, play_area, name="appelboom", **near)
+    tie_b = await make_place(db, play_area, name="Appelboom", **near)
+    off_near = await make_place(db, play_area, name="A uit", enabled=False, **near)
+    osm = await make_place(
+        db, play_area, name="Bankje", kind="bench", source="osm", osm_id="node/7", **SQUARE_CENTER
+    )
+    await make_place(db, play_area, name="Weg", source="osm", osm_id="node/8", dismissed=True)
 
     body = (await client.get(API)).json()
     assert body["boundary"] == square()
     assert (body["center_lat"], body["center_lon"]) == (SQUARE_CENTER["lat"], SQUARE_CENTER["lon"])
-    # enabled first, then name without case, then id
-    assert [p["id"] for p in body["places"]] == [alpha.id, alpha2.id, osm.id, zebra.id, off_a.id, off_b.id]
-    bench = next(p for p in body["places"] if p["id"] == osm.id)
+    # enabled by distance (equal distance by id), then disabled by distance; dismissed never
+    assert [p["id"] for p in body["places"]] == [
+        osm.id,
+        tie_a.id,
+        tie_b.id,
+        zebra.id,
+        off_near.id,
+        off_far.id,
+    ]
+    assert [p["number"] for p in body["places"]] == [1, 2, 3, 4, None, None]
+    bench = body["places"][0]
     assert bench == {
         "id": osm.id,
         "name": "Bankje",
         "kind": "bench",
-        "lat": POINT_INSIDE["lat"],
-        "lon": POINT_INSIDE["lon"],
+        "lat": SQUARE_CENTER["lat"],
+        "lon": SQUARE_CENTER["lon"],
         "source": "osm",
         "osm_id": "node/7",
         "enabled": True,
+        "user_edited": False,
+        "number": 1,
+        "distance_m": 0.0,
+        "direction": "N",
+        "bearing_deg": 0,
     }
+    zebra_read = body["places"][3]
+    assert (zebra_read["direction"], zebra_read["distance_m"]) == ("N", pytest.approx(66.3, abs=0.1))
+    assert body["base"] == {
+        "lat": pytest.approx(SQUARE_CENTER["lat"]),
+        "lon": pytest.approx(SQUARE_CENTER["lon"]),
+        "found": False,
+    }
+    assert (body["radius_m"], body["warning_margin_m"], body["warning_radius_m"]) == (50, 10, 40)
+    assert (body["has_map_layers"], body["osm_fetched_at"], body["yard_features"]) == (False, None, [])
 
 
 async def test_get_works_with_login_off(open_client):
@@ -148,16 +175,26 @@ async def test_put_refuses_an_invalid_polygon_with_the_reason(client, db, bounda
     [
         {"name": "", "boundary": square()},
         {"name": "x" * 101, "boundary": square()},
-        {"boundary": square()},
-        {"name": "Speelveld"},
         {"name": "Speelveld", "boundary": None},
         {"name": "Speelveld", "boundary": {"type": "Point", "coordinates": [5.1, 52.0]}},
         {"name": "Speelveld", "boundary": {"type": "Polygon", "coordinates": [[[5.1, 52.0, 3.0]]]}},
     ],
-    ids=["empty-name", "long-name", "no-name", "no-boundary", "null-boundary", "point", "3d"],
+    ids=["empty-name", "long-name", "null-boundary", "point", "3d"],
 )
 async def test_put_refuses_invalid_input(client, body):
     assert (await client.put(API, json=body)).status_code == 422
+
+
+async def test_put_left_out_fields_stay(client, db):
+    """PATCH semantics: a left-out name or boundary stays as it is."""
+    await make_play_area(db)
+    body = (await client.put(API, json={"name": "Achtertuin"})).json()
+    assert (body["name"], body["boundary"]) == ("Achtertuin", square())
+
+
+async def test_put_without_any_boundary_is_422(client, db):
+    await make_play_area(db, boundary=None)
+    assert (await client.put(API, json={"name": "Speelveld"})).status_code == 422
 
 
 # --- GET /play-area/geocode ---------------------------------------------------------------------------

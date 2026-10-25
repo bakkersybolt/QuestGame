@@ -2,6 +2,7 @@
 
 from app.models.device import Command, Device, Telemetry
 from app.models.play_area import Place, PlayArea
+from app.models.yard_feature import YardFeature
 
 __all__ = [
     "Command",
@@ -9,4 +10,5 @@ __all__ = [
     "Place",
     "PlayArea",
     "Telemetry",
+    "YardFeature",
 ]

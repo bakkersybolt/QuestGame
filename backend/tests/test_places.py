@@ -33,7 +33,7 @@ async def test_fetch_osm_adds_the_places_inside(client, db, mock_http):
     body = response.json()
     assert body["added"] == 3
     # The unnamed tree is not wanted, the fountain lies outside the boundary
-    assert [(p["name"], p["kind"], p["osm_id"]) for p in body["places"]] == [
+    assert sorted((p["name"], p["kind"], p["osm_id"]) for p in body["places"]) == [
         ("Bankje", "bench", "node/2001"),
         ("De Oude Linde", "tree", "node/3001"),
         ("Speeltuin De Wilg", "playground", "way/1001"),
@@ -153,6 +153,11 @@ async def test_create_place_inside(client, db):
         "source": "custom",
         "osm_id": None,
         "enabled": True,
+        "user_edited": False,
+        "number": 1,
+        "distance_m": body["distance_m"],
+        "direction": body["direction"],
+        "bearing_deg": body["bearing_deg"],
     }
     places = (await client.get(API)).json()["places"]
     assert [p["id"] for p in places] == [body["id"]]
@@ -234,8 +239,8 @@ async def test_patch_unknown_place_is_404(client, db):
 
 @pytest.mark.parametrize(
     "body",
-    [{"name": None}, {"enabled": None}, {"name": ""}, {"name": "x" * 101}, {"kind": "bench"}],
-    ids=["null-name", "null-enabled", "empty-name", "long-name", "unknown-field"],
+    [{"name": None}, {"enabled": None}, {"name": ""}, {"name": "x" * 101}, {"source": "osm"}, {"lat": 52.09}],
+    ids=["null-name", "null-enabled", "empty-name", "long-name", "unknown-field", "lat-only"],
 )
 async def test_patch_refuses_invalid_input(client, db, body):
     place = await make_place(db, await make_play_area(db))

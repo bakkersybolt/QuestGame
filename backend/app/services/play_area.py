@@ -15,15 +15,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.play_area import Place, PlayArea
+from app.models.yard_feature import YardFeature
 from app.schemas.play_area import (
+    BasePoint,
     GeoJsonPolygon,
     PlaceKind,
     PlaceRead,
     PlaceSource,
     PlayAreaRead,
 )
+from app.schemas.yard_feature import DEFAULT_CROWN_RADIUS_M, YardFeatureRead, YardKind, YardSource
 from app.services import geometry, osm_places
 from app.services.play_area_setup import ensure_play_area
+from app.services.playfield.projection import distance_and_bearing
 
 MAX_NEW_OSM_PLACES = 100
 
@@ -45,31 +49,93 @@ class OsmPlaceNotDeletableError(Exception):
 
 
 # --- Response builders ---------------------------------------------------------------------------------
+# Shared by all `/play-area` endpoints (also track A's map endpoints, which call but never change them).
+
+LatLon = tuple[float, float]
 
 
-def sort_places(places: Iterable[Place]) -> list[Place]:
-    """Enabled first, then by name (case-insensitive), then by id. The frontend shows this order as is."""
-    return sorted(places, key=lambda p: (not p.enabled, p.name.casefold(), p.id))
+def resolve_base(play_area: PlayArea) -> LatLon:
+    """The base as `(lat, lon)`: `base_lat`/`base_lon`, else the centroid of the boundary, else the center."""
+    if play_area.base_lat is not None and play_area.base_lon is not None:
+        return play_area.base_lat, play_area.base_lon
+    if play_area.boundary is not None:
+        return geometry.centroid(play_area.boundary)
+    return play_area.center_lat, play_area.center_lon
 
 
-def build_place_read(place: Place) -> PlaceRead:
-    return PlaceRead.model_validate(place)
+def base_building_found(play_area: PlayArea) -> bool:
+    """The last map refresh found the base building (`map_layers["base_building_found"]`, track A)."""
+    layers = play_area.map_layers
+    return bool(layers and layers.get("base_building_found"))
 
 
-def build_place_reads(places: Iterable[Place]) -> list[PlaceRead]:
-    return [build_place_read(place) for place in sort_places(places)]
+def build_place_read(place: Place, base: LatLon, number: int | None = None) -> PlaceRead:
+    """A target with distance and direction from `base`; `number` comes from `build_play_area_read`."""
+    distance_m, bearing_deg, direction = distance_and_bearing(base, (place.lat, place.lon))
+    return PlaceRead(
+        id=place.id,
+        name=place.name,
+        kind=PlaceKind(place.kind),
+        lat=place.lat,
+        lon=place.lon,
+        source=PlaceSource(place.source),
+        osm_id=place.osm_id,
+        enabled=place.enabled,
+        user_edited=bool(place.user_edited),
+        number=number if place.enabled else None,
+        distance_m=distance_m,
+        direction=direction,
+        bearing_deg=bearing_deg,
+    )
+
+
+def build_place_reads(places: Iterable[Place], base: LatLon) -> list[PlaceRead]:
+    """Not dismissed targets: the enabled ones numbered 1, 2, ... by distance (equal distance by id), then the
+    disabled ones (no number) by distance. The frontend shows this order as is."""
+    reads = [build_place_read(place, base) for place in places if not place.dismissed]
+    reads.sort(key=lambda r: (not r.enabled, r.distance_m, r.id))
+    number = 0
+    for read in reads:
+        if read.enabled:
+            number += 1
+            read.number = number
+    return reads
+
+
+def build_yard_feature_read(feature: YardFeature) -> YardFeatureRead:
+    crown = feature.crown_radius_m
+    if feature.kind == YardKind.TREE and crown is None:
+        crown = DEFAULT_CROWN_RADIUS_M
+    return YardFeatureRead(
+        id=feature.id,
+        kind=YardKind(feature.kind),
+        geometry=feature.geometry,
+        label=feature.label,
+        crown_radius_m=crown,
+        needs_check=feature.needs_check,
+        source=YardSource(feature.source),
+    )
 
 
 def build_play_area_read(play_area: PlayArea) -> PlayAreaRead:
-    """Needs `play_area.places` loaded (`get_play_area` does that)."""
+    """Needs `play_area.places` and `play_area.yard_features` loaded (`get_play_area` does that)."""
     boundary = GeoJsonPolygon.model_validate(play_area.boundary) if play_area.boundary is not None else None
+    base = resolve_base(play_area)
     return PlayAreaRead(
         id=play_area.id,
         name=play_area.name,
         boundary=boundary,
         center_lat=play_area.center_lat,
         center_lon=play_area.center_lon,
-        places=build_place_reads(play_area.places),
+        address=play_area.address,
+        base=BasePoint(lat=base[0], lon=base[1], found=base_building_found(play_area)),
+        radius_m=play_area.radius_m,
+        warning_margin_m=play_area.warning_margin_m,
+        warning_radius_m=play_area.radius_m - play_area.warning_margin_m,
+        has_map_layers=play_area.map_layers is not None,
+        osm_fetched_at=play_area.osm_fetched_at,
+        places=build_place_reads(play_area.places, base),
+        yard_features=[build_yard_feature_read(f) for f in play_area.yard_features],
     )
 
 
@@ -80,7 +146,7 @@ async def get_play_area(session: AsyncSession) -> PlayArea:
     """The one play area with its places loaded; created without a boundary if it is missing."""
     query = (
         select(PlayArea)
-        .options(selectinload(PlayArea.places))
+        .options(selectinload(PlayArea.places), selectinload(PlayArea.yard_features))
         .order_by(PlayArea.id)
         .limit(1)
         .execution_options(populate_existing=True)

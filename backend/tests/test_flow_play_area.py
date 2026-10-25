@@ -72,7 +72,7 @@ async def test_flow_a_play_area(anon_client, mock_http):
     # 4. Fetch places (Overpass mocked): only the wanted kinds inside the boundary
     body = expect(await http.post(f"{PLAY_AREA}/places/fetch-osm"), 200, "POST /places/fetch-osm")
     assert body["added"] == 3
-    assert [p["name"] for p in body["places"]] == ["Bankje", "De Oude Linde", "Speeltuin De Wilg"]
+    assert sorted(p["name"] for p in body["places"]) == ["Bankje", "De Oude Linde", "Speeltuin De Wilg"]
     assert len(overpass) == 1
 
     # 5. Fetching again adds nothing (recognized by osm_id)
@@ -132,9 +132,10 @@ async def test_flow_a_play_area(anon_client, mock_http):
         await http.patch(f"{PLAY_AREA}/places/{bench['id']}", json={"enabled": True}), 200, "PATCH inside"
     )
     assert back_on["enabled"] is True
-    # Enabled first, then by name
-    order = [p["name"] for p in expect(await http.get(PLAY_AREA), 200, "GET /play-area")["places"]]
-    assert order == ["Rustbank", "De Oude Linde", "Speeltuin De Wilg", "Zandbak"]
+    # Enabled first (numbered), then the disabled ones by distance
+    listed = expect(await http.get(PLAY_AREA), 200, "GET /play-area")["places"]
+    assert (listed[0]["name"], listed[0]["number"]) == ("Rustbank", 1)
+    assert all(p["number"] is None for p in listed[1:])
 
     # 10. An OSM place cannot be deleted, only switched off
     refused = expect(await http.delete(f"{PLAY_AREA}/places/{bench['id']}"), 409, "DELETE an OSM place")

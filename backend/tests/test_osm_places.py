@@ -65,8 +65,8 @@ def test_parse_skips_elements_without_a_position_and_cuts_long_names():
     assert len(park.name) == 100
 
 
-def test_every_kind_except_custom_has_a_default_name():
-    assert set(osm_places.DEFAULT_NAMES) == set(PlaceKind) - {PlaceKind.CUSTOM}
+def test_every_kind_it_fetches_has_a_default_name():
+    assert {kind for _, _, kind in osm_places.TAG_KINDS} == set(osm_places.DEFAULT_NAMES)
 
 
 def test_query_filters_on_the_boundary_in_lat_lon_order():
