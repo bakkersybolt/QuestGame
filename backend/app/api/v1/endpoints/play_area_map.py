@@ -1,7 +1,7 @@
 """The game map of the play area: "Voorstel maken", the SVG map and `playfield.json` (`/api/v1/play-area`).
 
-Fundament (sprint 2, fase 1): stubs that answer 501, with the contract (response models, error code table
-of the sprint 2 build plan). Track A builds them on `app/services/play_area_map.py`.
+Thin routes on `app/services/play_area_map.py`; status codes follow the error code table of the sprint 2
+build plan.
 """
 
 from fastapi import APIRouter, HTTPException, status
@@ -10,18 +10,19 @@ from fastapi.responses import Response
 from app.api.deps import DbSession
 from app.schemas.play_area import MapRefreshResult
 from app.schemas.playfield import Playfield
-from app.services.http import HttpClient
+from app.services import play_area_map
+from app.services.http import ExternalServiceError, HttpClient
+from app.services.play_area import NoBoundaryError
 
 router = APIRouter()
 
 # Texts (error code table, sprint 2 build plan); the frontend shows its own texts from PLAY_AREA_MESSAGES
 NO_BOUNDARY = "Teken eerst je speelveld"
 OVERPASS_FAILED = "De kaart kon niet worden opgehaald, probeer het later opnieuw"
-NOT_BUILT = "Nog niet gebouwd"
 
 
-def _not_built() -> HTTPException:
-    return HTTPException(status.HTTP_501_NOT_IMPLEMENTED, NOT_BUILT)
+def _no_boundary() -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, NO_BOUNDARY)
 
 
 @router.post(
@@ -36,7 +37,12 @@ def _not_built() -> HTTPException:
 async def refresh_map(db: DbSession, http: HttpClient) -> MapRefreshResult:
     """Fetch OSM around the base, store the OSM layer and merge the proposed targets (at most 20, only inside
     the polygon; targets with `user_edited` or `dismissed` are left alone)."""
-    raise _not_built()
+    try:
+        return await play_area_map.refresh_map(db, http)
+    except NoBoundaryError as exc:
+        raise _no_boundary() from exc
+    except ExternalServiceError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, OVERPASS_FAILED) from exc
 
 
 @router.get(
@@ -49,7 +55,12 @@ async def refresh_map(db: DbSession, http: HttpClient) -> MapRefreshResult:
     },
 )
 async def get_map_svg(db: DbSession) -> Response:
-    raise _not_built()
+    """The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets)."""
+    try:
+        svg = await play_area_map.map_svg(db)
+    except NoBoundaryError as exc:
+        raise _no_boundary() from exc
+    return Response(svg, media_type="image/svg+xml")
 
 
 @router.get(
@@ -59,4 +70,7 @@ async def get_map_svg(db: DbSession) -> Response:
     responses={409: {"description": NO_BOUNDARY}},
 )
 async def get_playfield(db: DbSession) -> Playfield:
-    raise _not_built()
+    try:
+        return await play_area_map.playfield(db)
+    except NoBoundaryError as exc:
+        raise _no_boundary() from exc
