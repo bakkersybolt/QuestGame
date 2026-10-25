@@ -14,7 +14,7 @@ Verslagen per fase en van de sprint staan in deze map (`verslag-fase-<n>-<titel>
 ## Doel van de sprint
 
 Na deze sprint maakt de beheerder op `/speelveld` in vier stappen een game-map op de manier van de brainstorm
-(`.docs/brainstorm/map-creator/`):
+(`.docs/game-design/brainstorm/map-creator/`):
 
 1. **Grenzen:** adres (PDOK), basis, de veelhoek als harde spelgrens en een cirkel met waarschuwingsmarge als meetgrens.
 2. **Erf:** onderdelen uit een vast palet op de PDOK-luchtfoto zetten en vrij verschuiven.
@@ -33,7 +33,7 @@ Na deze sprint maakt de beheerder op `/speelveld` in vier stappen een game-map o
 Geverifieerd op `main` (`1b5f926`). Zie ook "Stand na fase 3" in
 [`sprint-1-basis-speelveld/bouwplan.md`](../sprint-1-basis-speelveld/bouwplan.md).
 
-- **Brainstorm** (`.docs/brainstorm/map-creator/`):
+- **Brainstorm** (`.docs/game-design/brainstorm/map-creator/`):
   - `make_map.py` is de referentie voor het gedrag (stdlib, één bestand, 752 regels).
   - `speelveld/osm_raw.json` en `erf.geojson` zijn de fixtures. `erf.geojson` is overgetrokken van Google: het mag
     alleen een testfixture zijn.
@@ -168,7 +168,7 @@ Geverifieerd op `main` (`1b5f926`). Zie ook "Stand na fase 3" in
 - **Geen echte externe diensten in tests.** PDOK, Nominatim en Overpass gaan via `mock_http` (backend) en
   `page.route` (Playwright). PDOK-luchtfototegels worden in tests en e2e vervangen door een lokale placeholder-tegel.
 - **Referentiegedrag:** bij twijfel over hoe iets moet werken (classificatie, selectie, tekenen) is
-  `.docs/brainstorm/map-creator/make_map.py` leidend. Een bewuste afwijking noem je in je rapport.
+  `.docs/game-design/brainstorm/map-creator/make_map.py` leidend. Een bewuste afwijking noem je in je rapport.
 - Documentatie (skill `documentatie`, "Tijdens een fase"): nieuwe route → `meta.help` en een conceptartikel in
   `frontend/src/content/help/`; nieuwe configuratievariabele → `docs/configuratie.md`; nieuw CLI-commando of
   beheertaak → `docs/beheer.md`. De rest schrijft de documentatie-agent bij het afsluiten van de sprint.

@@ -15,7 +15,7 @@ Aannames: één speler met één verhaal en één controller. Meerdere spelers, 
 
 ### A. Speelveld en game-map maken (rol: beheerder, één keer, daarna bijwerken)
 
-De kaart wordt in twee lagen gemaakt (uitgewerkt in de brainstorm `.docs/brainstorm/map-creator/`): een ruwe laag uit OpenStreetMap en een gedetailleerde laag van het eigen erf. Het systeem doet steeds een voorstel; de beheerder kan alles aanpassen.
+De kaart wordt in twee lagen gemaakt (uitgewerkt in de brainstorm `.docs/game-design/brainstorm/map-creator/`): een ruwe laag uit OpenStreetMap en een gedetailleerde laag van het eigen erf. Het systeem doet steeds een voorstel; de beheerder kan alles aanpassen.
 
 1. **Grenzen.** De beheerder opent "Speelveld" en zoekt zijn adres (PDOK, reserve Nominatim). Het adrespunt wordt de **basis** (een versleepbare marker). Hij tekent de **veelhoek**: de harde spelgrens, verplicht. Rond de basis ligt een **cirkel** met een straal (standaard 50 m) en een waarschuwingsmarge (standaard 10 m): de meetgrens voor de controller.
 2. **Ruwe laag.** "Voorstel maken" haalt OpenStreetMap op rond de basis (gebouwen, wegen, sloten, hagen, groen, bomen) en zoekt het basisgebouw. Daaruit volgt een voorstel van questdoelen (hooguit 20, alleen binnen de veelhoek).

@@ -38,7 +38,7 @@ De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kieze
 
 ## [ ] Sprint 2: [`sprint-2-speelveld-kaart`](sprint-2-speelveld-kaart/bouwplan.md)
 
-Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/brainstorm/map-creator/`), in de app. Stroom A in `02-gebruikers-en-stromen.md`.
+Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/game-design/brainstorm/map-creator/`), in de app. Stroom A in `02-gebruikers-en-stromen.md`.
 
 - [ ] **4. Grenzen en basis:** de beheerder zoekt zijn adres (PDOK), zet de basis, tekent de veelhoek (harde spelgrens) en stelt de cirkel in (straal en waarschuwingsmarge).
   - Entiteiten: `play_areas` (`address`, `base_lat`/`base_lon`, `radius_m`, `warning_margin_m`); Alembic-baseline
