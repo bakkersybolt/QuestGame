@@ -81,4 +81,5 @@ als `detail` `Controleer de invoer: <reden>`; de frontend toont altijd zijn eige
 ## Zie ook
 
 - [OpenStreetMap](openstreetmap.md)
+- [De game-map](game-map.md)
 - [Inloggen en sessies](inloggen.md)

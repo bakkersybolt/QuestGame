@@ -1,7 +1,8 @@
 """Local projection, distance and direction, and the circle around the base. Pure functions, no I/O.
 
-Port of `Proj` and `bearing_label` from `.docs/brainstorm/map-creator/make_map.py`: meters relative to an
-origin, x to the east and y to the **south** (SVG coordinates). Accurate enough for a few hundred meters.
+Port of `Proj` and `bearing_label` from `.docs/game-design/brainstorm/map-creator/make_map.py`:
+meters relative to an origin, x to the east and y to the **south** (SVG coordinates).
+Accurate enough for a few hundred meters.
 """
 
 import math

@@ -4,7 +4,7 @@
  * between GeoJSON (`[lon, lat]`) and map points.
  *
  * The colors are the cartographic styles of the prototype (`AREA_STYLES` and the line styles in
- * `.docs/brainstorm/map-creator/make_map.py`). They draw the yard on an aerial photo or OSM tiles, not the app UI,
+ * `.docs/game-design/brainstorm/map-creator/make_map.py`). They draw the yard on an aerial photo or OSM tiles, not the app UI,
  * so they deliberately do not follow the light/dark theme; that is why they are constants here and not tokens.
  */
 import {

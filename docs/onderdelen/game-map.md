@@ -12,7 +12,7 @@ bijgewerkt: sprint-2 (concept, track A)
 # Game-map
 
 De kaartmotor maakt van OpenStreetMap en het ingetekende erf een schetskaart (SVG), een voorstel van questdoelen en
-`playfield.json`. Het gedrag komt uit het prototype `.docs/brainstorm/map-creator/make_map.py`; de code is opgeknipt
+`playfield.json`. Het gedrag komt uit het prototype `.docs/game-design/brainstorm/map-creator/make_map.py`; de code is opgeknipt
 in pure functies in `backend/app/services/playfield/`.
 
 ## Routes

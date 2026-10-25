@@ -1,8 +1,8 @@
 """`GET /play-area/playfield.json`: the play field for the AI, export and later the controller.
 
-The format of the brainstorm (`.docs/brainstorm/map-creator/speelveld/playfield.json`) with English kinds and
-directions, plus the polygon (`boundary_polygon`) and the circle (`circle`). Targets carry kind, name,
-distance and direction; Claude later gets those, never the coordinates (design 08).
+The format of the brainstorm (`.docs/game-design/brainstorm/map-creator/speelveld/playfield.json`)
+with English kinds and directions, plus the polygon (`boundary_polygon`) and the circle (`circle`).
+Targets carry kind, name, distance and direction; Claude later gets those, never the coordinates (design 08).
 """
 
 from pydantic import BaseModel
