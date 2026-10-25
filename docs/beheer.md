@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
+trefwoorden: [beheer, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
 code:
   - backend/app/
-bijgewerkt: sprint-1
+bijgewerkt: sprint-2
 ---
 
 # Beheer
@@ -17,6 +17,8 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | :--- | :--- | :--- |
 | Poorten bekijken of een nieuw poortblok kiezen | `appcreator ports` / `appcreator ports --reassign` | ontwikkelaar |
 | Database starten | `docker compose up -d postgres` | ontwikkelaar |
+| Database bijwerken (migraties) | Gaat vanzelf bij het starten van de backend (`run_migrations()` in `backend/app/db/migrations.py`, Alembic `upgrade head`). Een database uit sprint 1 krijgt eerst `0001_baseline`. Nieuwe migratie: `cd backend && .venv/bin/alembic revision --autogenerate -m "<wat>"` en nalezen | ontwikkelaar |
+| Migraties testen | `TEST_DATABASE_URL=postgresql+asyncpg://…/questgame_<naam>_test .venv/bin/pytest tests/test_migrations.py` (de naam moet "test" bevatten; de database wordt leeggemaakt) | ontwikkelaar |
 | Database leegmaken (ontwikkeling) | `docker compose down -v` (verwijdert alle gegevens) | ontwikkelaar |
 | Firmware op een ESP32 zetten | `appcreator flash` (`--env prod` voor productie) | ontwikkelaar |
 | Apparaat instellen of opnieuw instellen | `backend/.venv/bin/python tools/provision_device.py --name "<naam>"` of `--device-id <id>` | ontwikkelaar |

@@ -1,0 +1,90 @@
+"""Alembic migrations on a real Postgres database: `upgrade head` gives exactly the models (`alembic check`),
+from an empty database and from a database that `create_all` made in sprint 1.
+
+Skipped without `TEST_DATABASE_URL` (a database whose name contains "test"; it is emptied). Example:
+`TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@localhost:5434/questgame_<naam>_test`.
+"""
+
+import os
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.db.base import Base
+from app.db.migrations import BASELINE, alembic_config, run_migrations
+
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+
+pytestmark = pytest.mark.skipif(
+    "test" not in TEST_DATABASE_URL.rsplit("/", 1)[-1], reason="TEST_DATABASE_URL (with 'test') not set"
+)
+
+
+def _differences(connection: Connection) -> list:
+    return compare_metadata(MigrationContext.configure(connection), Base.metadata)
+
+
+def _reset(connection: Connection) -> None:
+    connection.execute(text("DROP SCHEMA public CASCADE"))
+    connection.execute(text("CREATE SCHEMA public"))
+
+
+def _sprint1_schema(connection: Connection) -> None:
+    """The sprint 1 schema as create_all left it: the baseline tables, without alembic_version."""
+    command.upgrade(alembic_config(connection), BASELINE)
+    connection.execute(text("DROP TABLE alembic_version"))
+    connection.execute(
+        text("INSERT INTO play_areas (name, center_lat, center_lon) VALUES ('Speelveld', 52.13, 5.29)")
+    )
+    connection.execute(
+        text(
+            "INSERT INTO places (play_area_id, name, kind, lat, lon, source, enabled) "
+            "VALUES (1, 'Eik', 'custom', 52.13, 5.29, 'custom', true)"
+        )
+    )
+
+
+@pytest.fixture
+async def engine():
+    engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    async with engine.begin() as connection:
+        await connection.run_sync(_reset)
+    yield engine
+    async with engine.begin() as connection:
+        await connection.run_sync(_reset)
+    await engine.dispose()
+
+
+async def test_upgrade_from_empty_matches_the_models(engine):
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+        version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
+    assert version == "0002_playfield_v2"
+
+
+async def test_upgrade_from_sprint1_create_all_keeps_the_data(engine):
+    async with engine.begin() as connection:
+        await connection.run_sync(_sprint1_schema)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+        area = (await connection.execute(text("SELECT radius_m, warning_margin_m FROM play_areas"))).one()
+        place = (await connection.execute(text("SELECT name, user_edited, dismissed FROM places"))).one()
+        tables = await connection.run_sync(lambda c: set(inspect(c).get_table_names()))
+    assert tuple(area) == (50, 10)
+    assert tuple(place) == ("Eik", False, False)
+    assert "yard_features" in tables
+
+
+async def test_running_twice_changes_nothing(engine):
+    await run_migrations(engine)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
