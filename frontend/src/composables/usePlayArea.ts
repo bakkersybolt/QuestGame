@@ -33,9 +33,34 @@ export const PLAY_AREA_MESSAGES = {
   renamePlace: {
     404: 'Niet gevonden',
   },
+  // Sprint 2: an OSM target is dismissed instead of refused, so no 409 any more
   deletePlace: {
     404: 'Niet gevonden',
-    409: 'Een plek uit OpenStreetMap kun je alleen uitzetten',
+  },
+  refreshMap: {
+    409: 'Teken eerst je speelveld',
+    502: 'De kaart kon niet worden opgehaald, probeer het later opnieuw',
+  },
+  movePlace: {
+    404: 'Niet gevonden',
+    422: 'Deze plek ligt buiten het speelveld',
+  },
+  changePlaceKind: {
+    404: 'Niet gevonden',
+  },
+  addYardFeature: {
+    409: 'Teken eerst je speelveld',
+    422: 'Controleer de invoer',
+  },
+  updateYardFeature: {
+    404: 'Niet gevonden',
+    422: 'Controleer de invoer',
+  },
+  deleteYardFeature: {
+    404: 'Niet gevonden',
+  },
+  loadMap: {
+    409: 'Teken eerst je speelveld',
   },
 } as const satisfies Record<string, ApiErrorMessages>
 

@@ -34,7 +34,7 @@ describe('usePlayArea', () => {
     expect(state.loading.value).toBe(false)
     expect(state.loadError.value).toBeNull()
     expect(state.hasBoundary.value).toBe(true)
-    expect(state.places.value.map((p) => p.id)).toEqual([2, 4, 1, 5, 3])
+    expect(state.places.value.map((p) => p.id)).toEqual([1, 4, 2, 5, 3])
   })
 
   it('knows a play area without a boundary', async () => {
@@ -109,6 +109,11 @@ describe('usePlayArea', () => {
       source: 'custom',
       osm_id: null,
       enabled: true,
+      user_edited: false,
+      number: null,
+      distance_m: 20,
+      direction: 'N',
+      bearing_deg: 0,
     }
     api.post.mockResolvedValueOnce({ data: created })
     await state.addPlace('Hek', 52.09, 5.121)
@@ -118,22 +123,22 @@ describe('usePlayArea', () => {
 
   it('replaces an updated place where it is', async () => {
     const state = await loaded()
-    api.patch.mockResolvedValueOnce({ data: { ...places[0], enabled: false } })
+    api.patch.mockResolvedValueOnce({ data: { ...places[2], enabled: false } })
     await state.updatePlace(2, { enabled: false })
-    expect(state.places.value.map((p) => p.id)).toEqual([2, 4, 1, 5, 3])
-    expect(state.places.value[0]?.enabled).toBe(false)
+    expect(state.places.value.map((p) => p.id)).toEqual([1, 4, 2, 5, 3])
+    expect(state.places.value[2]?.enabled).toBe(false)
   })
 
   it('removes a deleted place', async () => {
     const state = await loaded()
     api.delete.mockResolvedValueOnce({})
     await state.removePlace(4)
-    expect(state.places.value.map((p) => p.id)).toEqual([2, 1, 5, 3])
+    expect(state.places.value.map((p) => p.id)).toEqual([1, 2, 5, 3])
   })
 
   it('throws an API error and leaves the state as it was', async () => {
     const state = await loaded()
-    api.delete.mockRejectedValueOnce(httpError(409))
+    api.delete.mockRejectedValueOnce(httpError(404))
     await expect(state.removePlace(2)).rejects.toThrow()
     expect(state.places.value).toHaveLength(5)
 

@@ -43,6 +43,8 @@ vi.mock('@/components/play-area/PlayAreaMap.vue', () => ({
 }))
 
 const api = mockedApi()
+// The OSM bench (id 2); its place in `places` follows the backend order
+const bench = places.find((place) => place.id === 2)!
 
 const ownPlace: Place = {
   id: 9,
@@ -53,6 +55,11 @@ const ownPlace: Place = {
   source: 'custom',
   osm_id: null,
   enabled: true,
+  user_edited: false,
+  number: null,
+  distance_m: 20,
+  direction: 'N',
+  bearing_deg: 0,
 }
 
 async function mountWith(playArea: PlayArea) {
@@ -168,7 +175,7 @@ describe('PlayAreaView', () => {
       await settle()
       expect(api.post).toHaveBeenCalledWith('/play-area/places/fetch-osm', undefined, expect.anything())
       expect(toast.success).toHaveBeenCalledWith('3 plekken toegevoegd')
-      expect(rowIds(wrapper)).toEqual(['place-row-2', 'place-row-1', 'place-row-3'])
+      expect(rowIds(wrapper)).toEqual(['place-row-1', 'place-row-2', 'place-row-3'])
       expect(map(wrapper).props('places')).toEqual(fetchOsmAdded.places)
       wrapper.unmount()
     })
@@ -285,12 +292,12 @@ describe('PlayAreaView', () => {
 
     it('switches a place off and keeps it where it is', async () => {
       const wrapper = await mountWith(playAreaWithPlaces)
-      api.patch.mockResolvedValueOnce({ data: { ...places[0], enabled: false } })
+      api.patch.mockResolvedValueOnce({ data: { ...bench, enabled: false } })
       await wrapper.get('[data-testid=place-toggle-2]').trigger('click')
       await settle()
       expect(api.patch).toHaveBeenCalledWith('/play-area/places/2', { enabled: false })
       expect(wrapper.get('[data-testid=place-toggle-2]').attributes('aria-checked')).toBe('false')
-      expect(rowIds(wrapper)[0]).toBe('place-row-2')
+      expect(rowIds(wrapper)[2]).toBe('place-row-2')
       wrapper.unmount()
     })
 
@@ -310,7 +317,7 @@ describe('PlayAreaView', () => {
       await wrapper.get('[data-testid=place-rename-2]').trigger('click')
       await settle()
       expect((body('[data-testid=place-name-input]').element as HTMLInputElement).value).toBe('Bankje')
-      api.patch.mockResolvedValueOnce({ data: { ...places[0], name: 'Bankje bij de vijver' } })
+      api.patch.mockResolvedValueOnce({ data: { ...bench, name: 'Bankje bij de vijver' } })
       await typeName('Bankje bij de vijver')
       expect(api.patch).toHaveBeenCalledWith('/play-area/places/2', { name: 'Bankje bij de vijver' })
       expect(wrapper.get('[data-testid=place-row-2]').text()).toContain('Bankje bij de vijver')
@@ -336,10 +343,10 @@ describe('PlayAreaView', () => {
       const wrapper = await mountWith(playAreaWithPlaces)
       await wrapper.get('[data-testid=place-delete-5]').trigger('click')
       await settle()
-      api.delete.mockRejectedValueOnce(httpError(409, 'osm'))
+      api.delete.mockRejectedValueOnce(httpError(404))
       await body('[data-testid=place-delete-confirm]').trigger('click')
       await settle()
-      expect(toast.error).toHaveBeenCalledWith('Een plek uit OpenStreetMap kun je alleen uitzetten')
+      expect(toast.error).toHaveBeenCalledWith('Niet gevonden')
       expect(wrapper.find('[data-testid=place-row-5]').exists()).toBe(true)
       wrapper.unmount()
     })
