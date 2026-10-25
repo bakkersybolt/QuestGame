@@ -36,7 +36,7 @@ De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kieze
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 2: [`sprint-2-speelveld-kaart`](sprint-2-speelveld-kaart/bouwplan.md)
+## [x] Sprint 2: [`sprint-2-speelveld-kaart`](sprint-2-speelveld-kaart/bouwplan.md)
 
 Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/game-design/brainstorm/map-creator/`), in de app. Stroom A in `02-gebruikers-en-stromen.md`.
 

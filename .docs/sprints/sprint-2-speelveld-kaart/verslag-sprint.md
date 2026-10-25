@@ -41,7 +41,7 @@ Op de sprintbranch: `pytest` 416 geslaagd / 3 overgeslagen (Postgres-migratietes
 - Geen open vragen.
 
 ## Commits op main
-Wordt ingevuld bij het mergen.
+Merge van `sprint/2-speelveld-kaart` naar `main` (`git log main --first-parent`); 40+ commits, zie de faseverslagen.
 
 ## Cijfers
 - Fases: 3 (+ documentatie). Agents: 7 (fundament, 4 tracks, integratie, documentatie). Parallelle tracks: 4.
@@ -59,3 +59,5 @@ Wordt ingevuld bij het mergen.
 3. **Getallen narekenen bij voorbereiden** (skill `sprint-plan`, mode 1): getallen die op fixtures slaan laten controleren door een korte test of script. Waarom: 70 × 70 m sloot doelen uit. Effect: minder afwijkingen tijdens het bouwen.
 4. **Dialect-neutrale migraties** (skill `database-architect`): `sa.func.now()` i.p.v. `text('now()')`. Waarom: e2e op SQLite faalde. Effect: migraties werken op Postgres en SQLite.
 5. **Gedeelde Playwright-helpers** (`frontend/e2e/support/`): `drawPolygon`, `dragMarker`. Waarom: Geoman-tekenen kostte de integratie veel tijd. Effect: volgende e2e-specs sneller en stabieler.
+
+**Doorgevoerd (keuze gebruiker):** voorstel 1, 2 en 3 in de skill `sprint-plan` en 4 in `database-architect` (`aa89785`); 5 als `frontend/e2e/support/map.ts` (`78c4098`). Geen voorstellen naar todo's.
