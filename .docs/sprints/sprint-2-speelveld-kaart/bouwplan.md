@@ -653,3 +653,34 @@ Sprintbranch op `2b48c52`. Controles na alle merges: `pytest` 453 geslaagd / 3 o
 - Soortkeuze in `AddPlaceDialog` ("een soort en een naam", 06-schermen).
 - `backend/tests/fixtures/playfield/README.md` verwijst mogelijk nog naar `.docs/brainstorm/` (verhuisd naar `.docs/game-design/brainstorm/`).
 - Opruimen `fetch-osm` c.s., types opnieuw genereren, e2e stroom A, visuele vergelijking.
+
+## Stand na fase 3 (Integratie) – klaar
+
+Sprintbranch op `1b511fa`. Controles (leider): `pytest` 416 geslaagd / 3 overgeslagen, ruff schoon, lint/build schoon, `npm run test` 3× 309/309, `npm run test:e2e` 4/4.
+
+### Besluiten (herzien in fase 3)
+- `PlaceCreate.kind` (optioneel, standaard `custom`) toegevoegd voor de soortkeuze in `AddPlaceDialog`.
+- `PlaceNameDialog.vue` vervalt; `AddPlaceDialog` is een eigen formulier (naam + soort). `lib/places.ts`: `PLACE_KIND_OPTIONS`, `PLACE_KIND_VALUES`.
+- Kaart in stap 4 herlaadt via `mapStale` bij elke wijziging (doelen, erf, grenzen, voorstel), zodra stap 4 open is.
+
+### Opgeruimd
+- Backend: `fetch-osm`, `services/osm_places.py`, `merge_osm_places`, `fetch_osm_places`, `MAX_NEW_OSM_PLACES`, `FetchOsmResult`, `OVERPASS_FAILED`, `test_osm_places.py`, `OVERPASS_SAMPLE`.
+- Frontend: `fetchOsmPlaces`, `fetchOsm`, de bijbehorende messages, types en fixtures.
+- Hulp: `plekken-ophalen.md` en `eigen-plekken.md` → `doelen.md` (published); `docs.spec.ts` bewaakt `RETIRED_ARTICLES`.
+- Verwijzingen naar `.docs/brainstorm/` → `.docs/game-design/brainstorm/`.
+
+### Frontend en e2e
+- `PlayAreaView.vue`: stap 3 `PlaceList` (`show-refresh`, `confirm-delete`) + `TargetEditDialog`; stap 4 `GameMapPanel` + `usePlayfieldMap`.
+- Types opnieuw gegenereerd; fixtures bijgewerkt tegen echte responses (`center_*` = zwaartepunt, `osm_fetched_at`, `layer_counts`).
+- `frontend/e2e/play-area.spec.ts`: stroom A stap 1–7 (desktop, donker) en 390 px in licht en donker.
+
+### Todo's
+- Opgelost: `overpass-traag-uitwijken-of-melden.md`, `plekken-met-dezelfde-naam.md`.
+- Bijgewerkt: `e2e-tests-met-playwright.md` (Geoman-tips; alleen de skill-afspraak open).
+- Nieuw: `.todos/frontend/src/components/play-area/shadcn-tabs-select-slider.md`.
+
+### Nog open
+- `PLAYFIELD_DEFAULT_RADIUS_M` wordt nergens gebruikt.
+- Afronding van 26,5 m: JS rondt naar boven (27), Python naar even (26).
+- Nummerbadges rood in de lijst, blauw in de SVG.
+- Doelen boven 20 na herhaald verversen (zie fase 2).
