@@ -15,6 +15,7 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe inloggen, het sessiecookie en de WebSocket-controle werken | [onderdelen/inloggen.md](onderdelen/inloggen.md) |
 | Hoe het speelveld en de plekken werken (datamodel, regels, geometrie) | [onderdelen/speelveld.md](onderdelen/speelveld.md) |
 | Hoe adres zoeken en plekken ophalen bij OpenStreetMap werkt (time-outs, rem) | [onderdelen/openstreetmap.md](onderdelen/openstreetmap.md) |
+| Hoe de game-map, het voorstel van doelen en playfield.json werken | [onderdelen/game-map.md](onderdelen/game-map.md) |
 | Hoe het thema, de kleuren en het menu werken | [onderdelen/uitstraling-en-navigatie.md](onderdelen/uitstraling-en-navigatie.md) |
 | Hoe de hulpartikelen in de app werken | [onderdelen/hulp.md](onderdelen/hulp.md) |
 | Hoe formulieren fouten tonen en opslaan bevestigen | [onderdelen/formulieren.md](onderdelen/formulieren.md) |
