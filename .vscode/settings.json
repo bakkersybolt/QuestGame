@@ -1,0 +1,24 @@
+{
+  // Agent worktrees are full copies of the repo; keep them out of the explorer,
+  // search, file watcher and TypeScript/Vue checks.
+  "files.exclude": {
+    "**/.claude/worktrees": true
+  },
+  "files.watcherExclude": {
+    "**/.claude/worktrees/**": true
+  },
+  "search.exclude": {
+    "**/.claude/worktrees": true
+  },
+  // Tests feed deliberately conflicting class strings to the design guard;
+  // the first four entries are the extension's defaults (this list replaces them).
+  "tailwindCSS.files.exclude": [
+    "**/.git/**",
+    "**/node_modules/**",
+    "**/.hg/**",
+    "**/.svn/**",
+    "**/.claude/worktrees/**",
+    "**/__tests__/**",
+    "**/*.spec.ts"
+  ]
+}
