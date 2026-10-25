@@ -4,10 +4,12 @@
 
 | Dienst | Waarvoor | Kosten en sleutel |
 | :--- | :--- | :--- |
-| Claude API | Hoofdstuk en quest schrijven, met structured output (een JSON-schema uit de questcatalogus) | Betaald. `ANTHROPIC_API_KEY` in `APP_SECRETS`. Er is in de PoC geen dagelijks maximum op het aantal hoofdstukken; de kosten blijven in toom door het wachtwoord |
+| Claude API | Hoofdstuk en quest schrijven, met structured output (een JSON-schema uit de questcatalogus); vanaf sprint 3 ook een luchtfoto scannen op erf-onderdelen | Betaald. `ANTHROPIC_API_KEY` in `APP_SECRETS`. Er is in de PoC geen dagelijks maximum op het aantal hoofdstukken; de kosten blijven in toom door het wachtwoord |
 | OpenStreetMap-tegels | De kaart in #5 | Gratis, met bronvermelding op de kaart |
-| Overpass API | Plekken binnen de grens van het speelveld ophalen | Gratis; alleen op verzoek van de beheerder, niet automatisch |
-| Nominatim | Een adres zoeken om de kaart te centreren | Gratis, maximaal 1 verzoek per seconde, met een eigen `User-Agent` |
+| Overpass API | De OSM-laag en voorgestelde doelen rond de basis ophalen | Gratis; alleen op verzoek van de beheerder, niet automatisch; met een reserveserver |
+| PDOK Locatieserver | Een adres zoeken (nauwkeurig tot op het gebouw) | Gratis open data, geen sleutel |
+| Nominatim | Reserve voor het zoeken van een adres | Gratis, maximaal 1 verzoek per seconde, met een eigen `User-Agent` |
+| PDOK-luchtfoto (WMTS/WMS) | Ondergrond om het erf in te tekenen; uitsnede voor de AI-scan (sprint 3) | Gratis open data (CC BY 4.0), geen sleutel; bronvermelding "Luchtfoto: Beeldmateriaal.nl / PDOK" |
 | Open-Meteo | Het echte weer tijdens een rondje (temperatuur, vocht, zon op of onder) voor de buiten-score | Gratis, geen sleutel |
 
 ## Omvang
@@ -17,7 +19,11 @@ Eén speler, één controller, een paar rondjes per week van hooguit 2 uur. Dat 
 ## Gegevens
 
 - **Wat er wordt opgeslagen:** de voornaam en leeftijd van een kind, en het speelveld rond het huis (in feite het adres).
-- **Naar Claude** gaan alleen de naam, de leeftijd, het soort plek en de naam van de plek ("speeltuin", "de grote eik"). Er gaan geen coördinaten naar Claude.
+- **Naar Claude** gaan alleen de naam, de leeftijd, en per questdoel het soort, de naam, de afstand en de richting vanaf de basis ("de grote eik, 26 m noord"). Er gaan geen coördinaten of adres naar Claude.
+- **AI-scan (sprint 3):** een luchtfoto van het erf mag naar Claude, zonder adres, coördinaten of EXIF. Wat Claude terugstuurt is een voorstel; de beheerder controleert het.
+- **Google-beelden:** de app neemt geen gegevens over uit Google Maps of Google-satellietbeelden (voorwaarden van Google). De ondergrond is de PDOK-luchtfoto of een eigen foto; de hulptekst bij uploaden vraagt om een eigen foto of een foto die je mag gebruiken.
+- **Buren:** huizen van buren krijgen nooit een label of questdoel. Doelen liggen op het eigen erf of in de openbare ruimte, en altijd binnen de veelhoek.
+- **Uploads** staan alleen onder `/data` (`UPLOAD_DIR`), zodat ze een deploy overleven en in de back-up zitten.
 - **Naar Open-Meteo** gaat alleen het middelpunt van het speelveld, afgerond op twee decimalen (± 1 km).
 - **GPS:** de controller logt in de PoC geen posities, alleen het aantal satellieten. Er ligt dus geen looproute van het kind op de server.
 - Alles staat achter het wachtwoord (zie `05-api-en-toegang.md`). De back-ups staan op de eigen server.
@@ -29,7 +35,7 @@ Productie op de hobbyserver (<https://aaronbakker.nl>), uitgerold via GitHub Act
 ## Buiten scope voor de eerste versie
 
 1. **Het slot op het spel.** In de PoC kan de speler altijd verder als de quest is gehaald; het afsluiten van de game zelf komt later.
-2. **GPS-grensbewaking** met een waarschuwingszone en het rode lampje, en quests als "ren van A naar B" (en `stand_still` op een bepaalde plek).
+2. **GPS-grensbewaking** met een waarschuwingszone en het rode lampje (de cirkel met straal en marge ligt sinds speelveld 2.0 wel klaar in de backend en in `playfield.json`), en quests als "ren van A naar B" (en `stand_still` op een bepaalde plek).
 3. **De camera en fotoquests.**
 4. **Het verhaalgeheugen:** Claude verwerkt eerdere resultaten nog niet in het vervolg.
 5. **Meerdere spelers**, accounts en rollen.

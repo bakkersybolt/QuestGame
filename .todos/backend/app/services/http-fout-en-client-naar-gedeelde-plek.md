@@ -19,4 +19,4 @@ bestanden:
 ## Waarom
 
 Track A van sprint 1 (fase 2) mocht geen gedeelde bestanden wijzigen en zette ze daarom in `geocoding.py`. Een
-volgende dienst (Claude API, Open-Meteo in sprint 2/3) zou ze anders uit een geocoding-module importeren.
+volgende dienst (Claude API, PDOK en Claude in sprint 2/3, Open-Meteo in sprint 5) zou ze anders uit een geocoding-module importeren.
