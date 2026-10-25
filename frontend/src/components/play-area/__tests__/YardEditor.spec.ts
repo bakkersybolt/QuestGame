@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 
 import YardEditor from '@/components/play-area/YardEditor.vue'
-import { LEAFLET_MAP_KEY } from '@/lib/yard'
+import { LAYER_CONTROL_KEY, LEAFLET_MAP_KEY, YARD_OVERLAY_LABEL } from '@/lib/yard'
 import { yardFeatures } from '@/test/fixtures/playArea'
 import type { YardFeature } from '@/types'
 
@@ -177,5 +177,70 @@ describe('YardEditor', () => {
     await wrapper.setProps({ features: yardFeatures.filter((f) => f.id !== belt.id) })
     expect(paths()).toHaveLength(yardFeatures.length - 1)
     wrapper.unmount()
+  })
+
+  it('leaves a locked feature out of Geoman, but it can still be selected', async () => {
+    const locked = yardFeatures.map((f) => (f.id === belt.id ? { ...f, locked: true } : f))
+    const wrapper = mountEditor({ features: locked })
+    const layer = paths().find((p) => p.getTooltip()?.getContent() === `${belt.label} (vergrendeld)`)!
+    expect(layer.pm).toBeUndefined()
+    expect(layerOf(yardFeatures.find((f) => f.id !== belt.id && f.label)!).pm).toBeDefined()
+    layer.fire('click')
+    expect(wrapper.emitted('select')).toEqual([[belt.id]])
+    // Reshaping it on its own does nothing while it is locked.
+    wrapper.vm.setShapeMode(belt.id, 'edit')
+    expect(wrapper.vm.shape).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('reshapes one feature on its own and stops with stopEditing', () => {
+    const wrapper = mountEditor()
+    wrapper.vm.setShapeMode(belt.id, 'edit')
+    expect(wrapper.vm.shape).toEqual({ id: belt.id, mode: 'edit' })
+    expect(layerOf(belt).pm.enabled()).toBe(true)
+    expect(wrapper.vm.stopEditing()).toBe(true)
+    expect(layerOf(belt).pm.enabled()).toBe(false)
+    expect(wrapper.vm.stopEditing()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('emits the right-click on a feature and on an empty spot', () => {
+    const wrapper = mountEditor()
+    const originalEvent = new MouseEvent('contextmenu', { clientX: 40, clientY: 50 })
+    layerOf(belt).fire('contextmenu', { latlng: L.latLng(52.9849, 5.8636), originalEvent })
+    map.fire('contextmenu', { latlng: L.latLng(52.985, 5.8637), originalEvent })
+    expect(wrapper.emitted('select')).toEqual([[belt.id]])
+    expect(wrapper.emitted('context-menu')).toEqual([
+      [{ x: 40, y: 50, featureId: belt.id, point: { lat: 52.9849, lon: 5.8636 } }],
+      [{ x: 40, y: 50, featureId: null, point: { lat: 52.985, lon: 5.8637 } }],
+    ])
+    wrapper.unmount()
+  })
+
+  it('remembers the mouse position for pasting', () => {
+    const wrapper = mountEditor()
+    expect(wrapper.vm.pointer()).toBeNull()
+    map.fire('mousemove', { latlng: L.latLng(52.98, 5.86) })
+    expect(wrapper.vm.pointer()).toEqual({ lat: 52.98, lon: 5.86 })
+    wrapper.unmount()
+  })
+
+  it('shows the yard read-only as the overlay of the layer switcher when not enabled', () => {
+    const control = L.control.layers().addTo(map)
+    const wrapper = mount(YardEditor, {
+      props: { features: yardFeatures, enabled: false },
+      global: {
+        provide: {
+          [LEAFLET_MAP_KEY as symbol]: shallowRef(map),
+          [LAYER_CONTROL_KEY as symbol]: shallowRef(control),
+        },
+      },
+    })
+    expect(element.querySelector('.leaflet-control-layers-overlays')?.textContent).toContain(YARD_OVERLAY_LABEL)
+    expect(paths().every((p) => !p.pm && !p.options.interactive)).toBe(true)
+    map.fire('click', { latlng: L.latLng(52.9849, 5.8636) })
+    expect(wrapper.emitted('select')).toBeUndefined()
+    wrapper.unmount()
+    expect(element.querySelector('.leaflet-control-layers-overlays')?.textContent).not.toContain(YARD_OVERLAY_LABEL)
   })
 })

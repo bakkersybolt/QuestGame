@@ -139,8 +139,51 @@ test('flow A: boundaries, yard, targets and the game map (desktop, dark theme)',
   expect(movedTree.kind).toBe('tree')
   await page.locator('.leaflet-pm-icon-drag').click()
 
+  // 5b. Right-click the tree: lock it; a locked tree does not move; Ctrl+Z unlocks it again
+  const treeAt = await mapPoint(page, 0.45, 0.5)
+  await page.mouse.click(treeAt.x, treeAt.y, { button: 'right' })
+  const menu = page.getByTestId('map-context-menu')
+  await expect(menu).toBeVisible()
+  const locked = page.waitForResponse((r) => r.url().includes('/yard-features/') && r.request().method() === 'PATCH')
+  await menu.getByTestId('map-menu-lock').click()
+  expect((await (await locked).json()).locked).toBe(true)
+  await expect(menu).toBeHidden()
+  await expect(page.getByTestId('yard-feature-locked')).toHaveAttribute('aria-checked', 'true')
+
+  let patches = 0
+  const countPatch = (request: { url: () => string; method: () => string }) => {
+    if (request.url().includes('/yard-features/') && request.method() === 'PATCH') patches += 1
+  }
+  page.on('request', countPatch)
+  await page.locator('.leaflet-pm-icon-drag').click()
+  await drag(page, treeAt, await mapPoint(page, 0.55, 0.55))
+  await page.waitForTimeout(800)
+  await page.locator('.leaflet-pm-icon-drag').click()
+  page.off('request', countPatch)
+  expect(patches).toBe(0)
+
+  const unlocked = page.waitForResponse((r) => r.url().includes('/yard-features/') && r.request().method() === 'PATCH')
+  await page.keyboard.press('Control+z')
+  expect((await (await unlocked).json()).locked).toBe(false)
+
+  // A right-click on an empty spot opens the menu of the map; Esc closes it
+  const empty = await mapPoint(page, 0.25, 0.3)
+  await page.mouse.click(empty.x, empty.y, { button: 'right' })
+  await expect(menu.getByTestId('map-menu-paste')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+
   // 6. Targets: "Voorstel maken", rename number 1 and drag a target outside the polygon
   await openStep(page, 'targets')
+  // The yard shows as the layer "Erf" and can be switched off in the layer switcher
+  await expect(page.locator('path.yard-feature')).toHaveCount(3)
+  await page.locator('.leaflet-control-layers').hover()
+  const yardLayer = page.locator('.leaflet-control-layers-overlays label').filter({ hasText: 'Erf' }).locator('input')
+  await yardLayer.uncheck()
+  await expect(page.locator('path.yard-feature')).toHaveCount(0)
+  await yardLayer.check()
+  await expect(page.locator('path.yard-feature')).toHaveCount(3)
+  await page.mouse.move(0, 0)
   const refresh = page.waitForResponse((r) => r.url().endsWith('/map/refresh'))
   await page.getByTestId('place-refresh').click()
   expect((await refresh).status()).toBe(200)

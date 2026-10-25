@@ -193,6 +193,15 @@ async def test_patch_crown_and_needs_check(client, db):
     assert (body["crown_radius_m"], body["needs_check"]) == (7.5, True)
 
 
+async def test_lock_and_unlock(client, db):
+    feature = await make_yard_feature(db, await make_play_area(db))
+    assert (await client.get("/api/v1/play-area")).json()["yard_features"][0]["locked"] is False
+    body = (await client.patch(f"{API}/{feature.id}", json={"locked": True})).json()
+    assert body["locked"] is True
+    body = (await client.patch(f"{API}/{feature.id}", json={"locked": False})).json()
+    assert body["locked"] is False
+
+
 async def test_patch_kind_with_the_same_geometry_type(client, db):
     feature = await make_yard_feature(
         db, await make_play_area(db), kind="hedge", geometry=LINE, crown_radius_m=None
@@ -251,6 +260,7 @@ async def test_patch_refuses_against_the_stored_feature(client, db, stored, body
         {"kind": None},
         {"geometry": None},
         {"needs_check": None},
+        {"locked": None},
         {"label": ""},
         {"crown_radius_m": 20},
         {"kind": "path", "geometry": POINT},
@@ -260,6 +270,7 @@ async def test_patch_refuses_against_the_stored_feature(client, db, stored, body
         "kind-null",
         "geometry-null",
         "needs-check-null",
+        "locked-null",
         "empty-label",
         "crown-big",
         "kind-geometry",

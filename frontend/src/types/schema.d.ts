@@ -863,6 +863,11 @@ export interface components {
              * @default false
              */
             needs_check: boolean;
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
         };
         /** YardFeatureRead */
         YardFeatureRead: {
@@ -877,6 +882,8 @@ export interface components {
             crown_radius_m: number | null;
             /** Needs Check */
             needs_check: boolean;
+            /** Locked */
+            locked: boolean;
             source: components["schemas"]["YardSource"];
         };
         /**
@@ -896,6 +903,8 @@ export interface components {
             crown_radius_m?: number | null;
             /** Needs Check */
             needs_check?: boolean;
+            /** Locked */
+            locked?: boolean;
         };
         /**
          * YardKind

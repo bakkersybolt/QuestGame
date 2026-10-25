@@ -33,8 +33,11 @@ export type PlayfieldTarget = Schemas['PlayfieldTarget']
 
 export type YardKind = Schemas['YardKind']
 export type YardFeature = Schemas['YardFeatureRead']
-/** `needs_check` is optional when sending (default false); the generated type marks it required. */
-export type YardFeatureCreate = Omit<Schemas['YardFeatureCreate'], 'needs_check'> & { needs_check?: boolean }
+/** `needs_check` and `locked` are optional when sending (default false); the generated type marks them required. */
+export type YardFeatureCreate = Omit<Schemas['YardFeatureCreate'], 'needs_check' | 'locked'> & {
+  needs_check?: boolean
+  locked?: boolean
+}
 /** Left out = unchanged; `label: null` clears it; `crown_radius_m: null` = 2.5; `geometry` replaces all. */
 export type YardFeatureUpdate = Schemas['YardFeatureUpdate']
 export type GeoJsonPoint = Schemas['GeoJsonPoint']

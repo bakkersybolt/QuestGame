@@ -76,6 +76,8 @@ class YardFeatureRead(BaseModel):
     # Only for a tree (default 2.5); null for the other kinds
     crown_radius_m: float | None
     needs_check: bool
+    # Locked on the map: shape and position cannot be edited until it is unlocked
+    locked: bool
     source: YardSource
 
 
@@ -89,6 +91,7 @@ class YardFeatureCreate(BaseModel):
     label: Label | None = None
     crown_radius_m: CrownRadius | None = None
     needs_check: bool = False
+    locked: bool = False
 
     @model_validator(mode="after")
     def _fits_kind(self) -> "YardFeatureCreate":
@@ -108,8 +111,9 @@ class YardFeatureUpdate(BaseModel):
     label: Label | None = None
     crown_radius_m: CrownRadius | None = None
     needs_check: bool | SkipJsonSchema[None] = None
+    locked: bool | SkipJsonSchema[None] = None
 
-    @field_validator("kind", "geometry", "needs_check", mode="before")
+    @field_validator("kind", "geometry", "needs_check", "locked", mode="before")
     @classmethod
     def _no_null(cls, value: object) -> object:
         if value is None:

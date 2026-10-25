@@ -27,6 +27,8 @@ class YardFeature(Base):
     crown_radius_m: Mapped[float | None] = mapped_column(Float, nullable=True)
     # "Nog controleren": uncertain, or a suggestion of the AI scan (sprint 3)
     needs_check: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Locked: the outline can no longer be changed on the map (it can still be selected and unlocked)
+    locked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # YardSource: user (ai in sprint 3)
     source: Mapped[str] = mapped_column(String(8), default="user", server_default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

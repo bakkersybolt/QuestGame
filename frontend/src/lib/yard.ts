@@ -25,11 +25,11 @@ import {
   WavesVertical,
 } from '@lucide/vue'
 import type { InjectionKey, ShallowRef } from 'vue'
-import type { Map as LeafletMap } from 'leaflet'
+import type { Control, Map as LeafletMap } from 'leaflet'
 import type { Component } from 'vue'
 
 import type { LatLon } from '@/lib/places'
-import type { YardFeature, YardGeometry, YardKind } from '@/types'
+import type { YardFeature, YardFeatureCreate, YardFeatureUpdate, YardGeometry, YardKind } from '@/types'
 
 export type YardGeometryType = YardGeometry['type']
 
@@ -178,6 +178,24 @@ export const YARD_LABEL_MAX = 100
 /** The Leaflet map of `PlayAreaMap`, for the editors in its slot (`YardEditor`). */
 export const LEAFLET_MAP_KEY: InjectionKey<ShallowRef<LeafletMap | null>> = Symbol('leaflet-map')
 
+/** The layer switcher of `PlayAreaMap`: in stap 3 the yard is an overlay that can be switched off there. */
+export const LAYER_CONTROL_KEY: InjectionKey<ShallowRef<Control.Layers | null>> = Symbol('layer-control')
+
+/** Name of the yard overlay in the layer switcher (stap 3 Doelen). */
+export const YARD_OVERLAY_LABEL = 'Erf'
+
+/** Reshape (edit the points or the crown rim) or move a feature. */
+export type ShapeMode = 'edit' | 'move'
+
+/** A right-click on the map in stap 2: on a feature (`featureId`) or on an empty spot (null). */
+export interface YardContextMenuEvent {
+  /** Screen position of the click (clientX/clientY). */
+  x: number
+  y: number
+  featureId: number | null
+  point: LatLon
+}
+
 export function yardLabel(kind: YardKind): string {
   return YARD_PALETTE[kind].label
 }
@@ -232,4 +250,47 @@ export function geometryToPoints(geometry: YardGeometry): LatLon[] {
     if (first.lat === last.lat && first.lon === last.lon) points.pop()
   }
   return points
+}
+
+/** The point a copied feature is pasted at: the tree, or the middle of the points of a line or area. */
+export function geometryAnchor(geometry: YardGeometry): LatLon {
+  const points = geometryToPoints(geometry)
+  const sum = points.reduce((acc, p) => ({ lat: acc.lat + p.lat, lon: acc.lon + p.lon }), { lat: 0, lon: 0 })
+  return { lat: sum.lat / points.length, lon: sum.lon / points.length }
+}
+
+/** The same geometry with its anchor moved to `to` (copy and paste). */
+export function moveGeometryTo(geometry: YardGeometry, to: LatLon): YardGeometry {
+  const anchor = geometryAnchor(geometry)
+  const dLat = to.lat - anchor.lat
+  const dLon = to.lon - anchor.lon
+  const moved = geometryToPoints(geometry).map(({ lat, lon }) => ({ lat: lat + dLat, lon: lon + dLon }))
+  return pointsToGeometry(geometry.type, moved)
+}
+
+/** Paste without a mouse position on the map: a little to the south-east of the original (about 2 m). */
+export const PASTE_OFFSET_DEG = 0.00002
+
+/** Everything needed to create a copy of a feature, or to make it again after a delete (undo). */
+export function featureToCreate(feature: YardFeature): YardFeatureCreate {
+  return {
+    kind: feature.kind,
+    geometry: feature.geometry,
+    label: feature.label,
+    crown_radius_m: feature.kind === 'tree' ? feature.crown_radius_m : undefined,
+    needs_check: feature.needs_check,
+    locked: feature.locked,
+  }
+}
+
+/** The current values of the fields an update will change, so undo can put them back. */
+export function updateBefore(feature: YardFeature, update: YardFeatureUpdate): YardFeatureUpdate {
+  const before: YardFeatureUpdate = {}
+  if (update.kind !== undefined) before.kind = feature.kind
+  if (update.geometry !== undefined) before.geometry = feature.geometry
+  if (update.label !== undefined) before.label = feature.label
+  if (update.crown_radius_m !== undefined) before.crown_radius_m = feature.crown_radius_m
+  if (update.needs_check !== undefined) before.needs_check = feature.needs_check
+  if (update.locked !== undefined) before.locked = feature.locked
+  return before
 }

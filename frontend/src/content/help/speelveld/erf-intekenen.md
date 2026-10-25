@@ -4,7 +4,7 @@ category: speelveld
 keywords: [erf, intekenen, luchtfoto, boom, pad, haag, schuur, grasveld, verschuiven, kroon, luchtfoto niet beschikbaar]
 roles: []
 status: published
-updated: sprint-2
+updated: speelveld-editor
 ---
 
 ## Wat is het
@@ -31,4 +31,5 @@ verwijderen. Alles wordt meteen bewaard.
 - Laadt de luchtfoto niet, dan zie je **Luchtfoto niet beschikbaar** en toont de kaart de gewone kaart. Rechtsboven
   kun je later weer **Luchtfoto** kiezen.
 - Een lijn kan alleen een andere lijnsoort worden, een vlak alleen een andere vlaksoort.
+- Rechtermuisknop, vergrendelen en toetsen: [Erf: menu en toetsen](erf-menu-en-toetsen.md)
 - Zie ook: [Speelveld](../speelveld/speelveld.md)

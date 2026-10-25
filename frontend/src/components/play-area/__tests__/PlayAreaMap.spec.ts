@@ -54,7 +54,7 @@ describe('PlayAreaMap', () => {
     // A numbered target shows its number, the others the icon of their kind.
     expect(markers.every((m) => m.querySelector('svg') || /\d/.test(m.textContent ?? ''))).toBe(true)
     expect(root.querySelector('.leaflet-pm-toolbar')).not.toBeNull()
-    expect(root.textContent).toContain('OpenStreetMap')
+    expect(root.textContent).toContain('PDOK')
     wrapper.unmount()
   })
 
@@ -175,6 +175,23 @@ describe('PlayAreaMap', () => {
       expect(tiles.map((t) => (t as unknown as { _url: string })._url)).toEqual([PDOK_AERIAL_URL])
       expect(layers(map, L.Marker)).toHaveLength(0)
       expect(wrapper.element.querySelector('.leaflet-control-layers')).not.toBeNull()
+      wrapper.unmount()
+    })
+
+    it('keeps the base layer chosen in the layer switcher when the step changes', async () => {
+      const wrapper = mountMap({ step: 'boundary' })
+      const map = leaflet(wrapper)
+      const url = () => layers(map, L.TileLayer).map((t) => (t as unknown as { _url: string })._url)
+      expect(url()).toEqual([PDOK_AERIAL_URL])
+      const osmInput = [
+        ...(wrapper.element as HTMLElement).querySelectorAll<HTMLLabelElement>('.leaflet-control-layers-base label'),
+      ]
+        .find((label) => label.textContent?.includes('Kaart'))!
+        .querySelector('input')!
+      osmInput.click()
+      expect(url()).toEqual(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'])
+      await wrapper.setProps({ step: 'yard' })
+      expect(url()).toEqual(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'])
       wrapper.unmount()
     })
 
