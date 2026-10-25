@@ -60,6 +60,6 @@ De app staat achter één wachtwoord, zonder accounts. Na inloggen krijgt de bro
 | Backend start niet: "APP_PASSWORD is leeg terwijl DEBUG uit staat" | Zet `APP_PASSWORD` (productie: in `APP_SECRETS`), of lokaal `DEBUG=true` |
 | Tools geven "Inloggen mislukt" | `APP_PASSWORD` in de omgeving of `backend/.env` is anders dan dat van de draaiende backend |
 | "Te veel pogingen, wacht een minuut" bij het goede wachtwoord | De inlogrem staat aan: wacht een minuut, of herstart de backend |
-| "De plekken konden niet worden opgehaald" of het ophalen duurt lang | Overpass is druk (24–37 s is normaal, de backend wacht 60 s). Probeer het later opnieuw; zie [OpenStreetMap](onderdelen/openstreetmap.md) |
+| "De kaart kon niet worden opgehaald" of het voorstel duurt lang | Overpass is druk (24–37 s is normaal, de backend wacht 60 s). Probeer het later opnieuw; zie [OpenStreetMap](onderdelen/openstreetmap.md) |
 | "Het adres kon niet worden gezocht" | Nominatim faalt of is te traag (10 s). Probeer het later opnieuw; de grens kun je ook zonder zoeken tekenen |
 | De frontend krijgt geen antwoord van de API | Draait de backend op `BACKEND_PORT`? Staat `VITE_PROXY_TARGET` goed? Zie [configuratie.md](configuratie.md) |
