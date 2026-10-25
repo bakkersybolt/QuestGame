@@ -2,7 +2,6 @@
 /**
  * Rename a target or change its kind. `save` gets only the changed fields (`PlaceUpdate`) and throws an API error;
  * that goes to the field or the FormAlert (`messages`: `PLAY_AREA_MESSAGES.renamePlace`/`changePlaceKind`).
- * The kind uses a native <select>: shadcn `select` is not installed yet (see the phase report).
  */
 import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
@@ -23,7 +22,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/comp
 import { Input } from '@/components/ui/input'
 import type { ApiErrorMessages } from '@/composables/useApiError'
 import { useFormFeedback } from '@/composables/useFormFeedback'
-import { PLACE_KIND_LABELS, PLACE_NAME_MAX } from '@/lib/places'
+import { PLACE_KIND_OPTIONS as kinds, PLACE_KIND_VALUES, PLACE_NAME_MAX } from '@/lib/places'
 import type { Place, PlaceKind, PlaceUpdate } from '@/types'
 
 const props = defineProps<{
@@ -34,11 +33,6 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { required: true })
 
-const kinds = Object.entries(PLACE_KIND_LABELS)
-  .map(([value, label]) => ({ value: value as PlaceKind, label }))
-  .sort((a, b) => a.label.localeCompare(b.label, 'nl'))
-const kindValues = kinds.map((k) => k.value) as [PlaceKind, ...PlaceKind[]]
-
 const form = useForm({
   validationSchema: toTypedSchema(
     z.object({
@@ -47,7 +41,7 @@ const form = useForm({
         .trim()
         .min(1, 'Geef het doel een naam.')
         .max(PLACE_NAME_MAX, `Gebruik maximaal ${PLACE_NAME_MAX} tekens.`),
-      kind: z.enum(kindValues),
+      kind: z.enum(PLACE_KIND_VALUES),
     }),
   ),
   initialValues: { name: '', kind: 'custom' as PlaceKind },

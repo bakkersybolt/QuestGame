@@ -7,7 +7,6 @@ import {
   createYardFeature,
   deletePlace,
   deleteYardFeature,
-  fetchOsmPlaces,
   geocode,
   getMapSvg,
   getPlayArea,
@@ -20,7 +19,6 @@ import {
 } from '@/services/playArea'
 import { mockedApi } from '@/test/api'
 import {
-  fetchOsmAdded,
   geocodeResults,
   mapRefreshResult,
   mapSvgSample,
@@ -58,12 +56,6 @@ describe('playArea service', () => {
       params: { q: 'Domplein' },
       timeout: GEOCODE_TIMEOUT_MS,
     })
-  })
-
-  it('fetches OSM places and waits longer than the backend waits for Overpass (60 s)', async () => {
-    api.post.mockResolvedValue({ data: fetchOsmAdded })
-    expect(await fetchOsmPlaces()).toEqual(fetchOsmAdded)
-    expect(api.post).toHaveBeenCalledWith('/play-area/places/fetch-osm', undefined, { timeout: MAP_REFRESH_TIMEOUT_MS })
   })
 
   it('makes a proposal and waits longer than the backend waits for Overpass (60 s)', async () => {
@@ -123,8 +115,13 @@ describe('playArea service', () => {
     api.post.mockResolvedValue({ data: place })
     api.patch.mockResolvedValue({ data: place })
     api.delete.mockResolvedValue({})
-    await createPlace({ name: place.name, lat: place.lat, lon: place.lon })
-    expect(api.post).toHaveBeenCalledWith('/play-area/places', { name: place.name, lat: place.lat, lon: place.lon })
+    await createPlace({ name: place.name, lat: place.lat, lon: place.lon, kind: 'custom' })
+    expect(api.post).toHaveBeenCalledWith('/play-area/places', {
+      name: place.name,
+      lat: place.lat,
+      lon: place.lon,
+      kind: 'custom',
+    })
     await updatePlace(4, { enabled: false })
     expect(api.patch).toHaveBeenCalledWith('/play-area/places/4', { enabled: false })
     await deletePlace(4)

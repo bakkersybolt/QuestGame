@@ -212,7 +212,8 @@ export interface paths {
         get: operations["get_play_area_api_v1_play_area_get"];
         /**
          * Naam, veelhoek, adres, basis, straal en marge opslaan
-         * @description Places outside the new boundary are switched off; places inside are not switched on again.
+         * @description PATCH semantics: a left-out field stays as it is. Places outside a new boundary are switched off;
+         *     places inside are not switched on again.
          */
         put: operations["update_play_area_api_v1_play_area_put"];
         post?: never;
@@ -230,32 +231,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Adres zoeken (Nominatim)
+         * Adres zoeken (PDOK, met Nominatim als reserve)
          * @description At most 5 results, possibly none. Stores nothing; only moves the map.
          */
         get: operations["geocode_api_v1_play_area_geocode_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/play-area/places/fetch-osm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plekken ophalen uit OpenStreetMap
-         * @description Adds only new places (by `osm_id`), at most 100 per call, and only inside the boundary.
-         */
-        post: operations["fetch_osm_places_api_v1_play_area_places_fetch_osm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -289,7 +270,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Eigen plek verwijderen */
+        /**
+         * Doel verwijderen (een OSM-doel komt niet terug bij een nieuw voorstel)
+         * @description An own place is deleted; an OSM place is dismissed: never shown again, and kept out of proposals.
+         */
         delete: operations["delete_place_api_v1_play_area_places__place_id__delete"];
         options?: never;
         head?: never;
@@ -328,7 +312,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** De game-map als SVG */
+        /**
+         * De game-map als SVG
+         * @description The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets).
+         */
         get: operations["get_map_svg_api_v1_play_area_map_svg_get"];
         put?: never;
         post?: never;
@@ -550,13 +537,6 @@ export interface components {
              */
             created_at: string;
         };
-        /** FetchOsmResult */
-        FetchOsmResult: {
-            /** Added */
-            added: number;
-            /** Places */
-            places: components["schemas"]["PlaceRead"][];
-        };
         /** GeoJsonLineString */
         GeoJsonLineString: {
             /**
@@ -645,7 +625,7 @@ export interface components {
         };
         /**
          * PlaceCreate
-         * @description An own place; `kind` and `source` are always `custom`.
+         * @description An own place; `source` is always `custom`, `kind` defaults to `custom`.
          */
         PlaceCreate: {
             /** Name */
@@ -654,6 +634,8 @@ export interface components {
             lat: number;
             /** Lon */
             lon: number;
+            /** @default custom */
+            kind: components["schemas"]["PlaceKind"];
         };
         /**
          * PlaceKind
@@ -1400,40 +1382,6 @@ export interface operations {
             };
         };
     };
-    fetch_osm_places_api_v1_play_area_places_fetch_osm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FetchOsmResult"];
-                };
-            };
-            /** @description Teken eerst je speelveld */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description De plekken konden niet worden opgehaald, probeer het later opnieuw */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     create_place_api_v1_play_area_places_post: {
         parameters: {
             query?: never;
@@ -1490,15 +1438,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Niet gevonden */
+            /** @description Niet gevonden (of al verwijderd) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Een plek uit OpenStreetMap kun je alleen uitzetten */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

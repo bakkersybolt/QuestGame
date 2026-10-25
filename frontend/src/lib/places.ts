@@ -56,6 +56,14 @@ export const PLACE_KIND_LABELS: Readonly<Record<PlaceKind, string>> = {
   custom: 'Eigen plek',
 }
 
+/** The kinds for a choice list (adding or editing a target), sorted on their Dutch name. */
+export const PLACE_KIND_OPTIONS: readonly { value: PlaceKind; label: string }[] = Object.entries(PLACE_KIND_LABELS)
+  .map(([value, label]) => ({ value: value as PlaceKind, label }))
+  .sort((a, b) => a.label.localeCompare(b.label, 'nl'))
+
+/** The kind values as a non-empty tuple, for `z.enum`. */
+export const PLACE_KIND_VALUES = PLACE_KIND_OPTIONS.map((kind) => kind.value) as [PlaceKind, ...PlaceKind[]]
+
 export const PLACE_KIND_ICONS: Readonly<Record<PlaceKind, Component>> = {
   playground: FerrisWheel,
   bench: Armchair,

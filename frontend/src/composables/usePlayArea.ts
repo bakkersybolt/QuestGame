@@ -4,10 +4,10 @@ import { apiErrorMessage, type ApiErrorMessages } from '@/composables/useApiErro
 import * as playAreaApi from '@/services/playArea'
 import type { LatLon } from '@/lib/places'
 import type {
-  FetchOsmResult,
   GeoJsonPolygon,
   MapRefreshResult,
   Place,
+  PlaceKind,
   PlaceUpdate,
   PlayArea,
   PlayAreaUpdate,
@@ -23,10 +23,6 @@ import type {
 export const PLAY_AREA_MESSAGES = {
   save: {
     422: 'Controleer de invoer: de grens mag zichzelf niet snijden en is hooguit 25 km² groot, de straal ligt tussen 20 en 150 m en de marge is kleiner dan de straal.',
-  },
-  fetchOsm: {
-    409: 'Teken eerst je speelveld',
-    502: 'De plekken konden niet worden opgehaald, probeer het later opnieuw',
   },
   geocode: {
     502: 'Het adres kon niet worden gezocht, probeer het later opnieuw',
@@ -116,8 +112,6 @@ export function usePlayArea() {
   const playArea = ref<PlayArea | null>(null)
   const loading = ref(true)
   const loadError = ref<string | null>(null)
-  /** The last fetch from OpenStreetMap found nothing and there are no places at all. */
-  const nothingFound = ref(false)
   const saving = ref(false)
   const fetching = ref(false)
 
@@ -143,7 +137,6 @@ export function usePlayArea() {
 
   function setPlaces(next: Place[]): void {
     playArea.value = { ...current(), places: next }
-    if (next.length > 0) nothingFound.value = false
   }
 
   const yardFeatures = computed<YardFeature[]>(() => playArea.value?.yard_features ?? [])
@@ -167,21 +160,9 @@ export function usePlayArea() {
     }
   }
 
-  async function fetchOsm(): Promise<FetchOsmResult> {
-    fetching.value = true
-    try {
-      const result = await playAreaApi.fetchOsmPlaces()
-      setPlaces(result.places)
-      nothingFound.value = result.added === 0 && result.places.length === 0
-      return result
-    } finally {
-      fetching.value = false
-    }
-  }
-
   /** A new own place is added at the end; the backend order applies again after the next load. */
-  async function addPlace(name: string, lat: number, lon: number): Promise<Place> {
-    const created = await playAreaApi.createPlace({ name, lat, lon })
+  async function addPlace(name: string, lat: number, lon: number, kind: PlaceKind = 'custom'): Promise<Place> {
+    const created = await playAreaApi.createPlace({ name, lat, lon, kind })
     setPlaces([...current().places, created])
     return created
   }
@@ -267,12 +248,10 @@ export function usePlayArea() {
     hasBoundary,
     loading,
     loadError,
-    nothingFound,
     saving,
     fetching,
     load,
     saveBoundary,
-    fetchOsm,
     addPlace,
     updatePlace,
     removePlace,

@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { boundaryUpdate, usePlayArea } from '@/composables/usePlayArea'
 import { mockedApi } from '@/test/api'
 import {
-  fetchOsmAdded,
-  fetchOsmNone,
   mapRefreshResult,
   meenscharwegTargets,
   places,
@@ -76,34 +74,6 @@ describe('usePlayArea', () => {
     expect(state.saving.value).toBe(false)
   })
 
-  it('takes the full list from fetch-osm', async () => {
-    const state = await loaded(playAreaBoundaryNoPlaces)
-    api.post.mockResolvedValueOnce({ data: fetchOsmAdded })
-    const result = await state.fetchOsm()
-    expect(result.added).toBe(3)
-    expect(state.places.value).toEqual(fetchOsmAdded.places)
-    expect(state.nothingFound.value).toBe(false)
-    expect(state.fetching.value).toBe(false)
-  })
-
-  it('marks "nothing found" when OSM gives nothing and there are no places', async () => {
-    const state = await loaded(playAreaBoundaryNoPlaces)
-    api.post.mockResolvedValueOnce({ data: fetchOsmNone })
-    await state.fetchOsm()
-    expect(state.nothingFound.value).toBe(true)
-
-    api.post.mockResolvedValueOnce({ data: places[1] })
-    await state.addPlace('de grote eik', 52.0905, 5.121)
-    expect(state.nothingFound.value).toBe(false)
-  })
-
-  it('does not mark "nothing found" when a fetch adds nothing to existing places', async () => {
-    const state = await loaded()
-    api.post.mockResolvedValueOnce({ data: { added: 0, places } })
-    await state.fetchOsm()
-    expect(state.nothingFound.value).toBe(false)
-  })
-
   it('adds an own place at the end', async () => {
     const state = await loaded()
     const created: Place = {
@@ -123,8 +93,20 @@ describe('usePlayArea', () => {
     }
     api.post.mockResolvedValueOnce({ data: created })
     await state.addPlace('Hek', 52.09, 5.121)
-    expect(api.post).toHaveBeenCalledWith('/play-area/places', { name: 'Hek', lat: 52.09, lon: 5.121 })
+    expect(api.post).toHaveBeenCalledWith('/play-area/places', { name: 'Hek', lat: 52.09, lon: 5.121, kind: 'custom' })
     expect(state.places.value.at(-1)).toEqual(created)
+  })
+
+  it('adds an own place with a kind', async () => {
+    const state = await loaded()
+    api.post.mockResolvedValueOnce({ data: { ...places[1], kind: 'bench' } })
+    await state.addPlace('Bankje', 52.09, 5.121, 'bench')
+    expect(api.post).toHaveBeenCalledWith('/play-area/places', {
+      name: 'Bankje',
+      lat: 52.09,
+      lon: 5.121,
+      kind: 'bench',
+    })
   })
 
   it('replaces an updated place where it is', async () => {
@@ -149,7 +131,7 @@ describe('usePlayArea', () => {
     expect(state.places.value).toHaveLength(5)
 
     api.post.mockRejectedValueOnce(httpError(502))
-    await expect(state.fetchOsm()).rejects.toThrow()
+    await expect(state.refreshMap()).rejects.toThrow()
     expect(state.fetching.value).toBe(false)
   })
 

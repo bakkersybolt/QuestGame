@@ -1,6 +1,5 @@
 import { api } from '@/services/api'
 import type {
-  FetchOsmResult,
   GeocodeResult,
   MapRefreshResult,
   Place,
@@ -38,12 +37,6 @@ export async function updatePlayArea(update: PlayAreaUpdate): Promise<PlayArea> 
 /** At most 5 addresses (PDOK, Nominatim as reserve, via the backend); `q` needs at least 3 characters. Stores nothing. */
 export async function geocode(q: string): Promise<GeocodeResult[]> {
   return (await api.get<GeocodeResult[]>('/play-area/geocode', { params: { q }, timeout: GEOCODE_TIMEOUT_MS })).data
-}
-
-/** Sprint 1, removed in fase 3 of sprint 2 (replaced by `refreshMap`). */
-export async function fetchOsmPlaces(): Promise<FetchOsmResult> {
-  return (await api.post<FetchOsmResult>('/play-area/places/fetch-osm', undefined, { timeout: MAP_REFRESH_TIMEOUT_MS }))
-    .data
 }
 
 /** "Voorstel maken": OSM around the base, the OSM layer, and proposed targets merged in. */

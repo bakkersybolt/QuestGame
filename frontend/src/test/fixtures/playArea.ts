@@ -5,9 +5,9 @@
  *
  * The Utrecht and Meenscharweg play areas were generated with the real backend builders
  * (`build_play_area_read`, sprint 2 fase 1), so numbers, distances and directions are what the backend returns.
+ * Checked in fase 3 against a real `GET /play-area` after `map/refresh` on the fixtures (`EXTERNAL_FIXTURES_DIR`).
  */
 import type {
-  FetchOsmResult,
   GeoJsonPolygon,
   GeocodeResult,
   MapRefreshResult,
@@ -147,15 +147,6 @@ export const playAreaBoundaryNoPlaces: PlayArea = {
 /** A boundary with five places. */
 export const playAreaWithPlaces: PlayArea = { ...playAreaBoundaryNoPlaces, places }
 
-/** "3 plekken toegevoegd": the three OSM places are new (the own places came later). */
-export const fetchOsmAdded: FetchOsmResult = {
-  added: 3,
-  places: places.filter((place) => place.source === 'osm'),
-}
-
-/** "Geen plekken gevonden; voeg zelf plekken toe". */
-export const fetchOsmNone: FetchOsmResult = { added: 0, places: [] }
-
 /**
  * A real answer for "Domplein Utrecht" (fase 3, via the backend): long names, and two results with exactly the
  * same `display_name` at a different spot. So a list key cannot be the name alone.
@@ -221,8 +212,9 @@ export const playAreaBoundaryCircle: PlayArea = {
         ],
       ],
     },
-    center_lat: 52.98491268,
-    center_lon: 5.86354759,
+    // The centroid of the polygon (not the base), as the backend sends it
+    center_lat: 52.98496695899403,
+    center_lon: 5.863577432970799,
     address: 'Meenscharweg 39, 8467SC Vegelinsoord',
     base: {
       lat: 52.98491268,
@@ -412,8 +404,9 @@ export const playAreaWithTargets: PlayArea = {
         ],
       ],
     },
-    center_lat: 52.98491268,
-    center_lon: 5.86354759,
+    // The centroid of the polygon (not the base), as the backend sends it
+    center_lat: 52.98496695899403,
+    center_lon: 5.863577432970799,
     address: 'Meenscharweg 39, 8467SC Vegelinsoord',
     base: {
       lat: 52.98491268,
@@ -424,7 +417,7 @@ export const playAreaWithTargets: PlayArea = {
     warning_margin_m: 10.0,
     warning_radius_m: 40.0,
     has_map_layers: true,
-    osm_fetched_at: '2026-10-25T10:00:00',
+    osm_fetched_at: '2026-10-25T10:00:00.000000Z',
   },
   places: meenscharwegTargets,
   yard_features: [],
@@ -1053,7 +1046,7 @@ export const mapRefreshResult: MapRefreshResult = {
   updated: 0,
   kept_edited: 0,
   base_found: true,
-  layer_counts: { buildings: 5, roads: 1, paths: 3, waterways: 0, trees: 20 },
+  layer_counts: { buildings: 4, roads: 1, paths: 0, waterways: 0, trees: 0 },
 }
 
 /** Nothing in OpenStreetMap around the base. */

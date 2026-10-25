@@ -18,7 +18,6 @@ export type PlaceSource = Schemas['PlaceSource']
 export type PlaceCreate = Schemas['PlaceCreate']
 /** All fields optional: a left-out field stays as it is; `lat` and `lon` only together. */
 export type PlaceUpdate = Schemas['PlaceUpdate']
-export type FetchOsmResult = Schemas['FetchOsmResult']
 export type GeocodeResult = Schemas['GeocodeResult']
 
 /** Direction from the base, English in the API (`NE`); the frontend shows Dutch (`NO`). */

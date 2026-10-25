@@ -7,8 +7,9 @@ import AddressSearch from '@/components/play-area/AddressSearch.vue'
 import { mockedApi } from '@/test/api'
 import {
   defaultCenter,
-  fetchOsmAdded,
-  fetchOsmNone,
+  mapRefreshEmpty,
+  mapRefreshResult,
+  mapSvgSample,
   geocodeResults,
   nameTooShortDetail,
   meenscharwegTargets,
@@ -120,8 +121,9 @@ function body(selector: string): DOMWrapper<HTMLElement> {
   return new DOMWrapper(element)
 }
 
-async function typeName(name: string): Promise<void> {
+async function typeName(name: string, kind?: string): Promise<void> {
   await body('[data-testid=place-name-input]').setValue(name)
+  if (kind) await body('[data-testid=place-kind-select]').setValue(kind)
   await body('[data-testid=place-name-dialog] form').trigger('submit')
   await settle()
 }
@@ -206,46 +208,47 @@ describe('PlayAreaView', () => {
   })
 
   describe('with a boundary and no places (playAreaBoundaryNoPlaces)', () => {
-    it('invites to fetch places', async () => {
+    it('offers "Voorstel maken" and says there are no targets yet', async () => {
       const wrapper = await mountAt(playAreaBoundaryNoPlaces, 'targets')
       expect(wrapper.find('[data-testid=play-area-no-boundary]').exists()).toBe(false)
-      expect(wrapper.get('[data-testid=place-list-empty]').text()).toContain('Haal ze op uit OpenStreetMap')
+      expect(wrapper.find('[data-testid=place-refresh]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid=play-area-fetch-osm]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid=place-list-empty]').text()).toContain('Geen doelen gevonden')
       expect(map(wrapper).props('boundary')).toEqual(squareUtrecht)
       wrapper.unmount()
     })
 
-    it('fetches places and says how many were added (fetchOsmAdded)', async () => {
+    it('makes a proposal, loads the play area again and says how many were added', async () => {
       const wrapper = await mountAt(playAreaBoundaryNoPlaces, 'targets')
-      api.post.mockResolvedValueOnce({ data: fetchOsmAdded })
-      await wrapper.get('[data-testid=play-area-fetch-osm]').trigger('click')
+      api.post.mockResolvedValueOnce({ data: { ...mapRefreshResult, added: 3 } })
+      api.get.mockResolvedValueOnce({ data: playAreaWithPlaces })
+      await wrapper.get('[data-testid=place-refresh]').trigger('click')
       await settle()
-      expect(api.post).toHaveBeenCalledWith('/play-area/places/fetch-osm', undefined, expect.anything())
+      expect(api.post).toHaveBeenCalledWith('/play-area/map/refresh', undefined, expect.anything())
       expect(toast.success).toHaveBeenCalledWith('3 plekken toegevoegd')
-      expect(rowIds(wrapper)).toEqual(['place-row-1', 'place-row-2', 'place-row-3'])
-      expect(map(wrapper).props('places')).toEqual(fetchOsmAdded.places)
+      expect(rowIds(wrapper)).toEqual(places.map((p) => `place-row-${p.id}`))
+      expect(map(wrapper).props('places')).toEqual(places)
       wrapper.unmount()
     })
 
-    it('says nothing was found and to add places yourself (fetchOsmNone)', async () => {
+    it('says a proposal found nothing new (mapRefreshEmpty)', async () => {
       const wrapper = await mountAt(playAreaBoundaryNoPlaces, 'targets')
-      api.post.mockResolvedValueOnce({ data: fetchOsmNone })
-      await wrapper.get('[data-testid=play-area-fetch-osm]').trigger('click')
+      api.post.mockResolvedValueOnce({ data: mapRefreshEmpty })
+      api.get.mockResolvedValueOnce({ data: playAreaBoundaryNoPlaces })
+      await wrapper.get('[data-testid=place-refresh]').trigger('click')
       await settle()
-      expect(wrapper.get('[data-testid=play-area-nothing-found]').text()).toContain(
-        'Geen plekken gevonden; voeg zelf plekken toe',
-      )
-      expect(wrapper.find('[data-testid=place-list-empty]').exists()).toBe(false)
+      expect(toast.info).toHaveBeenCalledWith('Geen nieuwe plekken gevonden')
       expect(toast.success).not.toHaveBeenCalled()
       wrapper.unmount()
     })
 
     it.each([
       [409, 'Teken eerst je speelveld'],
-      [502, 'De plekken konden niet worden opgehaald, probeer het later opnieuw'],
-    ])('shows the text of the error table on fetch-osm %i', async (status, text) => {
+      [502, 'De kaart kon niet worden opgehaald, probeer het later opnieuw'],
+    ])('shows the text of the error table on map/refresh %i', async (status, text) => {
       const wrapper = await mountAt(playAreaBoundaryNoPlaces, 'targets')
       api.post.mockRejectedValueOnce(httpError(status, 'backend detail'))
-      await wrapper.get('[data-testid=play-area-fetch-osm]').trigger('click')
+      await wrapper.get('[data-testid=place-refresh]').trigger('click')
       await settle()
       expect(toast.error).toHaveBeenCalledWith(text)
       wrapper.unmount()
@@ -265,11 +268,28 @@ describe('PlayAreaView', () => {
         name: 'Hek bij de sloot',
         lat: ownPlace.lat,
         lon: ownPlace.lon,
+        kind: 'custom',
       })
       expect(toast.success).toHaveBeenCalledWith('Plek ‘Hek bij de sloot’ toegevoegd')
       expect(rowIds(wrapper)).toEqual(['place-row-9'])
       expect(map(wrapper).props('addingPlace')).toBe(false)
       expect(document.body.querySelector('[data-testid=place-name-dialog]')).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('adds an own target with a chosen kind', async () => {
+      const wrapper = await mountAt(playAreaBoundaryNoPlaces, 'targets')
+      await wrapper.get('[data-testid=play-area-add-place]').trigger('click')
+      map(wrapper).vm.$emit('map-click', { lat: ownPlace.lat, lon: ownPlace.lon })
+      await settle()
+      api.post.mockResolvedValueOnce({ data: { ...ownPlace, kind: 'gate' } })
+      await typeName('Hek bij de sloot', 'gate')
+      expect(api.post).toHaveBeenCalledWith('/play-area/places', {
+        name: 'Hek bij de sloot',
+        lat: ownPlace.lat,
+        lon: ownPlace.lon,
+        kind: 'gate',
+      })
       wrapper.unmount()
     })
 
@@ -329,8 +349,8 @@ describe('PlayAreaView', () => {
       expect(wrapper.get('[data-testid=place-source-4]').text()).toBe('Eigen')
       expect(wrapper.get('[data-testid=place-toggle-2]').attributes('aria-checked')).toBe('true')
       expect(wrapper.get('[data-testid=place-toggle-3]').attributes('aria-checked')).toBe('false')
-      // Only own places can be deleted.
-      expect(wrapper.find('[data-testid=place-delete-2]').exists()).toBe(false)
+      // Sprint 2: every target can be deleted (an OSM target is dismissed).
+      expect(wrapper.find('[data-testid=place-delete-2]').exists()).toBe(true)
       expect(wrapper.find('[data-testid=place-delete-4]').exists()).toBe(true)
       expect(map(wrapper).props('places')).toEqual(places)
       wrapper.unmount()
@@ -362,12 +382,39 @@ describe('PlayAreaView', () => {
       const wrapper = await mountAt(playAreaWithPlaces, 'targets')
       await wrapper.get('[data-testid=place-rename-2]').trigger('click')
       await settle()
-      expect((body('[data-testid=place-name-input]').element as HTMLInputElement).value).toBe('Bankje')
+      expect((body('[data-testid=target-name-input]').element as HTMLInputElement).value).toBe('Bankje')
       api.patch.mockResolvedValueOnce({ data: { ...bench, name: 'Bankje bij de vijver' } })
-      await typeName('Bankje bij de vijver')
+      await body('[data-testid=target-name-input]').setValue('Bankje bij de vijver')
+      await body('[data-testid=target-edit-dialog] form').trigger('submit')
+      await settle()
       expect(api.patch).toHaveBeenCalledWith('/play-area/places/2', { name: 'Bankje bij de vijver' })
       expect(wrapper.get('[data-testid=place-row-2]').text()).toContain('Bankje bij de vijver')
       expect(toast.success).toHaveBeenCalledWith('Plek hernoemd tot ‘Bankje bij de vijver’')
+      wrapper.unmount()
+    })
+
+    it('changes the kind of a place', async () => {
+      const wrapper = await mountAt(playAreaWithPlaces, 'targets')
+      await wrapper.get('[data-testid=place-rename-2]').trigger('click')
+      await settle()
+      api.patch.mockResolvedValueOnce({ data: { ...bench, kind: 'picnic_table', user_edited: true } })
+      await body('[data-testid=target-kind-select]').setValue('picnic_table')
+      await body('[data-testid=target-edit-dialog] form').trigger('submit')
+      await settle()
+      expect(api.patch).toHaveBeenCalledWith('/play-area/places/2', { kind: 'picnic_table' })
+      expect(wrapper.get('[data-testid=place-edited-2]').text()).toBe('aangepast')
+      wrapper.unmount()
+    })
+
+    it('shows "Niet gevonden" in the dialog when the place is gone', async () => {
+      const wrapper = await mountAt(playAreaWithPlaces, 'targets')
+      await wrapper.get('[data-testid=place-rename-2]').trigger('click')
+      await settle()
+      api.patch.mockRejectedValueOnce(httpError(404, 'backend detail'))
+      await body('[data-testid=target-kind-select]').setValue('picnic_table')
+      await body('[data-testid=target-edit-dialog] form').trigger('submit')
+      await settle()
+      expect(body('[data-slot=form-alert]').text()).toBe('Niet gevonden')
       wrapper.unmount()
     })
 
@@ -375,13 +422,26 @@ describe('PlayAreaView', () => {
       const wrapper = await mountAt(playAreaWithPlaces, 'targets')
       await wrapper.get('[data-testid=place-delete-4]').trigger('click')
       await settle()
-      expect(body('[data-testid=place-delete-dialog]').text()).toContain('de grote eik')
+      expect(body('[data-testid=target-delete-dialog]').text()).toContain('de grote eik')
       api.delete.mockResolvedValueOnce({})
-      await body('[data-testid=place-delete-confirm]').trigger('click')
+      await body('[data-testid=target-delete-confirm]').trigger('click')
       await settle()
       expect(api.delete).toHaveBeenCalledWith('/play-area/places/4')
       expect(wrapper.find('[data-testid=place-row-4]').exists()).toBe(false)
       expect(toast.success).toHaveBeenCalledWith('Plek ‘de grote eik’ verwijderd')
+      wrapper.unmount()
+    })
+
+    it('deletes an OSM target after the warning that it does not come back', async () => {
+      const wrapper = await mountAt(playAreaWithPlaces, 'targets')
+      await wrapper.get('[data-testid=place-delete-2]').trigger('click')
+      await settle()
+      expect(body('[data-testid=target-delete-dialog]').text()).toContain('komt niet terug bij een nieuw voorstel')
+      api.delete.mockResolvedValueOnce({})
+      await body('[data-testid=target-delete-confirm]').trigger('click')
+      await settle()
+      expect(api.delete).toHaveBeenCalledWith('/play-area/places/2')
+      expect(wrapper.find('[data-testid=place-row-2]').exists()).toBe(false)
       wrapper.unmount()
     })
 
@@ -390,7 +450,7 @@ describe('PlayAreaView', () => {
       await wrapper.get('[data-testid=place-delete-5]').trigger('click')
       await settle()
       api.delete.mockRejectedValueOnce(httpError(404))
-      await body('[data-testid=place-delete-confirm]').trigger('click')
+      await body('[data-testid=target-delete-confirm]').trigger('click')
       await settle()
       expect(toast.error).toHaveBeenCalledWith('Niet gevonden')
       expect(wrapper.find('[data-testid=place-row-5]').exists()).toBe(true)
@@ -413,16 +473,6 @@ describe('PlayAreaView', () => {
       await wrapper.get('[data-testid=play-area-save]').trigger('click')
       await settle()
       expect(toast.success).toHaveBeenCalledWith('Speelveld opgeslagen. 2 plekken buiten de grens zijn uitgezet.')
-      wrapper.unmount()
-    })
-
-    it('says when a new fetch adds nothing', async () => {
-      const wrapper = await mountAt(playAreaWithPlaces, 'targets')
-      api.post.mockResolvedValueOnce({ data: { added: 0, places } })
-      await wrapper.get('[data-testid=play-area-fetch-osm]').trigger('click')
-      await settle()
-      expect(toast.info).toHaveBeenCalledWith('Geen nieuwe plekken gevonden')
-      expect(wrapper.find('[data-testid=play-area-nothing-found]').exists()).toBe(false)
       wrapper.unmount()
     })
   })
@@ -607,7 +657,6 @@ describe('PlayAreaView', () => {
     it('moves a dragged target with a PATCH', async () => {
       const wrapper = await mountAt(playAreaWithTargets, 'targets')
       expect(map(wrapper).props('step')).toBe('targets')
-      expect(wrapper.find('[data-testid=targets-panel-slot]').exists()).toBe(true)
       const moved = { ...target, lat: 52.9851, lon: 5.8637, distance_m: 12.3 }
       api.patch.mockResolvedValueOnce({ data: moved })
       map(wrapper).vm.$emit('place-move', target, { lat: 52.9851, lon: 5.8637 })
@@ -630,10 +679,64 @@ describe('PlayAreaView', () => {
     })
   })
 
-  it('has a place for the game map in stap 4', async () => {
-    const wrapper = await mountAt(playAreaWithTargets, 'map')
-    expect(wrapper.find('[data-testid=game-map-panel-slot]').exists()).toBe(true)
-    expect(map(wrapper).props('step')).toBe('map')
-    wrapper.unmount()
+  describe('stap 4 Kaart (playAreaWithTargets)', () => {
+    function svgCalls(): number {
+      return api.get.mock.calls.filter(([url]) => url === '/play-area/map.svg').length
+    }
+
+    it('loads the game map when the step opens, and not again without a change', async () => {
+      const wrapper = await mountWith(playAreaWithTargets)
+      expect(svgCalls()).toBe(0)
+      api.get.mockResolvedValueOnce({ data: mapSvgSample })
+      await openStep(wrapper, 'map')
+      expect(api.get).toHaveBeenCalledWith('/play-area/map.svg', { responseType: 'text' })
+      expect(wrapper.get('[data-testid=game-map-svg]').html()).toContain('<svg')
+      expect(wrapper.get('[data-testid=game-map-targets]').text()).toContain('Tuinhuisje of terras')
+      expect(map(wrapper).props('step')).toBe('map')
+      await openStep(wrapper, 'targets')
+      await openStep(wrapper, 'map')
+      expect(svgCalls()).toBe(1)
+      wrapper.unmount()
+    })
+
+    it('loads the game map again after a change to a target', async () => {
+      const wrapper = await mountWith(playAreaWithTargets)
+      api.get.mockResolvedValueOnce({ data: mapSvgSample })
+      await openStep(wrapper, 'map')
+      await openStep(wrapper, 'targets')
+      const target = meenscharwegTargets[0]!
+      api.patch.mockResolvedValueOnce({ data: { ...target, enabled: false, number: null } })
+      await wrapper.get(`[data-testid=place-toggle-${target.id}]`).trigger('click')
+      await settle()
+      api.get.mockResolvedValueOnce({ data: mapSvgSample })
+      await openStep(wrapper, 'map')
+      expect(svgCalls()).toBe(2)
+      wrapper.unmount()
+    })
+
+    it('loads the game map again after a change to the yard', async () => {
+      const wrapper = await mountWith(playAreaWithYard)
+      api.get.mockResolvedValueOnce({ data: mapSvgSample })
+      await openStep(wrapper, 'map')
+      await openStep(wrapper, 'yard')
+      api.post.mockResolvedValueOnce({ data: yardFeatureCreated })
+      wrapper.findComponent({ name: 'YardEditorStub' }).vm.$emit('create', yardFeatureCreate)
+      await settle()
+      api.get.mockResolvedValueOnce({ data: mapSvgSample })
+      await openStep(wrapper, 'map')
+      expect(svgCalls()).toBe(2)
+      wrapper.unmount()
+    })
+
+    it('shows a toast when the download fails', async () => {
+      const wrapper = await mountWith(playAreaWithTargets)
+      api.get.mockResolvedValueOnce({ data: mapSvgSample })
+      await openStep(wrapper, 'map')
+      api.get.mockRejectedValueOnce(httpError(409, 'backend detail'))
+      await wrapper.get('[data-testid=playfield-download]').trigger('click')
+      await settle()
+      expect(toast.error).toHaveBeenCalledWith('Teken eerst je speelveld')
+      wrapper.unmount()
+    })
   })
 })
