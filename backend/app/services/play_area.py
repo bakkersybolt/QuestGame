@@ -106,6 +106,7 @@ def build_yard_feature_read(feature: YardFeature) -> YardFeatureRead:
         label=feature.label,
         crown_radius_m=crown,
         needs_check=feature.needs_check,
+        locked=feature.locked,
         source=YardSource(feature.source),
     )
 

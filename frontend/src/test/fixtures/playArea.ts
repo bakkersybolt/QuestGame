@@ -443,6 +443,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Bomensingel noord',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -463,6 +464,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Bomensingel west',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -483,6 +485,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Bomensingel oost',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -503,6 +506,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Bomensingel zuid',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -523,6 +527,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -547,6 +552,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Grasveld',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -573,6 +579,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Erf bij de schuur',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -591,6 +598,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Oprit',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -607,6 +615,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Doorgang naar het weiland',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -623,6 +632,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Pad langs de westkant',
     crown_radius_m: null,
     needs_check: true,
+    locked: false,
     source: 'user',
   },
   {
@@ -643,6 +653,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Tuinhuisje of terras',
     crown_radius_m: null,
     needs_check: true,
+    locked: false,
     source: 'user',
   },
   {
@@ -655,6 +666,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -667,6 +679,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.8,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -679,6 +692,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 1.9,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -691,6 +705,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 4.5,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -703,6 +718,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 3.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -715,6 +731,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.4,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -727,6 +744,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.8,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -739,6 +757,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.0,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -751,6 +770,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.0,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -763,6 +783,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -775,6 +796,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -787,6 +809,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -799,6 +822,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -811,6 +835,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -823,6 +848,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -835,6 +861,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -847,6 +874,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -859,6 +887,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -871,6 +900,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -883,6 +913,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: 2.6,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -902,6 +933,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Moestuin',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -921,6 +953,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Vijver',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -940,6 +973,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Schommel',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -959,6 +993,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Zandbak',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -974,6 +1009,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Beukenhaag',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -989,6 +1025,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -1004,6 +1041,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -1019,6 +1057,7 @@ export const yardFeatures: YardFeature[] = [
     label: 'Sloot',
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
   {
@@ -1034,6 +1073,7 @@ export const yardFeatures: YardFeature[] = [
     label: null,
     crown_radius_m: null,
     needs_check: false,
+    locked: false,
     source: 'user',
   },
 ]
@@ -1075,5 +1115,6 @@ export const yardFeatureCreated: YardFeature = {
   label: null,
   crown_radius_m: 2.5,
   needs_check: false,
+  locked: false,
   source: 'user',
 }

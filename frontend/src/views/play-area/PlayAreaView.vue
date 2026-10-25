@@ -8,13 +8,14 @@
  */
 import { ImageOff, Info, MapPinPlus, RotateCw, Save, X } from '@lucide/vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import AddPlaceDialog from '@/components/play-area/AddPlaceDialog.vue'
 import AddressSearch from '@/components/play-area/AddressSearch.vue'
 import BoundaryControls from '@/components/play-area/BoundaryControls.vue'
 import GameMapPanel from '@/components/play-area/GameMapPanel.vue'
+import MapContextMenu, { type MapMenuItem } from '@/components/play-area/MapContextMenu.vue'
 import PlaceList from '@/components/play-area/PlaceList.vue'
 import TargetEditDialog from '@/components/play-area/TargetEditDialog.vue'
 import YardFeaturePanel from '@/components/play-area/YardFeaturePanel.vue'
@@ -25,9 +26,24 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useApiError } from '@/composables/useApiError'
 import { PLAY_AREA_MESSAGES, usePlayArea, type BoundaryChanges } from '@/composables/usePlayArea'
 import { usePlayfieldMap } from '@/composables/usePlayfieldMap'
+import { useYardHistory } from '@/composables/useYardHistory'
+import { useYardShortcuts } from '@/composables/useYardShortcuts'
 import { placeCount, type LatLon, type PlayAreaStep } from '@/lib/places'
 import { AERIAL_UNAVAILABLE } from '@/lib/tiles'
-import { yardFeatureName, yardLabel } from '@/lib/yard'
+import {
+  DEFAULT_CROWN_RADIUS_M,
+  featureToCreate,
+  geometryAnchor,
+  moveGeometryTo,
+  PASTE_OFFSET_DEG,
+  pointsToGeometry,
+  updateBefore,
+  yardFeatureName,
+  yardGeometryType,
+  yardLabel,
+  type YardContextMenuEvent,
+} from '@/lib/yard'
+import { featureMenuItems, mapMenuItems, modifierLabel } from '@/lib/yardMenu'
 import { cn } from '@/lib/utils'
 import type {
   GeoJsonPolygon,
@@ -176,6 +192,8 @@ const activeKind = ref<YardKind | null>(null)
 const selectedYardId = ref<number | null>(null)
 const yardBusy = ref(false)
 const aerialUnavailable = ref(false)
+const yardEditor = useTemplateRef<InstanceType<typeof YardEditor>>('yardEditor')
+const modifier = modifierLabel()
 
 const selectedYard = computed<YardFeature | null>(
   () => yardFeatures.value.find((feature) => feature.id === selectedYardId.value) ?? null,
@@ -188,44 +206,198 @@ watch(activeKind, (kind) => {
 watch(step, (next) => {
   activeKind.value = null
   addingPlace.value = false
+  menu.value = null
   if (next === 'map' && mapStale.value) void reloadMap()
 })
 
-async function onYardCreate(feature: YardFeatureCreate): Promise<void> {
-  try {
-    const created = await addYardFeature(feature)
-    markMapStale()
-    toast.success(`${yardLabel(created.kind)} toegevoegd`)
-  } catch (error) {
-    showError(error, 'Het onderdeel kon niet worden toegevoegd.', PLAY_AREA_MESSAGES.addYardFeature)
-  }
+/**
+ * Yard requests run one after the other: Ctrl+Z right after dragging first sends the drag (`flush`), then takes it
+ * back. Every task handles its own errors.
+ */
+let yardQueue: Promise<unknown> = Promise.resolve()
+function enqueue(task: () => Promise<void>): Promise<void> {
+  const run = yardQueue.then(task)
+  yardQueue = run.catch(() => undefined)
+  return run
 }
 
-async function onYardUpdate(featureId: number, update: YardFeatureUpdate): Promise<void> {
-  yardBusy.value = true
-  try {
-    await updateYardFeature(featureId, update)
-    markMapStale()
-  } catch (error) {
-    showError(error, 'Het onderdeel kon niet worden opgeslagen.', PLAY_AREA_MESSAGES.updateYardFeature)
-  } finally {
-    yardBusy.value = false
-  }
+const history = useYardHistory({
+  create: (feature) => addYardFeature(feature),
+  update: (featureId, update) => updateYardFeature(featureId, update),
+  remove: (featureId) => removeYardFeature(featureId),
+})
+
+function onYardCreate(feature: YardFeatureCreate, select = false): Promise<void> {
+  return enqueue(async () => {
+    try {
+      const created = await addYardFeature(feature)
+      history.record({ type: 'create', featureId: created.id })
+      markMapStale()
+      if (select) selectedYardId.value = created.id
+      toast.success(`${yardLabel(created.kind)} toegevoegd`)
+    } catch (error) {
+      showError(error, 'Het onderdeel kon niet worden toegevoegd.', PLAY_AREA_MESSAGES.addYardFeature)
+    }
+  })
 }
 
-async function onYardDelete(): Promise<void> {
-  const feature = selectedYard.value
+function onYardUpdate(featureId: number, update: YardFeatureUpdate): Promise<void> {
+  return enqueue(async () => {
+    const feature = yardFeatures.value.find((f) => f.id === featureId)
+    const before = feature ? updateBefore(feature, update) : null
+    yardBusy.value = true
+    try {
+      await updateYardFeature(featureId, update)
+      if (before) history.record({ type: 'update', featureId, before })
+      markMapStale()
+    } catch (error) {
+      showError(error, 'Het onderdeel kon niet worden opgeslagen.', PLAY_AREA_MESSAGES.updateYardFeature)
+    } finally {
+      yardBusy.value = false
+    }
+  })
+}
+
+/** A locked feature is not deleted: unlock it first. */
+function onYardDelete(feature: YardFeature | null = selectedYard.value): Promise<void> {
+  if (!feature || feature.locked) return Promise.resolve()
+  return enqueue(async () => {
+    yardBusy.value = true
+    try {
+      await removeYardFeature(feature.id)
+      history.record({ type: 'delete', feature })
+      markMapStale()
+      if (selectedYardId.value === feature.id) selectedYardId.value = null
+      toast.success(`‘${yardFeatureName(feature)}’ verwijderd`)
+    } catch (error) {
+      showError(error, 'Het onderdeel kon niet worden verwijderd.', PLAY_AREA_MESSAGES.deleteYardFeature)
+    } finally {
+      yardBusy.value = false
+    }
+  })
+}
+
+function toggleLock(feature: YardFeature | null = selectedYard.value): void {
   if (!feature) return
-  yardBusy.value = true
-  try {
-    await removeYardFeature(feature.id)
-    markMapStale()
-    selectedYardId.value = null
-    toast.success(`‘${yardFeatureName(feature)}’ verwijderd`)
-  } catch (error) {
-    showError(error, 'Het onderdeel kon niet worden verwijderd.', PLAY_AREA_MESSAGES.deleteYardFeature)
-  } finally {
-    yardBusy.value = false
+  if (!feature.locked) yardEditor.value?.stopEditing()
+  void onYardUpdate(feature.id, { locked: !feature.locked })
+  toast.info(feature.locked ? `‘${yardFeatureName(feature)}’ ontgrendeld` : `‘${yardFeatureName(feature)}’ vergrendeld`)
+}
+
+/** Ctrl+Z: while drawing the last point goes; otherwise the last saved change is taken back. */
+function onUndo(): void {
+  if (yardEditor.value?.undoDrawPoint()) return
+  yardEditor.value?.flush()
+  void enqueue(async () => {
+    if (!history.canUndo.value) {
+      toast.info('Er is niets om ongedaan te maken')
+      return
+    }
+    yardBusy.value = true
+    try {
+      const change = await history.undo()
+      markMapStale()
+      if (change?.type === 'create' && selectedYardId.value === change.featureId) selectedYardId.value = null
+      toast.info('Ongedaan gemaakt')
+    } catch (error) {
+      showError(error, 'Ongedaan maken is niet gelukt.', PLAY_AREA_MESSAGES.updateYardFeature)
+    } finally {
+      yardBusy.value = false
+    }
+  })
+}
+
+// Copy and paste: a copy of the feature, at the mouse (or a little next to the original), never locked.
+const clipboard = ref<YardFeature | null>(null)
+let pasteCount = 0
+
+function onCopy(feature: YardFeature | null = selectedYard.value): void {
+  if (!feature) return
+  clipboard.value = feature
+  pasteCount = 0
+  toast.info(`‘${yardFeatureName(feature)}’ gekopieerd`)
+}
+
+function onPaste(at: LatLon | null = yardEditor.value?.pointer() ?? null): void {
+  const source = clipboard.value
+  if (!source) return
+  let target = at
+  if (!target) {
+    pasteCount += 1
+    const anchor = geometryAnchor(source.geometry)
+    target = { lat: anchor.lat - PASTE_OFFSET_DEG * pasteCount, lon: anchor.lon + PASTE_OFFSET_DEG * pasteCount }
+  }
+  void onYardCreate(
+    { ...featureToCreate(source), geometry: moveGeometryTo(source.geometry, target), locked: false },
+    true,
+  )
+}
+
+/** Esc: close the menu, stop drawing, stop reshaping or moving, and last deselect. */
+function onEscape(): void {
+  if (menu.value) menu.value = null
+  else if (activeKind.value) activeKind.value = null
+  else if (yardEditor.value?.stopEditing()) return
+  else selectedYardId.value = null
+}
+
+useYardShortcuts(
+  computed(() => step.value === 'yard'),
+  {
+    undo: onUndo,
+    copy: () => onCopy(),
+    paste: () => onPaste(),
+    remove: () => void onYardDelete(),
+    toggleLock: () => toggleLock(),
+    escape: onEscape,
+  },
+)
+
+// The right-click menu
+const menu = ref<YardContextMenuEvent | null>(null)
+const menuFeature = computed(() =>
+  menu.value?.featureId != null ? (yardFeatures.value.find((f) => f.id === menu.value?.featureId) ?? null) : null,
+)
+const menuItems = computed<MapMenuItem[]>(() => {
+  if (!menu.value) return []
+  const feature = menuFeature.value
+  if (feature) return featureMenuItems(feature, { shape: yardEditor.value?.shape ?? null, modifier })
+  return mapMenuItems({
+    canPaste: !!clipboard.value,
+    canUndo: history.canUndo.value,
+    globalMode: yardEditor.value?.globalMode ?? null,
+    placing: !!activeKind.value,
+    modifier,
+  })
+})
+
+function onMenuSelect(id: string): void {
+  const event = menu.value
+  const feature = menuFeature.value
+  if (!event) return
+  if (feature) {
+    if (id === 'edit' || id === 'move') yardEditor.value?.setShapeMode(feature.id, id)
+    else if (id === 'lock') toggleLock(feature)
+    else if (id === 'check') void onYardUpdate(feature.id, { needs_check: !feature.needs_check })
+    else if (id === 'copy') onCopy(feature)
+    else if (id === 'delete') void onYardDelete(feature)
+    else if (id.startsWith('kind:')) void onYardUpdate(feature.id, { kind: id.slice(5) as YardKind })
+    return
+  }
+  if (id === 'stop') activeKind.value = null
+  else if (id === 'paste') onPaste(event.point)
+  else if (id === 'undo') onUndo()
+  else if (id === 'all-edit') yardEditor.value?.setGlobalMode('edit')
+  else if (id === 'all-move') yardEditor.value?.setGlobalMode('move')
+  else if (id.startsWith('add:')) {
+    const kind = id.slice(4) as YardKind
+    if (yardGeometryType(kind) === 'Point') {
+      void onYardCreate({
+        kind,
+        geometry: pointsToGeometry('Point', [event.point]),
+        crown_radius_m: kind === 'tree' ? DEFAULT_CROWN_RADIUS_M : undefined,
+      })
+    } else activeKind.value = kind
   }
 }
 
@@ -414,14 +586,19 @@ onMounted(load)
             @place-move="onPlaceMove"
             @aerial-unavailable="aerialUnavailable = true"
           >
+            <!-- Stap 2 edits the yard; stap 3 shows it as the overlay "Erf" (new instance per step). -->
             <YardEditor
-              v-if="step === 'yard'"
+              v-if="step === 'yard' || step === 'targets'"
+              :key="step"
+              ref="yardEditor"
               :features="yardFeatures"
+              :enabled="step === 'yard'"
               :active-kind="activeKind"
               :selected-id="selectedYardId"
-              @create="onYardCreate"
+              @create="onYardCreate($event)"
               @update="onYardUpdate"
               @select="selectedYardId = $event"
+              @context-menu="menu = $event"
             />
           </PlayAreaMap>
         </section>
@@ -456,7 +633,8 @@ onMounted(load)
           <div class="flex flex-col gap-1">
             <h2 class="text-lg font-semibold">Erf</h2>
             <p class="text-muted-foreground text-sm">
-              Zet de onderdelen van het erf op de luchtfoto. Klik op een onderdeel om het aan te passen.
+              Zet de onderdelen van het erf op de luchtfoto. Klik op een onderdeel om het aan te passen, of klik met de
+              rechtermuisknop voor alle functies.
             </p>
           </div>
           <Alert v-if="aerialUnavailable" data-testid="aerial-unavailable">
@@ -469,10 +647,14 @@ onMounted(load)
             :feature="selectedYard"
             :busy="yardBusy"
             @update="onYardUpdate(selectedYard.id, $event)"
-            @delete="onYardDelete"
+            @delete="onYardDelete()"
             @close="selectedYardId = null"
           />
           <YardPalette v-model="activeKind" />
+          <p class="text-muted-foreground text-xs" data-testid="yard-shortcuts">
+            Toetsen: {{ modifier }}+Z ongedaan maken · {{ modifier }}+C kopiëren · {{ modifier }}+V plakken · L
+            vergrendelen · Del verwijderen · Esc stoppen
+          </p>
         </TabsContent>
 
         <TabsContent
@@ -483,7 +665,8 @@ onMounted(load)
           <div class="flex flex-col gap-1">
             <h2 class="text-lg font-semibold">Doelen</h2>
             <p class="text-muted-foreground text-sm">
-              Maak een voorstel uit OpenStreetMap en pas het aan. Sleep een doel op de kaart om het te verplaatsen.
+              Maak een voorstel uit OpenStreetMap en pas het aan. Sleep een doel op de kaart om het te verplaatsen. Het
+              erf zet je aan of uit met de laag ‘Erf’ in de lagenknop rechtsboven op de kaart.
             </p>
           </div>
           <Button
@@ -525,6 +708,14 @@ onMounted(load)
         </TabsContent>
       </div>
     </TabsRoot>
+
+    <MapContextMenu
+      :position="menu"
+      :title="menuFeature ? yardFeatureName(menuFeature) : 'Erf'"
+      :items="menuItems"
+      @select="onMenuSelect"
+      @close="menu = null"
+    />
 
     <AddPlaceDialog v-model:open="addDialogOpen" :save="saveNewPlace" />
 

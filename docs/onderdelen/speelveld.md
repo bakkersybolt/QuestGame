@@ -49,6 +49,7 @@ Basis = `base_lat`/`base_lon`, anders het zwaartepunt van de veelhoek (`resolve_
 | Erf: geldig | shapely `is_valid`; een lijn heeft 2 verschillende punten. |
 | Erf: kroonstraal | Alleen bij een boom, 0,5–15, standaard 2,5 (`null` = 2,5); een andere soort verliest hem. |
 | Erf: ligging | Mag buiten de veelhoek (tekening, geen doel); toevoegen vraagt wel een veelhoek (409). |
+| Erf: vergrendeld | `locked` (migratie `0003`). Alleen de frontend handhaaft het: Geoman slaat de laag over (`pmIgnore`) en verwijderen staat uit. De API weigert geen wijziging aan een vergrendeld onderdeel. |
 
 Statuscodes: de foutcodetabel in `.docs/sprints/sprint-2-speelveld-kaart/bouwplan.md`. Een 422 van de service heeft
 als `detail` `Controleer de invoer: <reden>`; de frontend toont altijd zijn eigen tekst.
@@ -71,6 +72,9 @@ als `detail` `Controleer de invoer: <reden>`; de frontend toont altijd zijn eige
 | Erf-onderdelen | `backend/app/services/yard_features.py`, `endpoints/yard_features.py` |
 | Veelhoek controleren | `backend/app/services/geometry.py` |
 | Scherm en state | `frontend/src/views/play-area/PlayAreaView.vue`, `frontend/src/composables/usePlayArea.ts` |
+| Erf-editor op de kaart | `frontend/src/components/play-area/YardEditor.vue` (in stap 3 alleen-lezen als overlay "Erf") |
+| Rechtermuismenu en toetsen | `MapContextMenu.vue`, `frontend/src/lib/yardMenu.ts`, `composables/useYardShortcuts.ts` |
+| Ongedaan maken | `frontend/src/composables/useYardHistory.ts`: elke geaccepteerde wijziging, terug met het omgekeerde verzoek; verzoeken lopen na elkaar (`enqueue` in de view) |
 
 ## Beheer en valkuilen
 

@@ -58,6 +58,7 @@ De gedetailleerde laag van het erf: onderdelen uit een vast palet die de beheerd
 | label | string(100) | nee | Bijv. "Bomensingel noord" |
 | crown_radius_m | float | nee | Alleen bij `tree`: kroonstraal, 0,5–15 m, standaard 2,5 |
 | needs_check | bool | ja | Standaard `false`; "Nog controleren" (onzeker, of een voorstel van de AI-scan) |
+| locked | bool | ja | Standaard `false`; vergrendeld: vorm en plek liggen vast op de kaart (wel te selecteren en te ontgrendelen) |
 | source | string(8) | ja | `user` of `ai` (sprint 3) |
 | aerial_photo_id | FK → aerial_photos | nee | Sprint 3: de luchtfoto waaruit de AI-scan dit voorstelde |
 

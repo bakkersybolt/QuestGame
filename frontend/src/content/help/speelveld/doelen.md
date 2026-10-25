@@ -1,10 +1,10 @@
 ---
 title: Doelen kiezen
 category: speelveld
-keywords: [doelen, voorstel maken, eigen doel, hernoemen, soort, verwijderen, uitzetten, aangepast, afstand]
+keywords: [doelen, erf tonen, voorstel maken, eigen doel, hernoemen, soort, verwijderen, uitzetten, afstand]
 roles: []
 status: published
-updated: sprint-2
+updated: speelveld-editor
 ---
 
 ## Wat is het
@@ -26,9 +26,10 @@ Zelf een doel toevoegen: kies **Doel toevoegen**, klik op de kaart, geef een naa
 
 ## Goed om te weten
 
+- Het erf staat ook op de kaart. Uitzetten: zet rechtsboven in de lagenknop **Erf** uit.
 - Een doel moet binnen de grens liggen. Anders zie je **Deze plek ligt buiten het speelveld**.
 - Een doel dat je hebt aangepast, krijgt het label **aangepast**. Een nieuw voorstel laat het met rust.
 - Een verwijderd doel uit OpenStreetMap komt niet terug bij een nieuw voorstel.
 - Zonder grens zie je **Teken eerst je speelveld**.
-- Zie je **De kaart kon niet worden opgehaald**? OpenStreetMap is even druk. Probeer het later opnieuw.
+- **De kaart kon niet worden opgehaald**? OpenStreetMap is even druk; probeer het later.
 - Zie ook: [De game-map](game-map.md)

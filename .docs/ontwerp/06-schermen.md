@@ -64,19 +64,23 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
   - adres zoeken boven de kaart (`GET /play-area/geocode?q=`, vanaf 3 tekens); een keuze zet de basis en verplaatst de kaart;
   - de basis is een versleepbare marker;
   - de veelhoek tekenen of wijzigen (Leaflet-Geoman), verplicht;
+  - ondergrond: de PDOK-luchtfoto (te wisselen met OSM-tegels; de keuze blijft staan bij een andere stap);
   - de cirkel rond de basis met schuiven voor de straal (20–150 m) en de waarschuwingsmarge; de kaart toont de cirkel en de oranje rand live;
   - "Opslaan" (`PUT /play-area`), alleen zichtbaar bij een wijziging.
 - **Stap 2, Erf:**
   - ondergrond: de PDOK-luchtfoto (te wisselen met OSM-tegels); *(sprint 3)* een eigen luchtfoto als laag, met uitlijnen;
   - een **palet** met de vaste onderdelen (boom, bomensingel, grasveld, verharding, tuin, water, speelplek, zand, schuur, pad, haag, hek, muur, sloot, beek), met icoon en Nederlandse naam;
   - een punt plaats je met een klik, een lijn of vlak teken je; daarna is elk onderdeel vrij te verschuiven en te vervormen, en heeft een boom een sleepbare kroonstraal;
-  - een klik op een onderdeel opent een paneel met soort, label, "Nog controleren" en verwijderen;
+  - een klik op een onderdeel opent een paneel met soort, label, "Nog controleren", "Vergrendeld" en verwijderen; een vergrendeld onderdeel kan niet vervormd, verschoven of verwijderd worden;
+  - de rechtermuisknop opent een menu met alle functies: op een onderdeel vorm aanpassen, verplaatsen, (ont)grendelen, soort wijzigen, nog controleren, kopiëren en verwijderen; op een lege plek hier toevoegen, plakken, ongedaan maken en alles aanpassen of verplaatsen;
+  - toetsen: Ctrl/⌘+Z ongedaan maken (tijdens tekenen: laatste punt weg), Ctrl/⌘+C en Ctrl/⌘+V kopiëren en plakken (op de muis), L (ont)grendelen, Delete verwijderen, Esc stoppen (menu, tekenen, aanpassen, selectie);
   - *(sprint 3)* "Luchtfoto scannen" geeft voorstellen (herkenbaar gemarkeerd), met "Alles accepteren" en "Voorstel weggooien".
 - **Stap 3, Doelen:**
   - "Voorstel maken" (`POST /play-area/map/refresh`), met daarna de melding "N doelen voorgesteld";
   - doelen op de kaart als genummerde markers; slepen verplaatst een doel (geweigerd buiten de veelhoek, met een melding);
   - de lijst toont nummer, soort, naam, afstand en richting ("17 m NW"), bron, en een aan/uit-schakelaar; acties: hernoemen, soort wijzigen, verwijderen;
-  - een eigen doel toevoegen met een klik op de kaart, een soort en een naam.
+  - een eigen doel toevoegen met een klik op de kaart, een soort en een naam;
+  - het erf staat als laag "Erf" op de kaart, aan en uit te zetten in de lagenknop.
 - **Stap 4, Kaart:** de game-map (`GET /play-area/map.svg`) met ernaast de legenda en de doelenlijst, zoals `map.html` uit de brainstorm; een knop om `playfield.json` te downloaden.
 - **Toestanden:** nog geen veelhoek → de uitleg "Teken eerst je speelveld" en de stappen 2–4 staan uit. OSM geeft niets terug → "Geen doelen gevonden; voeg zelf doelen toe" (lege lijst) of de toast "Geen nieuwe doelen gevonden". "Voorstel maken" kan tot een minuut duren. De PDOK-luchtfoto laadt niet → de melding "Luchtfoto niet beschikbaar" met OSM-tegels als ondergrond.
 - **Opbouw:** compact; de kaart met het palet of de lijst ernaast vanaf 1024 px, eronder op een telefoon. De kaartstap gebruikt lucide-iconen en de app-fonts (geen emoji, geen externe fonts).

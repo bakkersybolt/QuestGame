@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { PLACE_KIND_ICONS } from '@/lib/places'
 import {
   clampCrownRadius,
+  featureToCreate,
+  geometryAnchor,
   geometryToPoints,
+  moveGeometryTo,
+  updateBefore,
   kindsWithSameGeometry,
   pointsToGeometry,
   YARD_KINDS,
@@ -90,5 +94,33 @@ describe('place icons', () => {
   it('has a real icon for every kind except an own place', () => {
     const withPin = Object.entries(PLACE_KIND_ICONS).filter(([, icon]) => icon === MapPin)
     expect(withPin.map(([kind]) => kind)).toEqual(['custom'])
+  })
+})
+
+describe('copy, paste and undo helpers', () => {
+  const tree = yardFeatures.find((f) => f.kind === 'tree')!
+  const belt = yardFeatures.find((f) => f.kind === 'tree_belt')!
+
+  it('moves a geometry so its anchor lands on the point', () => {
+    const moved = moveGeometryTo(belt.geometry, { lat: 52, lon: 5 })
+    const anchor = geometryAnchor(moved)
+    expect(anchor.lat).toBeCloseTo(52, 9)
+    expect(anchor.lon).toBeCloseTo(5, 9)
+    expect(geometryToPoints(moved)).toHaveLength(geometryToPoints(belt.geometry).length)
+    expect(moveGeometryTo(tree.geometry, { lat: 52, lon: 5 })).toEqual({ type: 'Point', coordinates: [5, 52] })
+  })
+
+  it('keeps everything of a feature for a copy, with a crown radius only for a tree', () => {
+    expect(featureToCreate(tree)).toMatchObject({ kind: 'tree', crown_radius_m: tree.crown_radius_m })
+    expect(featureToCreate(belt).crown_radius_m).toBeUndefined()
+  })
+
+  it('remembers only the fields an update changes', () => {
+    const locked = { ...tree, locked: true }
+    expect(updateBefore(locked, { locked: false })).toEqual({ locked: true })
+    expect(updateBefore(tree, { geometry: belt.geometry, crown_radius_m: 3 })).toEqual({
+      geometry: tree.geometry,
+      crown_radius_m: tree.crown_radius_m,
+    })
   })
 })

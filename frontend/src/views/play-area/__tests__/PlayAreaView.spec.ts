@@ -58,6 +58,18 @@ vi.mock('@/components/play-area/PlayAreaMap.vue', () => ({
   }),
 }))
 
+// What the screen calls on the real editor (right-click menu and keyboard).
+const editorApi = vi.hoisted(() => ({
+  shape: null,
+  globalMode: null,
+  setShapeMode: vi.fn(),
+  setGlobalMode: vi.fn(),
+  stopEditing: vi.fn(() => false),
+  undoDrawPoint: vi.fn(() => false),
+  flush: vi.fn(),
+  pointer: vi.fn((): { lat: number; lon: number } | null => null),
+}))
+
 vi.mock('@/components/play-area/YardEditor.vue', () => ({
   default: defineComponent({
     name: 'YardEditorStub',
@@ -65,9 +77,13 @@ vi.mock('@/components/play-area/YardEditor.vue', () => ({
       features: { type: Array as PropType<YardFeature[]>, required: true },
       activeKind: { type: String, default: null },
       selectedId: { type: Number, default: null },
+      enabled: { type: Boolean, default: true },
     },
-    emits: ['create', 'update', 'select'],
-    setup: () => () => h('span', { 'data-testid': 'yard-editor' }),
+    emits: ['create', 'update', 'select', 'context-menu'],
+    setup: (_props, { expose }) => {
+      expose(editorApi)
+      return () => h('span', { 'data-testid': 'yard-editor' })
+    },
   }),
 }))
 
@@ -641,6 +657,151 @@ describe('PlayAreaView', () => {
       wrapper.unmount()
     })
 
+    function press(key: string, options: KeyboardEventInit = {}): void {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }))
+    }
+
+    const tree = yardFeatures.find((f) => f.kind === 'tree')!
+
+    it('takes back a change with Ctrl+Z', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      const geometry = { type: 'Point' as const, coordinates: [5.8637, 52.9849] as [number, number] }
+      api.patch.mockResolvedValueOnce({ data: { ...tree, geometry } })
+      editor(wrapper).vm.$emit('update', tree.id, { geometry })
+      await settle()
+      api.patch.mockResolvedValueOnce({ data: tree })
+      press('z', { ctrlKey: true })
+      await settle()
+      expect(editorApi.flush).toHaveBeenCalled()
+      expect(api.patch).toHaveBeenLastCalledWith(`/play-area/yard-features/${tree.id}`, {
+        geometry: tree.geometry,
+      })
+      expect(toast.info).toHaveBeenCalledWith('Ongedaan gemaakt')
+      wrapper.unmount()
+    })
+
+    it('takes back a delete by creating the feature again', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('select', tree.id)
+      await settle()
+      api.delete.mockResolvedValueOnce({})
+      press('Delete')
+      await settle()
+      expect(api.delete).toHaveBeenCalledWith(`/play-area/yard-features/${tree.id}`)
+      api.post.mockResolvedValueOnce({ data: { ...tree, id: 99 } })
+      press('z', { metaKey: true })
+      await settle()
+      expect(api.post).toHaveBeenCalledWith(
+        '/play-area/yard-features',
+        expect.objectContaining({ kind: 'tree', geometry: tree.geometry, label: tree.label }),
+      )
+      expect(editor(wrapper).props('features')).toHaveLength(yardFeatures.length)
+      wrapper.unmount()
+    })
+
+    it('removes the last drawn point with Ctrl+Z while drawing', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editorApi.undoDrawPoint.mockReturnValueOnce(true)
+      press('z', { ctrlKey: true })
+      await settle()
+      expect(api.patch).not.toHaveBeenCalled()
+      expect(toast.info).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('copies with Ctrl+C and pastes an unlocked copy at the mouse with Ctrl+V', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('select', tree.id)
+      await settle()
+      press('c', { ctrlKey: true })
+      editorApi.pointer.mockReturnValueOnce({ lat: 52.98, lon: 5.86 })
+      api.post.mockResolvedValueOnce({
+        data: { ...tree, id: 77, geometry: { type: 'Point', coordinates: [5.86, 52.98] } },
+      })
+      press('v', { ctrlKey: true })
+      await settle()
+      expect(api.post).toHaveBeenCalledWith(
+        '/play-area/yard-features',
+        expect.objectContaining({
+          kind: 'tree',
+          locked: false,
+          geometry: { type: 'Point', coordinates: [5.86, 52.98] },
+        }),
+      )
+      expect(editor(wrapper).props('selectedId')).toBe(77)
+      wrapper.unmount()
+    })
+
+    it('locks with L; a locked feature cannot be deleted', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('select', tree.id)
+      await settle()
+      api.patch.mockResolvedValueOnce({ data: { ...tree, locked: true } })
+      press('l')
+      await settle()
+      expect(api.patch).toHaveBeenCalledWith(`/play-area/yard-features/${tree.id}`, { locked: true })
+      expect(wrapper.get('[data-testid=yard-feature-delete]').attributes('disabled')).toBeDefined()
+      press('Delete')
+      await settle()
+      expect(api.delete).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('ignores the keys while typing in a field', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('select', tree.id)
+      await settle()
+      const input = wrapper.get('[data-testid=yard-feature-label]').element as HTMLInputElement
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+      await settle()
+      expect(api.delete).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('stops drawing, then deselects with Esc', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('select', tree.id)
+      await wrapper.get('[data-testid=yard-palette-hedge]').trigger('click')
+      press('Escape')
+      await settle()
+      expect(editor(wrapper).props('activeKind')).toBeNull()
+      editor(wrapper).vm.$emit('select', tree.id)
+      await settle()
+      press('Escape')
+      await settle()
+      expect(editor(wrapper).props('selectedId')).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('opens the right-click menu of a feature and runs its items', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('context-menu', { x: 10, y: 10, featureId: tree.id, point: { lat: 1, lon: 2 } })
+      await settle()
+      const menu = new DOMWrapper(document.body).get('[data-testid=map-context-menu]')
+      expect(menu.text()).toContain('Vergrendelen')
+      await menu.get('[data-testid=map-menu-edit]').trigger('click')
+      expect(editorApi.setShapeMode).toHaveBeenCalledWith(tree.id, 'edit')
+      expect(document.body.querySelector('[data-testid=map-context-menu]')).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('adds a tree at the spot of a right-click on the map', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'yard')
+      editor(wrapper).vm.$emit('context-menu', { x: 10, y: 10, featureId: null, point: { lat: 52.98, lon: 5.86 } })
+      await settle()
+      const body = new DOMWrapper(document.body)
+      expect(body.get('[data-testid=map-menu-paste]').attributes('disabled')).toBeDefined()
+      await body.get('[data-testid=map-menu-add]').trigger('click')
+      api.post.mockResolvedValueOnce({ data: yardFeatureCreated })
+      await body.get('[data-testid=map-menu-add\\:tree]').trigger('click')
+      await settle()
+      expect(api.post).toHaveBeenCalledWith(
+        '/play-area/yard-features',
+        expect.objectContaining({ kind: 'tree', geometry: { type: 'Point', coordinates: [5.86, 52.98] } }),
+      )
+      wrapper.unmount()
+    })
+
     it('says when the aerial photo is not available', async () => {
       const wrapper = await mountAt(playAreaWithYard, 'yard')
       expect(wrapper.find('[data-testid=aerial-unavailable]').exists()).toBe(false)
@@ -653,6 +814,14 @@ describe('PlayAreaView', () => {
 
   describe('stap 3 Doelen (playAreaWithTargets)', () => {
     const target = meenscharwegTargets[0]!
+
+    it('shows the yard read-only as a layer', async () => {
+      const wrapper = await mountAt(playAreaWithYard, 'targets')
+      const yard = wrapper.findComponent({ name: 'YardEditorStub' })
+      expect(yard.props('enabled')).toBe(false)
+      expect(yard.props('features')).toEqual(yardFeatures)
+      wrapper.unmount()
+    })
 
     it('moves a dragged target with a PATCH', async () => {
       const wrapper = await mountAt(playAreaWithTargets, 'targets')

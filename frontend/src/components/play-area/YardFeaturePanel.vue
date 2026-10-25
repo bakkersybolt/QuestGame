@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * Stap 2 Erf: the panel of the chosen yard feature. Kind (only kinds with the same geometry, the backend refuses
- * others), label, crown radius of a tree, "Nog controleren" and delete. Every change emits `update` with only the
+ * others), label, crown radius of a tree, "Nog controleren", "Vergrendeld" and delete. A locked feature keeps
+ * its outline on the map and cannot be deleted until it is unlocked. Every change emits `update` with only the
  * changed field; the screen sends it and puts the answer back in `feature`.
  */
-import { Trash, X } from '@lucide/vue'
+import { Lock, Trash, X } from '@lucide/vue'
 import { computed, ref, useId, watch } from 'vue'
 
 import { Button } from '@/components/ui/button'
@@ -37,6 +38,7 @@ const emit = defineEmits<{
 const labelId = useId()
 const crownId = useId()
 const checkId = useId()
+const lockId = useId()
 
 const label = ref(props.feature.label ?? '')
 const crown = ref(props.feature.crown_radius_m ?? 0)
@@ -75,6 +77,7 @@ function saveCrown(): void {
       <h3 class="flex items-center gap-2 font-semibold">
         <component :is="YARD_PALETTE[feature.kind].icon" class="size-4" aria-hidden="true" />
         {{ yardFeatureName(feature) }}
+        <Lock v-if="feature.locked" class="text-muted-foreground size-3.5" aria-label="Vergrendeld" />
       </h3>
       <Button variant="ghost" size="icon" aria-label="Sluiten" data-testid="yard-feature-close" @click="emit('close')">
         <X aria-hidden="true" />
@@ -141,7 +144,33 @@ function saveCrown(): void {
       />
     </div>
 
-    <Button variant="destructive" size="sm" :disabled="busy" data-testid="yard-feature-delete" @click="emit('delete')">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center justify-between gap-2">
+        <Label :for="lockId">Vergrendeld</Label>
+        <Switch
+          :id="lockId"
+          :model-value="feature.locked"
+          :disabled="busy"
+          data-testid="yard-feature-locked"
+          @update:model-value="emit('update', { locked: $event })"
+        />
+      </div>
+      <p class="text-muted-foreground text-xs">
+        {{
+          feature.locked
+            ? 'De vorm en plek liggen vast. Zet dit uit om ze aan te passen.'
+            : 'Leg de vorm en plek vast, zodat je ze niet per ongeluk verschuift.'
+        }}
+      </p>
+    </div>
+
+    <Button
+      variant="destructive"
+      size="sm"
+      :disabled="busy || feature.locked"
+      data-testid="yard-feature-delete"
+      @click="emit('delete')"
+    >
       <Trash aria-hidden="true" />
       Verwijderen
     </Button>

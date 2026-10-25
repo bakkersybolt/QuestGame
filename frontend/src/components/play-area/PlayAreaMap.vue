@@ -4,11 +4,13 @@
  * replace it with a stub. What the map offers depends on the step:
  *
  * - `boundary`: draw and edit the polygon (Geoman), drag the base, the circle and its warning ring live.
- * - `yard`: the aerial photo as base layer; the slot holds `YardEditor`. Geoman offers edit and drag mode.
- * - `targets`: the targets as numbered markers that can be dragged (`place-move`); a click can add one.
+ * - `yard`: the slot holds `YardEditor`. Geoman offers edit and drag mode.
+ * - `targets`: the targets as numbered markers that can be dragged (`place-move`); a click can add one. The slot
+ *   holds a read-only `YardEditor`: the yard as the overlay 'Erf' of the layer switcher.
  * - `map`: only shown (stap 4 shows the SVG instead).
  *
- * The base layers come from `lib/tiles.ts`; when the aerial photo fails the map switches to OSM and emits
+ * The base layers come from `lib/tiles.ts`. The aerial photo is the base layer in every step; a choice in the
+ * layer switcher stays when the step changes. When the aerial photo fails the map switches to OSM and emits
  * `aerial-unavailable`.
  */
 import L from 'leaflet'
@@ -33,9 +35,10 @@ import {
   fallBackOnTileError,
   MAP_MAX_ZOOM,
   showBaseLayer,
+  type BaseLayerName,
   type BaseLayers,
 } from '@/lib/tiles'
-import { LEAFLET_MAP_KEY } from '@/lib/yard'
+import { LAYER_CONTROL_KEY, LEAFLET_MAP_KEY } from '@/lib/yard'
 import type { GeoJsonPolygon, Place } from '@/types'
 
 const props = withDefaults(
@@ -74,12 +77,16 @@ const BOUNDARY_CLASS = 'play-area-boundary'
 const container = useTemplateRef<HTMLDivElement>('container')
 const mapRef = shallowRef<L.Map | null>(null)
 provide(LEAFLET_MAP_KEY, mapRef)
+const layerControlRef = shallowRef<L.Control.Layers | null>(null)
+provide(LAYER_CONTROL_KEY, layerControlRef)
 /** The slot (`YardEditor`) is rendered once the map exists. */
 const ready = ref(false)
 
 let map: L.Map | null = null
 let baseLayers: BaseLayers | null = null
 let aerialFailed = false
+/** The base layer chosen in the layer switcher; it stays when the step changes. */
+let chosenBase: BaseLayerName | null = null
 let boundaryLayer: L.Polygon | null = null
 let placesLayer: L.LayerGroup | null = null
 let baseMarker: L.Marker | null = null
@@ -241,9 +248,10 @@ function setControls(): void {
   })
 }
 
+/** The aerial photo in every step, unless it failed or the user chose the map in the layer switcher. */
 function showLayersOfStep(): void {
   if (!map || !baseLayers) return
-  showBaseLayer(map, baseLayers, props.step === 'yard' && !aerialFailed ? 'aerial' : 'osm')
+  showBaseLayer(map, baseLayers, aerialFailed ? 'osm' : (chosenBase ?? 'aerial'))
 }
 
 function fitView(): void {
@@ -257,7 +265,10 @@ onMounted(() => {
   if (!container.value) return
   map = L.map(container.value, { zoomControl: true, maxZoom: MAP_MAX_ZOOM })
   baseLayers = createBaseLayers()
-  addLayerSwitcher(map, baseLayers)
+  layerControlRef.value = addLayerSwitcher(map, baseLayers)
+  map.on('baselayerchange', (event: L.LayersControlEvent) => {
+    if (baseLayers) chosenBase = event.layer === baseLayers.osm ? 'osm' : 'aerial'
+  })
   fallBackOnTileError(map, baseLayers, () => {
     aerialFailed = true
     emit('aerial-unavailable')
@@ -344,6 +355,7 @@ watch(
 onBeforeUnmount(() => {
   ready.value = false
   mapRef.value = null
+  layerControlRef.value = null
   map?.remove()
   map = null
 })
@@ -378,6 +390,12 @@ defineExpose({
 
 :deep(.yard-feature-selected) {
   stroke: var(--accent);
+}
+
+/* A locked yard feature: solid outline with a light glow, so it reads as fixed on the aerial photo. */
+:deep(.yard-feature-locked) {
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 1.5px white);
 }
 
 /* Leaflet sets a grab cursor on the container; while adding a place a crosshair shows where it goes. */

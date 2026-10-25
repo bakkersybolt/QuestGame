@@ -75,6 +75,7 @@ async def create_yard_feature(session: AsyncSession, data: dict[str, Any]) -> Ya
         label=data.get("label"),
         crown_radius_m=crown,
         needs_check=bool(data.get("needs_check", False)),
+        locked=bool(data.get("locked", False)),
         source=YardSource.USER.value,
     )
     session.add(feature)
@@ -118,6 +119,8 @@ async def update_yard_feature(session: AsyncSession, feature_id: int, changes: d
         feature.label = changes["label"]
     if "needs_check" in changes:
         feature.needs_check = changes["needs_check"]
+    if "locked" in changes:
+        feature.locked = changes["locked"]
     await session.commit()
     await session.refresh(feature)
     return feature
