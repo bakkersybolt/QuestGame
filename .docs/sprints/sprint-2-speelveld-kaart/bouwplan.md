@@ -574,3 +574,43 @@ testen.
   `.todos/contract/speelveldgrens-naar-controller.md` en
   `.todos/frontend/src/components/play-area/erf-geojson-importeren.md`.
 - Oplossen of bijwerken: de todo's uit "Huidige situatie".
+
+## Stand na fase 1 (Fundament) – klaar
+
+Laatste commit `71f0250`. Controles: `pytest` 325 geslaagd (3 Postgres-tests overgeslagen zonder `TEST_DATABASE_URL`), ruff schoon, frontend lint/build schoon, `npm run test` 218/218, `npm run test:e2e` 1/1.
+
+### Besluiten (herzien in fase 1) – contract voor de tracks
+- **`meenscharweg_polygon()` is ±100 × 88 m** (x −48…52, y −38…50 m rond de basis), niet 70 × 70: "Doorgang naar het weiland" ligt op 41,7 m. `test_factories.py` bewaakt dat alle doelen en het erf erin liggen.
+- **GeoJSON-types** staan in `schemas/geojson.py` (`GeoJsonPoint`, `GeoJsonLineString`, `GeoJsonPolygon`, `GeoJsonGeometry`), opnieuw geëxporteerd uit `play_area.py` en `yard_feature.py`.
+- **`base.found`** = `play_area.map_layers["base_building_found"]`. Track A zet die sleutel bij `refresh_map`.
+- **`Playfield`** (`schemas/playfield.py`): doelen onder `pois` (`id` = nummer, plus `place_id`, Engelse `kind`/`direction`); `boundary` = cirkel als veelhoek (zoals de brainstorm), plus `boundary_polygon` en `circle`. Geen `extra_source`.
+- **Validatie in schema's:** `PlayAreaUpdate` (basis alleen samen, marge < straal als beide meekomen) en `YardFeatureCreate/Update` (soort ↔ geometrie, kroonstraal alleen bij boom, 0,5–15, lijn ≥ 2 punten) geven al 422. Track B voegt toe: shapely `is_valid`, soortwissel tegen het opgeslagen onderdeel, marge tegen de opgeslagen straal.
+- **Volgorde `places`:** genummerde doelen op afstand, dan uitgezette op afstand. POST/PATCH op een doel geeft het terug met nummer.
+
+### Backend
+- Alembic: `backend/alembic.ini`, `backend/alembic/env.py`, revisies `0001_baseline`, `0002_playfield_v2`. `app/db/migrations.py`: `run_migrations(engine=None)`, `alembic_config()`; `main.py` roept het aan i.p.v. `create_all`. Migraties gebruiken `func.now()` (ook SQLite).
+- `services/http.py`: `ExternalServiceError`, `HttpClient`, `get_http_client`, `RateLimiter`, `fixture_transport()`, `fixtures_dir()` (alleen met `DEBUG`; bestanden `osm_raw.json`, `pdok_locatieserver.json`, `nominatim.json`; onbekend → 503).
+- Config: `OVERPASS_URLS` (leeg → `[OVERPASS_URL, OVERPASS_FALLBACK_URL]`), `PDOK_LOCATIESERVER_URL`, `PLAYFIELD_DEFAULT_RADIUS_M`, `PLAYFIELD_MAX_TARGETS`, `EXTERNAL_FIXTURES_DIR`.
+- Modellen: `PlayArea` (+ velden, relatie `yard_features`), `Place` (`user_edited`, `dismissed`), `models/yard_feature.py` `YardFeature`.
+- Schema's: `play_area.py` (`PlaceKind`, `CompassDirection`, `CircleZone`, `BasePoint`, `PlaceRead`, `PlayAreaRead`, `PlayAreaUpdate`, `PlaceUpdate`, `MapRefreshResult`), `yard_feature.py` (`YardKind`, `YardSource`, `YARD_GEOMETRY`, `check_kind_geometry`, `DEFAULT_CROWN_RADIUS_M`, `YardFeatureCreate/Read/Update`), `playfield.py` (`Playfield`, `PlayfieldTarget`, `PlayfieldCircle`, `PlayfieldCounts`, `LatLon`).
+- Rekenkern `services/playfield/projection.py`: `LocalProjection` (y naar het zuiden, zoals `Proj`), `bearing_from_xy`, `distance_and_bearing`, `circle_polygon`, `circle_zone`.
+- Bouwers in `services/play_area.py`: `resolve_base`, `base_building_found`, `build_place_read(place, base, number=None)`, `build_place_reads`, `build_yard_feature_read`, `build_play_area_read`; `get_play_area` laadt erf-onderdelen en filtert dismissed.
+- Stubs (501): `endpoints/play_area_map.py` (refresh, `map.svg`, `playfield.json`), `endpoints/yard_features.py` (GET/POST/PATCH/DELETE). `PUT /play-area` negeert adres, basis, straal en marge nog (track B).
+- Fixtures `backend/tests/fixtures/playfield/`: `osm_raw.json`, `erf.geojson`, `expected_playfield.json`, `expected_map.svg`, `pdok_locatieserver.json`, `README.md`.
+- Factories: `MEENSCHARWEG_BASE`, `MEENSCHARWEG_ADDRESS`, `MEENSCHARWEG_RECT_M`, `meenscharweg_polygon()`, `make_yard_feature`, `load_fixture`, `OVERPASS_MEENSCHARWEG`, `PDOK_SAMPLE`, `ERF_POI_KINDS`, `yard_features_from_fixture()` (dicts: 31 onderdelen, 9 eigen doelen), `make_meenscharweg(db, with_yard=True)`, `FIXTURES_DIR`.
+- Tests: `test_playfield_projection.py`, `test_factories.py`, `test_play_area_builders.py`, `test_contract_play_area_map.py`, `test_contract_yard_features.py`, `test_http.py`, `test_migrations.py`.
+
+### Frontend
+- `types/schema.d.ts` gegenereerd; `types/playArea.ts` exporteert de nieuwe types (`CircleZone` met de hand).
+- `services/playArea.ts`: `refreshMap`, `getMapSvg`, `getPlayfieldJson`, `listYardFeatures`, `createYardFeature`, `updateYardFeature`, `deleteYardFeature`; `updatePlayArea`/`updatePlace` uitgebreid; `MAP_REFRESH_TIMEOUT_MS`; `fetchOsmPlaces` blijft tot fase 3.
+- `test/fixtures/playArea.ts`: `playAreaNoBoundary`, `playAreaBoundaryCircle`, `meenscharwegTargets`, `playAreaWithTargets` (sloot `user_edited`, Westpad uit), `yardFeatures`, `playAreaWithYard`, `mapRefreshResult`, `mapRefreshEmpty`, `mapSvgSample`, `yardFeatureCreate`, `yardFeatureCreated`; `test/fixtures/map.svg`.
+- `PLAY_AREA_MESSAGES`: `refreshMap`, `movePlace`, `changePlaceKind`, `addYardFeature`, `updateYardFeature`, `deleteYardFeature`, `loadMap`; `deletePlace` zonder 409.
+- `lib/places.ts`: labels en tijdelijke `MapPin`-iconen voor de nieuwe soorten (track C maakt ze af).
+- Playwright: `playwright.config.ts` (backend 8210 met SQLite in `node_modules/.tmp`, `APP_PASSWORD=e2e`, `EXTERNAL_FIXTURES_DIR`; Vite 5310; `channel: 'chrome'`), `e2e/support/mocks.ts` (`mockTiles`, `blockExternal`, `login`, `E2E_PASSWORD`), `e2e/play-area.smoke.spec.ts`.
+
+### Docs en todo's
+- `docs/configuratie.md`, `docs/beheer.md` (migraties), `docs/testen.md`, `docs/onderdelen/openstreetmap.md`.
+- Todo `http-fout-en-client-naar-gedeelde-plek` opgelost en verwijderd; `e2e-tests-met-playwright.md` bijgewerkt.
+
+### Nog open
+- Fase 2: tracks A–D. De e2e-spec `play-area.smoke.spec.ts` controleert dat de kaart zichtbaar is op `/speelveld` (track C past hem aan als de selector wijzigt).
