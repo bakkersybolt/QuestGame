@@ -13,7 +13,7 @@ sprint-<nr>-<onderwerp>/
 
 Vink een plak af als hij gebouwd en getest is, en een sprint als hij op `main` staat. De link naar de sprintmap komt bij de kop zodra de sprint is voorbereid.
 
-De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kiezen.md`). Sprints 1 tot en met 3 werken daarom met de simulator (`tools/simulate_device.py`) en de firmware op het huidige bord, zonder echte sensoren. Sprint 4 begint pas als de hardware er is. Hij hangt alleen af van plak 1 en 7 en mag naar voren als de hardware eerder binnen is: rennen herkennen is het grootste risico van de PoC.
+De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kiezen.md`). Sprints 1 tot en met 5 werken daarom met de simulator (`tools/simulate_device.py`) en de firmware op het huidige bord, zonder echte sensoren. Sprint 6 begint pas als de hardware er is. Hij hangt alleen af van plak 1 en 13 en mag naar voren als de hardware eerder binnen is: rennen herkennen is het grootste risico van de PoC.
 
 ## [x] Sprint 1: [`sprint-1-basis-speelveld`](sprint-1-basis-speelveld/bouwplan.md)
 
@@ -36,65 +36,109 @@ De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kieze
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 2: `sprint-2-verhaal`
+## [ ] Sprint 2: [`sprint-2-speelveld-kaart`](sprint-2-speelveld-kaart/bouwplan.md)
 
-- [ ] **4. Eerste hoofdstuk:** met één klik schrijft Claude een hoofdstuk met een geldige quest uit de catalogus. Hiermee is succescriterium 2 gehaald.
+Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/brainstorm/map-creator/`), in de app. Stroom A in `02-gebruikers-en-stromen.md`.
+
+- [ ] **4. Grenzen en basis:** de beheerder zoekt zijn adres (PDOK), zet de basis, tekent de veelhoek (harde spelgrens) en stelt de cirkel in (straal en waarschuwingsmarge).
+  - Entiteiten: `play_areas` (`address`, `base_lat`/`base_lon`, `radius_m`, `warning_margin_m`); Alembic-baseline
+  - Endpoints: `PUT /play-area` (uitgebreid), `GET /play-area/geocode` (PDOK, reserve Nominatim)
+  - Schermen: #5 Speelveld, stap 1 Grenzen
+  - Berichten: geen
+  - Firmware: geen
+- [ ] **5. OSM-laag en aanpasbare doelen:** "Voorstel maken" haalt de OSM-laag op, vindt het basisgebouw en stelt hooguit 20 doelen voor binnen de veelhoek; de beheerder versleept, hernoemt, wijzigt en verwijdert doelen.
+  - Entiteiten: `play_areas.map_layers`, `osm_fetched_at`; `places` (`user_edited`, `dismissed`, meer `PlaceKind`s)
+  - Endpoints: `POST /play-area/map/refresh` (vervangt `fetch-osm`), `PATCH`/`DELETE /play-area/places/{id}` (uitgebreid)
+  - Schermen: #5 Speelveld, stap 3 Doelen
+  - Berichten: geen
+  - Firmware: geen
+- [ ] **6. Erf intekenen:** op de PDOK-luchtfoto zet de beheerder onderdelen uit een vast palet en verschuift of vervormt ze vrij.
+  - Entiteiten: `yard_features`
+  - Endpoints: `GET`/`POST`/`PATCH`/`DELETE /play-area/yard-features`
+  - Schermen: #5 Speelveld, stap 2 Erf
+  - Berichten: geen
+  - Firmware: geen
+- [ ] **7. Game-map:** de app tekent de schetskaart en levert `playfield.json`.
+  - Entiteiten: geen nieuwe
+  - Endpoints: `GET /play-area/map.svg`, `GET /play-area/playfield.json`
+  - Schermen: #5 Speelveld, stap 4 Kaart
+  - Berichten: geen
+  - Firmware: geen
+
+## [ ] Sprint 3: [`sprint-3-luchtfoto-scan`](sprint-3-luchtfoto-scan/bouwplan.md) (voorlopig plan)
+
+- [ ] **8. Eigen luchtfoto:** is de PDOK-luchtfoto niet bruikbaar, dan uploadt de beheerder een eigen luchtfoto en legt die op de goede plek; een PDOK-uitsnede kan ook als foto worden bewaard.
+  - Entiteiten: `aerial_photos`; `UPLOAD_DIR` onder `/data`
+  - Endpoints: `GET`/`POST /play-area/aerial-photos`, `POST /play-area/aerial-photos/pdok`, `GET .../{id}/image`, `PATCH`/`DELETE .../{id}`
+  - Schermen: #5 Speelveld, stap 2 Erf (luchtfotolaag, uitlijnen)
+  - Berichten: geen
+  - Firmware: geen
+- [ ] **9. AI-scan:** Claude scant een luchtfoto en stelt erf-onderdelen voor, die de beheerder aanpast, accepteert of weggooit.
+  - Entiteiten: `yard_features.source` = `ai`, `aerial_photo_id`; `aerial_photos.scanned_at`
+  - Endpoints: `POST /play-area/aerial-photos/{id}/scan`, `POST /play-area/yard-features/accept-suggestions`, `DELETE /play-area/yard-features/suggestions`; Claude API (vision, structured output)
+  - Schermen: #5 Speelveld, stap 2 Erf (scannen, voorstellen beoordelen)
+  - Berichten: geen
+  - Firmware: geen
+
+## [ ] Sprint 4: `sprint-4-verhaal`
+
+- [ ] **10. Eerste hoofdstuk:** met één klik schrijft Claude een hoofdstuk met een geldige quest uit de catalogus. Hiermee is succescriterium 2 gehaald.
   - Entiteiten: `players`, `chapters`, `quests`; de questcatalogus in de code (`run_intervals`, `stand_still`, `be_outside`)
   - Endpoints: `GET`/`PUT /player`, `GET /chapters`, `POST /chapters` (Claude API met structured output, controle tegen de catalogus, hooguit twee nieuwe pogingen), `GET /quest-types`
   - Schermen: #2 Avontuur (standen "geen quest" en "quest open"), #8 Instellingen
   - Berichten: geen
   - Firmware: geen
-- [ ] **5. Verhaal teruglezen:** de speler leest eerdere hoofdstukken terug.
+- [ ] **11. Verhaal teruglezen:** de speler leest eerdere hoofdstukken terug.
   - Entiteiten: geen nieuwe
   - Endpoints: `GET /chapters/{id}`
   - Schermen: #3 Verhaal, #4 Hoofdstuk
   - Berichten: geen
   - Firmware: geen
-- [ ] **6. Quest naar de controller:** de speler stuurt de quest naar de controller, die hem bewaart en bevestigt.
+- [ ] **12. Quest naar de controller:** de speler stuurt de quest naar de controller, die hem bewaart en bevestigt.
   - Entiteiten: `quests.status` (`open` → `sent`), `quests.command_id`
   - Endpoints: `POST /quests/{id}/send`; het WebSocket-bericht `quest`
   - Schermen: #2 Avontuur (knop "Stuur naar controller", stand "Ga naar buiten!")
   - Berichten: commando `start_quest`
   - Firmware: de handler voor `start_quest` (de quest bewaren in NVS, een dubbel commando-id negeren) en de led-stand "quest bezig"
 
-## [ ] Sprint 3: `sprint-3-rondjes`
+## [ ] Sprint 5: `sprint-5-rondjes`
 
-- [ ] **7. Rondje synchroniseren:** na een rondje buiten stuurt de controller (of de simulator) zijn log in stukken naar de backend, zonder dat er iets verloren gaat of dubbel binnenkomt.
+- [ ] **13. Rondje synchroniseren:** na een rondje buiten stuurt de controller (of de simulator) zijn log in stukken naar de backend, zonder dat er iets verloren gaat of dubbel binnenkomt.
   - Entiteiten: `outings`, `outing_chunks`
   - Endpoints: `GET /outings`; het WebSocket-bericht `outing`; via MQTT de ontvangst en bevestiging van de logstukken
   - Schermen: #6 Rondjes; #2 Avontuur (stand "Wachten op controller…")
   - Berichten: nieuw bericht met een logstuk (`session_id`, `seq`, regels), een bevestiging van de backend, `battery_pct` in de telemetrie, de foutcode `storage_full`
   - Firmware: stand-alone loggen naar flash (een rondje begint als de wifi wegvalt), het log in stukken versturen bij terugkomst, alleen bevestigde stukken wissen; de simulator speelt een heel rondje na met nepdata
-- [ ] **8. Tijd buiten berekenen:** de backend berekent uit de buiten-signalen en het weer hoelang de speler buiten was.
+- [ ] **14. Tijd buiten berekenen:** de backend berekent uit de buiten-signalen en het weer hoelang de speler buiten was.
   - Entiteiten: `outing_results`
   - Endpoints: `GET /outings/{id}` (met de tijdlijn), `POST /outings/{id}/evaluate`; Open-Meteo voor het weer
   - Schermen: #7 Rondje (resultaat, tijdlijn per minuut)
   - Berichten: geen nieuwe (de buiten-signalen zitten in de logstukken van plak 7)
   - Firmware: geen
-- [ ] **9. Quest beoordelen:** de backend beoordeelt het rondje tegen de quest, en de speler ziet of hij hem heeft gehaald.
+- [ ] **15. Quest beoordelen:** de backend beoordeelt het rondje tegen de quest, en de speler ziet of hij hem heeft gehaald.
   - Entiteiten: `quests.status` (`sent` → `completed`/`failed`), `outing_results.passed` en `details`
   - Endpoints: beoordeling na `evaluate`; `POST /quests/{id}/send` opnieuw na `failed`
   - Schermen: #2 Avontuur (standen "gehaald" met "Volgend hoofdstuk" en "niet gehaald" met "Opnieuw proberen"), #4 Hoofdstuk (pogingen)
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 4: `sprint-4-sensoren`
+## [ ] Sprint 6: `sprint-6-sensoren`
 
 Begint pas als de hardware gekozen en binnen is.
 
-- [ ] **10. Kalibratie:** de beheerder neemt ruwe beweging op met een label en downloadt die als CSV, om de drempels voor rennen af te stellen.
+- [ ] **16. Kalibratie:** de beheerder neemt ruwe beweging op met een label en downloadt die als CSV, om de drempels voor rennen af te stellen.
   - Entiteiten: `raw_recordings`
   - Endpoints: `POST`/`GET /devices/{device_id}/recordings` (met `?format=csv`)
   - Schermen: #9 Apparaten (tab Kalibratie, met een grafiek)
   - Berichten: commando `record_raw` (`seconds` 10–60), bericht met ruwe IMU-data, foutcode `sensor_unavailable`
   - Firmware: de IMU-driver (I2C) en een opname op 50 Hz
-- [ ] **11. Rennen herkennen:** de controller deelt elke seconde in als stil, lopen of rennen. Getest met 10 proefrondjes (succescriterium 4).
+- [ ] **17. Rennen herkennen:** de controller deelt elke seconde in als stil, lopen of rennen. Getest met 10 proefrondjes (succescriterium 4).
   - Entiteiten: geen nieuwe
   - Endpoints: geen nieuwe
   - Schermen: #7 Rondje (renstukken uit echte data)
   - Berichten: `activity` in de logstukken uit de echte IMU in plaats van nepdata
   - Firmware: de indeling van de activiteit met drempels uit de kalibratie, met native tests op opgenomen data
-- [ ] **12. Echte buiten-signalen:** de controller meet licht, GPS-satellieten, temperatuur, vocht en de batterij. Getest met echte rondjes (succescriterium 3).
+- [ ] **18. Echte buiten-signalen:** de controller meet licht, GPS-satellieten, temperatuur, vocht en de batterij. Getest met echte rondjes (succescriterium 3).
   - Entiteiten: geen nieuwe
   - Endpoints: geen nieuwe
   - Schermen: #7 Rondje (buiten-score uit echte data)

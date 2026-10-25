@@ -8,27 +8,73 @@ De tabellen `devices`, `telemetry` en `commands` bestaan al (`backend/app/models
 
 Het speelveld. In de PoC is er één; de backend maakt het bij het opstarten aan als het ontbreekt (naam "Speelveld", nog zonder grens, middelpunt uit `DEFAULT_CENTER_LAT`/`DEFAULT_CENTER_LON`, standaard het midden van Nederland).
 
+Er zijn twee grenzen (besluit speelveld 2.0, sprint 2):
+
+- **De veelhoek** (`boundary`) is de harde spelgrens: er ligt nooit een questdoel buiten. Verplicht voor doelen, de OSM-laag en de kaart.
+- **De cirkel** rond de basis (`radius_m`, `warning_margin_m`) is de meetgrens voor de controller ("X meter vanaf huis"): oranje vanaf `radius_m - warning_margin_m`, rood buiten `radius_m`. De cirkel mag deels buiten de veelhoek vallen.
+
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | name | string(100) | ja | |
 | boundary | JSON | nee | Veelhoek als GeoJSON `Polygon` (WGS84, `[lon, lat]`, één buitenring, hooguit 25 km²). `null` = nog geen grens getekend (besluit sprint 1) |
 | center_lat | float | ja | Middelpunt, voor het centreren van de kaart; bij opslaan het zwaartepunt van de grens |
 | center_lon | float | ja | |
+| address | string(200) | nee | Het gekozen adres (weergavenaam van PDOK of Nominatim) |
+| base_lat | float | nee | De basis: het adrespunt, middelpunt van de cirkel. Leeg = het zwaartepunt van de veelhoek |
+| base_lon | float | nee | |
+| radius_m | float | ja | Straal van de cirkel, 20–150, standaard 50 |
+| warning_margin_m | float | ja | Breedte van de waarschuwingszone binnen de cirkel, groter dan 0 en kleiner dan `radius_m`; standaard `min(10, 0.25 × radius_m)` |
+| map_layers | JSON | nee | De bewerkte OSM-laag (gebouwen, vlakken, wegen, paden, waterlopen, barrières, bomen) in WGS84, met het basisgebouw gemarkeerd. Zo is de kaart opnieuw te tekenen zonder netwerk |
+| osm_fetched_at | datetime | nee | Moment van de laatste "Voorstel maken" |
 
 ## places
 
-Plekken in het speelveld, uit OpenStreetMap of zelf toegevoegd.
+De questdoelen in het speelveld: voorgesteld uit OpenStreetMap of zelf toegevoegd. Alles is aanpasbaar (besluit speelveld 2.0).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | play_area_id | FK → play_areas | ja | |
-| name | string(100) | ja | Uit OSM, of zelf gekozen ("de grote eik"). Een OSM-plek zonder naam krijgt de Nederlandse naam van zijn soort ("Bankje") |
-| kind | string(32) | ja | Vaste set (`PlaceKind`): `playground`, `bench`, `square`, `park`, `pitch`, `picnic_table`, `fountain`, `tree` (alleen OSM-bomen met een naam) of `custom` (eigen plek) |
-| lat | float | ja | |
+| name | string(100) | ja | Uit OSM, of zelf gekozen ("de grote eik"). Een OSM-plek zonder naam krijgt de Nederlandse naam van zijn soort ("Bankje"); water krijgt de `name`-tag of het soort water ("Sloot", "Vaart") |
+| kind | string(32) | ja | Vaste set (`PlaceKind`): `playground`, `bench`, `square`, `park`, `pitch`, `picnic_table`, `fountain`, `tree`, `water`, `bridge`, `gate`, `stile`, `post_box`, `info_board`, `waste_basket`, `street_lamp`, `flagpole`, `shed`, `lawn`, `yard`, `path` of `custom` |
+| lat | float | ja | Altijd binnen de veelhoek |
 | lon | float | ja | |
 | source | string(8) | ja | `osm` of `custom` |
 | osm_id | string(32) | nee | `"<type>/<id>"`, bijv. `node/123`. Uniek per speelveld als gevuld; voorkomt dubbele plekken bij opnieuw ophalen |
 | enabled | bool | ja | Standaard `true`. Uit = Claude gebruikt de plek niet; plekken die buiten een nieuwe grens vallen, gaan uit |
+| user_edited | bool | ja | Standaard `false`. Wordt `true` zodra de beheerder een OSM-doel hernoemt, versleept of van soort verandert; "Voorstel maken" laat het dan met rust |
+| dismissed | bool | ja | Standaard `false`. Een verwijderd OSM-doel blijft als `dismissed` bestaan, zodat het bij "Voorstel maken" niet terugkomt; het staat niet in de lijsten |
+
+Niet opgeslagen maar bij het lezen berekend vanaf de basis: `number` (oplopend op afstand, alleen aan-staande doelen), `distance_m` (1 decimaal), `direction` (`N`, `NO`, `O`, `ZO`, `Z`, `ZW`, `W`, `NW`) en `bearing_deg`.
+
+## yard_features
+
+De gedetailleerde laag van het erf: onderdelen uit een vast palet die de beheerder op de luchtfoto zet (of die de AI-scan voorstelt, sprint 3). Ze sturen de tekening van de kaart; questdoelen zijn `places`.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| play_area_id | FK → play_areas | ja | |
+| kind | string(32) | ja | Vaste set (`YardKind`), met per soort een vaste geometrie: punt `tree`; vlak `tree_belt`, `lawn`, `paved`, `garden`, `water`, `playground`, `sand`, `shed`; lijn `path`, `hedge`, `fence`, `wall`, `ditch`, `stream` |
+| geometry | JSON | ja | GeoJSON `Point`, `LineString` of `Polygon` (WGS84), passend bij `kind` |
+| label | string(100) | nee | Bijv. "Bomensingel noord" |
+| crown_radius_m | float | nee | Alleen bij `tree`: kroonstraal, 0,5–15 m, standaard 2,5 |
+| needs_check | bool | ja | Standaard `false`; "Nog controleren" (onzeker, of een voorstel van de AI-scan) |
+| source | string(8) | ja | `user` of `ai` (sprint 3) |
+| aerial_photo_id | FK → aerial_photos | nee | Sprint 3: de luchtfoto waaruit de AI-scan dit voorstelde |
+
+## aerial_photos (sprint 3)
+
+Luchtfoto's om op te tekenen en te scannen: een uitsnede van de PDOK-luchtfoto of een eigen upload.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| play_area_id | FK → play_areas | ja | |
+| source | string(8) | ja | `pdok` of `upload` |
+| file_path | string(255) | ja | Relatief pad onder `UPLOAD_DIR` (in productie onder `/data`); EXIF is verwijderd |
+| width_px | int | ja | |
+| height_px | int | ja | |
+| corners | JSON | nee | Drie hoekpunten (linksboven, rechtsboven, linksonder) als `[lon, lat]`; bepalen de omrekening pixel ↔ lat/lon. Leeg = nog niet uitgelijnd. Bij `pdok` direct gevuld |
+| opacity | float | ja | 0–1, standaard 0,7; alleen voor de weergave |
+| scanned_at | datetime | nee | Laatste AI-scan |
 
 ## players
 
@@ -130,6 +176,9 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 | Van | Naar | Soort | Bij verwijderen |
 | :--- | :--- | :--- | :--- |
 | play_areas | places | één-op-veel | meeverwijderen |
+| play_areas | yard_features | één-op-veel | meeverwijderen |
+| play_areas | aerial_photos | één-op-veel | meeverwijderen (ook het bestand) |
+| aerial_photos | yard_features | één-op-veel | loskoppelen (`aerial_photo_id` leeg) |
 | places | quests | één-op-veel | loskoppelen (`place_id` leeg) |
 | players | chapters | één-op-veel | meeverwijderen |
 | chapters | quests | één-op-één | meeverwijderen |

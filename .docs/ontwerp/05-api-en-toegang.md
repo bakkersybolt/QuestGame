@@ -20,17 +20,37 @@ Alle paden staan onder `/api/v1`. "Wie mag" is overal: ingelogd (met het wachtwo
 
 ## Speelveld (stroom A)
 
-Er is één speelveld, dus de paden hebben geen id. De backend maakt het bij het opstarten aan als het nog ontbreekt.
+Er is één speelveld, dus de paden hebben geen id. De backend maakt het bij het opstarten aan als het nog ontbreekt. Speelveld 2.0 (sprints 2 en 3) breidt de API uit volgens `.docs/brainstorm/map-creator/`.
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
-| GET | /play-area | Het speelveld met alle plekken |
-| PUT | /play-area | Naam en grens opslaan; het middelpunt wordt het zwaartepunt en plekken buiten de nieuwe grens gaan uit |
-| GET | /play-area/geocode?q= | Adres zoeken via Nominatim (3–200 tekens, hooguit 5 resultaten). Slaat niets op en verplaatst alleen de kaart. Via de backend, zodat hij een eigen `User-Agent` zet, 1 verzoek per seconde aanhoudt en het achter het wachtwoord staat (aanvulling sprint 1) |
-| POST | /play-area/places/fetch-osm | Plekken binnen de grens ophalen uit OpenStreetMap (Overpass API) en toevoegen zonder dubbelingen (`osm_id`), hooguit 100 nieuwe per keer |
-| POST | /play-area/places | Een eigen plek toevoegen (`source` = `custom`), alleen binnen de grens |
-| PATCH | /play-area/places/{id} | Een plek aan- of uitzetten, of de naam wijzigen; aanzetten alleen binnen de grens |
-| DELETE | /play-area/places/{id} | Een eigen plek verwijderen; OSM-plekken alleen uitzetten |
+| GET | /play-area | Het speelveld met de grenzen, de basis en alle doelen (met nummer, afstand en richting) en erf-onderdelen |
+| PUT | /play-area | Naam, veelhoek, adres, basis, straal en waarschuwingsmarge opslaan; het middelpunt wordt het zwaartepunt en doelen buiten de nieuwe veelhoek gaan uit |
+| GET | /play-area/geocode?q= | Adres zoeken via de PDOK Locatieserver (`fq=type:adres`), met Nominatim als reserve (3–200 tekens, hooguit 5 resultaten). Slaat niets op. Via de backend, zodat hij een eigen `User-Agent` zet, Nominatim op 1 verzoek per seconde houdt en het achter het wachtwoord staat |
+| POST | /play-area/map/refresh | "Voorstel maken": OSM ophalen rond de basis (Overpass, met een reserveserver), de OSM-laag opslaan en voorgestelde doelen samenvoegen (hooguit 20, alleen binnen de veelhoek; doelen met `user_edited` of `dismissed` blijven ongemoeid). Vervangt `POST /play-area/places/fetch-osm` |
+| GET | /play-area/map.svg | De game-map als SVG (schetsstijl, bronvermelding OSM) |
+| GET | /play-area/playfield.json | Het speelveld als `playfield.json` (formaat uit de brainstorm, plus veelhoek en cirkel): voor de AI, export en later de controller |
+| POST | /play-area/places | Een eigen doel toevoegen (`source` = `custom`), alleen binnen de veelhoek |
+| PATCH | /play-area/places/{id} | Een doel aan- of uitzetten, hernoemen, verslepen (`lat`/`lon`) of van soort veranderen; verslepen en aanzetten alleen binnen de veelhoek. Bij een OSM-doel wordt `user_edited` dan `true` |
+| DELETE | /play-area/places/{id} | Een doel verwijderen; een OSM-doel wordt `dismissed` en komt niet terug |
+| GET | /play-area/yard-features | Alle erf-onderdelen |
+| POST | /play-area/yard-features | Een onderdeel uit het palet toevoegen |
+| PATCH | /play-area/yard-features/{id} | Verschuiven of vervormen (`geometry`), soort, label, kroonstraal of "Nog controleren" wijzigen |
+| DELETE | /play-area/yard-features/{id} | Een onderdeel verwijderen |
+
+### Luchtfoto's en AI-scan (sprint 3)
+
+| Methode | Pad | Doel |
+| :--- | :--- | :--- |
+| GET | /play-area/aerial-photos | De luchtfoto's van het speelveld |
+| POST | /play-area/aerial-photos | Een eigen luchtfoto uploaden (jpg, png of webp, hooguit 15 MB); EXIF wordt verwijderd |
+| POST | /play-area/aerial-photos/pdok | Een uitsnede van de PDOK-luchtfoto rond de veelhoek ophalen (WMS) en bewaren, direct uitgelijnd |
+| GET | /play-area/aerial-photos/{id}/image | Het beeld zelf |
+| PATCH | /play-area/aerial-photos/{id} | Uitlijnen (`corners`) of de transparantie wijzigen |
+| DELETE | /play-area/aerial-photos/{id} | Foto en bestand verwijderen |
+| POST | /play-area/aerial-photos/{id}/scan | De foto door Claude laten scannen; voorgestelde onderdelen komen als `yard_features` met `source` = `ai` en `needs_check` = `true`, alleen binnen de veelhoek |
+| POST | /play-area/yard-features/accept-suggestions | Alle AI-voorstellen accepteren (`needs_check` uit) |
+| DELETE | /play-area/yard-features/suggestions | Alle AI-voorstellen die nog `needs_check` hebben weggooien |
 
 ## Speler en verhaal (stroom B)
 
@@ -74,15 +94,20 @@ Speelvelden of spelers aanmaken en verwijderen: er is er telkens één.
 | Status | Wanneer | Tekst voor de gebruiker |
 | :--- | :--- | :--- |
 | 401 | Geen of verlopen cookie, of een fout wachtwoord | "Wachtwoord onjuist" / "Log opnieuw in" |
-| 404 | Hoofdstuk, quest, plek of rondje bestaat niet | "Niet gevonden" |
-| 409 | Plekken ophalen of een eigen plek toevoegen zonder grens | "Teken eerst je speelveld" |
-| 409 | Een plek uit OpenStreetMap verwijderen | "Een plek uit OpenStreetMap kun je alleen uitzetten" |
+| 404 | Hoofdstuk, quest, plek, erf-onderdeel, luchtfoto of rondje bestaat niet | "Niet gevonden" |
+| 409 | Voorstel maken, de kaart opvragen of een doel, onderdeel of luchtfoto toevoegen zonder veelhoek | "Teken eerst je speelveld" |
+| 409 | Een luchtfoto scannen die nog niet is uitgelijnd | "Leg de luchtfoto eerst op de goede plek" |
 | 409 | Nieuw hoofdstuk terwijl er nog een quest `open` of `sent` staat | "Maak eerst de huidige quest af" |
 | 409 | Quest versturen die al `completed` is | "Deze quest is al gehaald" |
 | 422 | Ongeldige grens (geen geldige veelhoek, zelfsnijdend of groter dan 25 km²) of parameters buiten de grenzen | "Controleer de invoer" (bij de grens met de reden erachter) |
-| 422 | Een plek toevoegen of aanzetten buiten de grens | "Deze plek ligt buiten het speelveld" |
+| 422 | Een doel toevoegen, verslepen of aanzetten buiten de veelhoek | "Deze plek ligt buiten het speelveld" |
+| 422 | Een erf-onderdeel met een geometrie die niet bij de soort past, of een straal of marge buiten de grenzen | "Controleer de invoer" |
+| 413 | Een luchtfoto groter dan 15 MB | "De foto is te groot (hooguit 15 MB)" |
+| 415 | Een upload die geen jpg, png of webp is | "Dit bestand is geen foto" |
 | 429 | De inlogrem is bereikt | "Te veel pogingen, wacht een minuut" |
 | 502 | Claude geeft na de nieuwe pogingen geen bruikbaar antwoord | "Het verhaal kon niet worden gemaakt, probeer het later opnieuw" |
-| 502 | Overpass faalt of is te traag (60 s) | "De plekken konden niet worden opgehaald, probeer het later opnieuw" |
-| 502 | Nominatim faalt of is te traag (10 s) | "Het adres kon niet worden gezocht, probeer het later opnieuw" |
+| 502 | Overpass faalt of is te traag (60 s, ook de reserveserver) | "De kaart kon niet worden opgehaald, probeer het later opnieuw" |
+| 502 | PDOK en Nominatim falen of zijn te traag (10 s) | "Het adres kon niet worden gezocht, probeer het later opnieuw" |
+| 502 | De PDOK-luchtfoto kan niet worden opgehaald (sprint 3) | "De luchtfoto kon niet worden opgehaald, upload er zelf een" |
+| 502 | Claude geeft bij de scan geen bruikbaar antwoord (sprint 3) | "De foto kon niet worden gescand, probeer het later opnieuw" |
 | 503 | De controller is offline bij versturen | "De controller is niet verbonden" |

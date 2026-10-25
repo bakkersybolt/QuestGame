@@ -21,7 +21,7 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 
 - **Route:** `/`
 - **Doel:** het huidige hoofdstuk en de quest volgen, van begin tot resultaat.
-- **Stand na sprint 1:** tijdelijk een startscherm in de nieuwe stijl ("Je avontuur begint binnenkort") met de link "Speelveld instellen" naar #5. Het echte scherm komt in sprint 2.
+- **Stand na sprint 1:** tijdelijk een startscherm in de nieuwe stijl ("Je avontuur begint binnenkort") met de link "Speelveld instellen" naar #5. Het echte scherm komt in sprint 4 (verhaal).
 - **Inhoud:** het nieuwste hoofdstuk (`GET /chapters`) met de quest, de status van de controller (`GET /devices`) en het laatste rondje bij de quest. Live bijgewerkt via de WebSocket `/devices/stream` (berichten `quest`, `outing` en de apparaatstatus).
 - **Acties en toestanden**, afhankelijk van de stand:
 
@@ -59,16 +59,27 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 ### #5 Speelveld
 
 - **Route:** `/speelveld`
-- **Doel:** de grens van het speelveld tekenen en de plekken beheren (stroom A).
-- **Inhoud:** een kaart (Leaflet met OpenStreetMap-tegels) met de grens en de plekken (`GET /play-area`). Naast of onder de kaart staat de lijst met plekken, elk met soort, bron (OSM of eigen) en een aan/uit-schakelaar.
-- **Acties:**
-  - een adres zoeken boven de kaart (`GET /play-area/geocode?q=`, vanaf 3 tekens); een keuze verplaatst alleen de kaart;
-  - de grens tekenen of wijzigen (Leaflet-Geoman) en "Opslaan" (`PUT /play-area`), alleen zichtbaar bij een gewijzigde grens;
-  - "Plekken ophalen uit OpenStreetMap" (`POST /play-area/places/fetch-osm`), met daarna de melding "N plekken toegevoegd";
-  - een eigen plek toevoegen met een klik op de kaart en een naam (`POST /play-area/places`);
-  - een plek aan- of uitzetten of hernoemen (`PATCH`), of een eigen plek verwijderen (`DELETE`).
-- **Toestanden:** nog geen grens → de uitleg "Teken eerst je speelveld", met de kaart op het midden van Nederland; "Plek toevoegen" en "Plekken ophalen" staan dan uit. OSM geeft niets terug en de lijst is leeg → "Geen plekken gevonden; voeg zelf plekken toe"; staan er al plekken, dan de toast "Geen nieuwe plekken gevonden". Plekken ophalen kan tot een minuut duren.
-- **Opbouw:** compact; de kaart met de lijst ernaast vanaf 1024 px, eronder op een telefoon.
+- **Doel:** het speelveld en de game-map maken en bijwerken (stroom A), in vier stappen (tabs). Het systeem doet voorstellen; alles is aan te passen.
+- **Stap 1, Grenzen:**
+  - adres zoeken boven de kaart (`GET /play-area/geocode?q=`, vanaf 3 tekens); een keuze zet de basis en verplaatst de kaart;
+  - de basis is een versleepbare marker;
+  - de veelhoek tekenen of wijzigen (Leaflet-Geoman), verplicht;
+  - de cirkel rond de basis met schuiven voor de straal (20–150 m) en de waarschuwingsmarge; de kaart toont de cirkel en de oranje rand live;
+  - "Opslaan" (`PUT /play-area`), alleen zichtbaar bij een wijziging.
+- **Stap 2, Erf:**
+  - ondergrond: de PDOK-luchtfoto (te wisselen met OSM-tegels); *(sprint 3)* een eigen luchtfoto als laag, met uitlijnen;
+  - een **palet** met de vaste onderdelen (boom, bomensingel, grasveld, verharding, tuin, water, speelplek, zand, schuur, pad, haag, hek, muur, sloot, beek), met icoon en Nederlandse naam;
+  - een punt plaats je met een klik, een lijn of vlak teken je; daarna is elk onderdeel vrij te verschuiven en te vervormen, en heeft een boom een sleepbare kroonstraal;
+  - een klik op een onderdeel opent een paneel met soort, label, "Nog controleren" en verwijderen;
+  - *(sprint 3)* "Luchtfoto scannen" geeft voorstellen (herkenbaar gemarkeerd), met "Alles accepteren" en "Voorstel weggooien".
+- **Stap 3, Doelen:**
+  - "Voorstel maken" (`POST /play-area/map/refresh`), met daarna de melding "N doelen voorgesteld";
+  - doelen op de kaart als genummerde markers; slepen verplaatst een doel (geweigerd buiten de veelhoek, met een melding);
+  - de lijst toont nummer, soort, naam, afstand en richting ("17 m NW"), bron, en een aan/uit-schakelaar; acties: hernoemen, soort wijzigen, verwijderen;
+  - een eigen doel toevoegen met een klik op de kaart, een soort en een naam.
+- **Stap 4, Kaart:** de game-map (`GET /play-area/map.svg`) met ernaast de legenda en de doelenlijst, zoals `map.html` uit de brainstorm; een knop om `playfield.json` te downloaden.
+- **Toestanden:** nog geen veelhoek → de uitleg "Teken eerst je speelveld" en de stappen 2–4 staan uit. OSM geeft niets terug → "Geen doelen gevonden; voeg zelf doelen toe" (lege lijst) of de toast "Geen nieuwe doelen gevonden". "Voorstel maken" kan tot een minuut duren. De PDOK-luchtfoto laadt niet → de melding "Luchtfoto niet beschikbaar" met OSM-tegels als ondergrond.
+- **Opbouw:** compact; de kaart met het palet of de lijst ernaast vanaf 1024 px, eronder op een telefoon. De kaartstap gebruikt lucide-iconen en de app-fonts (geen emoji, geen externe fonts).
 - **Toegang:** beheerder.
 
 ### #6 Rondjes
