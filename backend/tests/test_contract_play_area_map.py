@@ -1,9 +1,10 @@
-"""Contract of the game map routes (track A): cookie, OpenAPI contract and, for now, the stubs (501).
+"""Contract of the game map routes (track A): cookie, the error code table and the OpenAPI contract."""
 
-Track A replaces the 501 checks with the success statuses (200) when the routes are built.
-"""
-
+import httpx
 import pytest
+
+from app.core.config import settings
+from tests.factories import OVERPASS_MEENSCHARWEG, make_meenscharweg, make_play_area
 
 API = "/api/v1/play-area"
 
@@ -16,9 +17,38 @@ IDS = [f"{method} {path.removeprefix(API)}" for method, path in ENDPOINTS]
 
 
 @pytest.mark.parametrize(("method", "path"), ENDPOINTS, ids=IDS)
-async def test_stub_answers_501(client, method, path):
+async def test_without_boundary_409(client, db, mock_http, method, path):
+    await make_play_area(db, boundary=None)
+    requests = mock_http(lambda _: httpx.Response(200, json=OVERPASS_MEENSCHARWEG))
     response = await client.request(method, path)
-    assert response.status_code == 501, response.text
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "Teken eerst je speelveld"
+    assert requests == []
+
+
+@pytest.mark.parametrize(("method", "path"), ENDPOINTS, ids=IDS)
+async def test_success_200(client, db, mock_http, method, path):
+    await make_meenscharweg(db)
+    mock_http(lambda _: httpx.Response(200, json=OVERPASS_MEENSCHARWEG))
+    response = await client.request(method, path)
+    assert response.status_code == 200, response.text
+
+
+async def test_map_svg_media_type(client, db):
+    await make_meenscharweg(db)
+    response = await client.get(f"{API}/map.svg")
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.text.startswith("<svg")
+
+
+async def test_refresh_502_when_all_overpass_servers_fail(client, db, mock_http, monkeypatch):
+    monkeypatch.setattr(settings, "OVERPASS_URLS", ["https://a.test/api", "https://b.test/api"])
+    await make_meenscharweg(db)
+    requests = mock_http(lambda _: httpx.Response(504))
+    response = await client.post(f"{API}/map/refresh")
+    assert response.status_code == 502
+    assert response.json()["detail"] == "De kaart kon niet worden opgehaald, probeer het later opnieuw"
+    assert [r.url.host for r in requests] == ["a.test", "b.test"]
 
 
 @pytest.mark.parametrize(("method", "path"), ENDPOINTS, ids=IDS)
