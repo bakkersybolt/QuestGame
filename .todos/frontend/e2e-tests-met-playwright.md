@@ -26,6 +26,12 @@ de stromen zelf in een echte browser doorlopen, ook op 390 px en in beide thema'
 Bij voorkeur vóór of in sprint 2, zodat de schermen van stroom B meteen e2e-tests krijgen. Leg in de werkafspraken
 van het bouwplan vast hoe e2e draait.
 
+## Stand na sprint 2, fase 1
+
+De opzet staat er: `frontend/playwright.config.ts`, `frontend/e2e/support/mocks.ts`, `npm run test:e2e` en de
+rooktest `e2e/play-area.smoke.spec.ts`. De backend draait op SQLite met `EXTERNAL_FIXTURES_DIR`. Nog open: het
+scenario voor stroom A (fase 3 van sprint 2) en de werkafspraak in de skill `sprint-plan`. Daarna kan deze todo weg.
+
 ## Ervaring uit sprint 1, fase 3
 
 De integratie-agent liep stroom A met `playwright-core` (1.48.2, in de scratchpad) en de geïnstalleerde Google

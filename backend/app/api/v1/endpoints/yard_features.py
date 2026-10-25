@@ -47,9 +47,7 @@ async def create_yard_feature(payload: YardFeatureCreate, db: DbSession) -> Yard
     summary="Verschuiven, vervormen, soort, label, kroonstraal of 'Nog controleren' wijzigen",
     responses={
         404: {"description": NOT_FOUND},
-        422: {
-            "description": f"{CHECK_INPUT} ({INVALID}; of een andere geometriesoort zonder geometry)"
-        },
+        422: {"description": f"{CHECK_INPUT} ({INVALID}; of een andere geometriesoort zonder geometry)"},
     },
 )
 async def update_yard_feature(feature_id: int, payload: YardFeatureUpdate, db: DbSession) -> YardFeatureRead:

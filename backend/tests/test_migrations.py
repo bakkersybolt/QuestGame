@@ -1,7 +1,7 @@
 """Alembic migrations on a real Postgres database: `upgrade head` gives exactly the models (`alembic check`),
 from an empty database and from a database that `create_all` made in sprint 1.
 
-Skipped without `TEST_DATABASE_URL` (a database whose name contains "test"; it is emptied). Example:
+The Postgres tests are skipped without `TEST_DATABASE_URL` (name with "test"; it is emptied):
 `TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@localhost:5434/questgame_<naam>_test`.
 """
 
@@ -21,7 +21,7 @@ from app.db.migrations import BASELINE, alembic_config, run_migrations
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 
-pytestmark = pytest.mark.skipif(
+needs_postgres = pytest.mark.skipif(
     "test" not in TEST_DATABASE_URL.rsplit("/", 1)[-1], reason="TEST_DATABASE_URL (with 'test') not set"
 )
 
@@ -61,6 +61,7 @@ async def engine():
     await engine.dispose()
 
 
+@needs_postgres
 async def test_upgrade_from_empty_matches_the_models(engine):
     await run_migrations(engine)
     async with engine.connect() as connection:
@@ -69,6 +70,7 @@ async def test_upgrade_from_empty_matches_the_models(engine):
     assert version == "0002_playfield_v2"
 
 
+@needs_postgres
 async def test_upgrade_from_sprint1_create_all_keeps_the_data(engine):
     async with engine.begin() as connection:
         await connection.run_sync(_sprint1_schema)
@@ -83,8 +85,18 @@ async def test_upgrade_from_sprint1_create_all_keeps_the_data(engine):
     assert "yard_features" in tables
 
 
+@needs_postgres
 async def test_running_twice_changes_nothing(engine):
     await run_migrations(engine)
     await run_migrations(engine)
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
+
+
+async def test_upgrade_on_sqlite_matches_the_models(tmp_path):
+    """The e2e backend runs the migrations on SQLite (playwright.config.ts)."""
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'e2e.sqlite'}", poolclass=NullPool)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+    await engine.dispose()

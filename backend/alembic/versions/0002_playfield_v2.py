@@ -42,8 +42,8 @@ def upgrade() -> None:
         sa.Column("crown_radius_m", sa.Float(), nullable=True),
         sa.Column("needs_check", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("source", sa.String(length=8), server_default="user", nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(["play_area_id"], ["play_areas.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
