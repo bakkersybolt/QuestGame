@@ -3,7 +3,30 @@
  * badge, and the conversion between the GeoJSON boundary (`[lon, lat]`) and map points (`[lat, lon]`).
  * The backend uses the same labels only as the default name of an OSM place without a name.
  */
-import { Armchair, Droplets, FerrisWheel, Goal, Grid2x2, MapPin, TreeDeciduous, Trees, Utensils } from '@lucide/vue'
+import {
+  Armchair,
+  Bridge,
+  DoorOpen,
+  Droplets,
+  FerrisWheel,
+  Fence,
+  Flag,
+  Footprints,
+  Goal,
+  Grid2x2,
+  House,
+  LampFloor,
+  Mailbox,
+  MapPin,
+  Signpost,
+  Sprout,
+  Trash,
+  TreeDeciduous,
+  Trees,
+  Utensils,
+  Warehouse,
+  WavesHorizontal,
+} from '@lucide/vue'
 import type { Component } from 'vue'
 
 import type { GeoJsonPolygon, Place, PlaceKind, PlaceSource } from '@/types'
@@ -42,20 +65,19 @@ export const PLACE_KIND_ICONS: Readonly<Record<PlaceKind, Component>> = {
   picnic_table: Utensils,
   fountain: Droplets,
   tree: TreeDeciduous,
-  // Sprint 2 fundament: placeholders until track C/D picks the final icons
-  water: Droplets,
-  bridge: MapPin,
-  gate: MapPin,
-  stile: MapPin,
-  post_box: MapPin,
-  info_board: MapPin,
-  waste_basket: MapPin,
-  street_lamp: MapPin,
-  flagpole: MapPin,
-  shed: MapPin,
-  lawn: Trees,
-  yard: Grid2x2,
-  path: MapPin,
+  water: WavesHorizontal,
+  bridge: Bridge,
+  gate: DoorOpen,
+  stile: Fence,
+  post_box: Mailbox,
+  info_board: Signpost,
+  waste_basket: Trash,
+  street_lamp: LampFloor,
+  flagpole: Flag,
+  shed: Warehouse,
+  lawn: Sprout,
+  yard: House,
+  path: Footprints,
   custom: MapPin,
 }
 
@@ -88,6 +110,9 @@ export function canDelete(place: Place): boolean {
 export function placeCount(count: number): string {
   return count === 1 ? '1 plek' : `${count} plekken`
 }
+
+/** The four tabs of #5 Speelveld: Grenzen, Erf, Doelen, Kaart. */
+export type PlayAreaStep = 'boundary' | 'yard' | 'targets' | 'map'
 
 export interface LatLon {
   lat: number
