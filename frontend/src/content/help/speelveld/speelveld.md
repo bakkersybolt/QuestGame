@@ -33,4 +33,4 @@ Grens aanpassen: kies de knop met het potlood, versleep de hoeken en kies weer *
 - In stap 3 sleep je een doel naar een andere plek. Buiten de veelhoek springt het terug met **Deze plek ligt
   buiten het speelveld**.
 - Zie ook: [Het erf intekenen](../speelveld/erf-intekenen.md) en
-  [Plekken ophalen en uitzetten](../speelveld/plekken-ophalen.md)
+  [Doelen kiezen](../speelveld/doelen.md)

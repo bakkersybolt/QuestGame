@@ -1,16 +1,17 @@
 ---
 title: Doelen kiezen
 category: speelveld
-keywords: [doelen, voorstel maken, plekken, hernoemen, soort wijzigen, verwijderen, aangepast, afstand, richting]
+keywords: [doelen, voorstel maken, eigen doel, hernoemen, soort, verwijderen, uitzetten, aangepast, afstand]
 roles: []
-status: draft
+status: published
 updated: sprint-2
 ---
 
 ## Wat is het
 
 Doelen zijn de plekken waar een quest je naartoe stuurt, zoals een boom, een hek of de sloot. De app stelt ze voor
-uit je erf en uit OpenStreetMap. Elk doel krijgt een nummer: 1 ligt het dichtst bij de basis.
+uit je erf en uit OpenStreetMap, een gratis kaart van vrijwilligers. Elk doel krijgt een nummer: 1 ligt het dichtst
+bij de basis.
 
 ## Zo doe je het
 
@@ -20,10 +21,14 @@ uit je erf en uit OpenStreetMap. Elk doel krijgt een nummer: 1 ligt het dichtst 
 4. Andere naam of soort? Kies het potloodje, pas het aan en kies **Opslaan**.
 5. Weg ermee? Kies het prullenbakje en daarna **Verwijderen**.
 
+Zelf een doel toevoegen: kies **Doel toevoegen**, klik op de kaart, geef een naam en een soort en kies
+**Toevoegen**. Verplaatsen: sleep het doel op de kaart.
+
 ## Goed om te weten
 
+- Een doel moet binnen de grens liggen. Anders zie je **Deze plek ligt buiten het speelveld**.
 - Een doel dat je hebt aangepast, krijgt het label **aangepast**. Een nieuw voorstel laat het met rust.
 - Een verwijderd doel uit OpenStreetMap komt niet terug bij een nieuw voorstel.
-- Zonder grens kan de app niets voorstellen: je ziet dan **Teken eerst je speelveld**.
-- Vindt de app niets, dan zie je **Geen doelen gevonden; voeg zelf doelen toe**.
+- Zonder grens zie je **Teken eerst je speelveld**.
+- Zie je **De kaart kon niet worden opgehaald**? OpenStreetMap is even druk. Probeer het later opnieuw.
 - Zie ook: [De game-map](game-map.md)

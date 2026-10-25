@@ -45,7 +45,18 @@ describe('help routes', () => {
   )
 })
 
+/** Articles merged into another one (sprint 2: `plekken-ophalen` and `eigen-plekken` → `speelveld/doelen`). */
+const RETIRED_ARTICLES: Record<string, string> = {
+  'speelveld/plekken-ophalen': 'speelveld/doelen',
+  'speelveld/eigen-plekken': 'speelveld/doelen',
+}
+
 describe('help articles', () => {
+  it.each(Object.entries(RETIRED_ARTICLES))('%s is merged into %s', (retired, replacement) => {
+    expect(articles.has(retired), `${retired}.md hoort weg te zijn`).toBe(false)
+    expect(articles.has(replacement), `${replacement}.md ontbreekt`).toBe(true)
+  })
+
   it('there is at least one article', () => {
     expect(articles.size).toBeGreaterThan(0)
   })
