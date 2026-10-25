@@ -1,8 +1,9 @@
 """Flow A end to end through the API (sprint 1, phase 3): log in, draw the play area, fetch and manage places.
 
-One test, steps 1-11 of "Fase 3 – Integratie" in the sprint 1 build plan. Overpass is mocked (`mock_http`), so
-nothing goes online. Expected status codes and texts come from the error code table ("Foutcodetabel") in
-`.docs/sprints/sprint-1-basis-speelveld/bouwplan.md`; a failure names the row it breaks.
+One test, steps 1-11 of "Fase 3 – Integratie" in the sprint 1 build plan, updated for sprint 2 (step 10:
+OSM places are dismissed; 10a-c: circle and base, moving targets, yard features). Overpass is mocked
+(`mock_http`), so nothing goes online. Expected status codes and texts come from the error code tables
+("Foutcodetabel") of the sprint 1 and sprint 2 build plans; a failure names the row it breaks.
 """
 
 from typing import Any
@@ -137,12 +138,70 @@ async def test_flow_a_play_area(anon_client, mock_http):
     assert (listed[0]["name"], listed[0]["number"]) == ("Rustbank", 1)
     assert all(p["number"] is None for p in listed[1:])
 
-    # 10. An OSM place cannot be deleted, only switched off
-    refused = expect(await http.delete(f"{PLAY_AREA}/places/{bench['id']}"), 409, "DELETE an OSM place")
-    assert refused["detail"] == "Een plek uit OpenStreetMap kun je alleen uitzetten"
+    # 10. Sprint 2: deleting an OSM place dismisses it; it is gone from the list and does not come back
+    response = await http.delete(f"{PLAY_AREA}/places/{bench['id']}")
+    assert response.status_code == 204, f"DELETE an OSM place: {response.text}"
+    expect(await http.delete(f"{PLAY_AREA}/places/{bench['id']}"), 404, "DELETE an already dismissed place")
+    body = expect(await http.post(f"{PLAY_AREA}/places/fetch-osm"), 200, "POST /places/fetch-osm again")
+    assert body["added"] == 0
+    assert "Rustbank" not in by_name(body["places"])
+
+    # 10a. Sprint 2, step 1: address, base, radius and margin; then the big square again
+    step1 = {
+        "boundary": square(),
+        "address": "Domplein 9, 3512JE Utrecht",
+        "base_lat": POINT_INSIDE["lat"],
+        "base_lon": POINT_INSIDE["lon"],
+        "radius_m": 60,
+        "warning_margin_m": 12,
+    }
+    body = expect(await http.put(PLAY_AREA, json=step1), 200, "PUT /play-area with circle and base")
+    assert body["base"] == {**POINT_INSIDE, "found": False}
+    assert (body["radius_m"], body["warning_radius_m"]) == (60, 48)
+    expect(await http.put(PLAY_AREA, json={"warning_margin_m": 60}), 422, "PUT margin >= stored radius")
+
+    # 10b. Move a target: inside is fine, outside is 422; an OSM target becomes user_edited
+    linde = by_name(body["places"])["De Oude Linde"]
+    moved = expect(
+        await http.patch(f"{PLAY_AREA}/places/{linde['id']}", json={**SANDPIT, "enabled": True}),
+        200,
+        "PATCH /places/{id} move",
+    )
+    assert (moved["lat"], moved["user_edited"], moved["direction"]) == (SANDPIT["lat"], True, "NE")
+    expect(
+        await http.patch(f"{PLAY_AREA}/places/{linde['id']}", json={"lat": 52.1, "lon": 5.13}),
+        422,
+        "PATCH /places/{id} move outside",
+    )
+
+    # 10c. Sprint 2, step 2: a yard feature from the palette, changed and removed
+    tree = expect(
+        await http.post(
+            f"{PLAY_AREA}/yard-features",
+            json={"kind": "tree", "geometry": {"type": "Point", "coordinates": [5.121, 52.0905]}},
+        ),
+        201,
+        "POST /yard-features",
+    )
+    assert tree["crown_radius_m"] == 2.5
+    expect(
+        await http.patch(f"{PLAY_AREA}/yard-features/{tree['id']}", json={"kind": "hedge"}), 422, "PATCH kind"
+    )
+    changed = expect(
+        await http.patch(
+            f"{PLAY_AREA}/yard-features/{tree['id']}", json={"label": "Eik", "crown_radius_m": 5}
+        ),
+        200,
+        "PATCH /yard-features/{id}",
+    )
+    assert (changed["label"], changed["crown_radius_m"]) == ("Eik", 5)
+    assert [f["label"] for f in expect(await http.get(PLAY_AREA), 200, "GET")["yard_features"]] == ["Eik"]
+    response = await http.delete(f"{PLAY_AREA}/yard-features/{tree['id']}")
+    assert response.status_code == 204, f"DELETE /yard-features/{{id}}: {response.text}"
+    expect(await http.delete(f"{PLAY_AREA}/yard-features/{tree['id']}"), 404, "DELETE /yard-features again")
 
     # 11. Log out: the play area needs a cookie again
     expect(await http.post(f"{API}/auth/logout"), 204, "POST /auth/logout")
     logged_out = expect(await http.get(PLAY_AREA), 401, "every route without a cookie")
     assert logged_out["detail"] == "Log opnieuw in"
-    assert len(overpass) == 2
+    assert len(overpass) == 3

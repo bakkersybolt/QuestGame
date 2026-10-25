@@ -1,9 +1,9 @@
-"""Contract of /api/v1/play-area/yard-features (track B): cookie, OpenAPI contract, stubs (501).
-
-Track B replaces the 501 checks with the success statuses (200, 201, 200, 204) when the routes are built.
-"""
+"""Contract of /api/v1/play-area/yard-features: the success status of every endpoint, the cookie, the
+OpenAPI contract. The rules and every row of the error code table are tested in test_yard_features.py."""
 
 import pytest
+
+from tests.factories import make_play_area, make_yard_feature
 
 API = "/api/v1/play-area/yard-features"
 TREE = {"kind": "tree", "geometry": {"type": "Point", "coordinates": [5.121, 52.0905]}}
@@ -15,12 +15,20 @@ ENDPOINTS = [
     ("DELETE", f"{API}/1", None),
 ]
 IDS = [f"{method} {path.removeprefix(API) or '/'}" for method, path, _ in ENDPOINTS]
+SUCCESS = [200, 201, 200, 204]
 
 
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS, ids=IDS)
-async def test_stub_answers_501(client, method, path, body):
+@pytest.mark.parametrize(
+    ("method", "path", "body", "expected"),
+    [(*e, s) for e, s in zip(ENDPOINTS, SUCCESS, strict=True)],
+    ids=IDS,
+)
+async def test_endpoint_succeeds(client, db, method, path, body, expected):
+    # Feature 1 is a tree in a play area with a boundary, so PATCH and DELETE find it
+    feature = await make_yard_feature(db, await make_play_area(db))
+    assert feature.id == 1
     response = await client.request(method, path, json=body)
-    assert response.status_code == 501, response.text
+    assert response.status_code == expected, response.text
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS, ids=IDS)
@@ -31,7 +39,7 @@ async def test_endpoint_needs_the_cookie(anon_client, method, path, body):
 
 
 async def test_invalid_input_is_422_already(client):
-    """The schema checks geometry against kind, also in the stub."""
+    """The schema checks geometry against kind, before any database work."""
     body = {"kind": "path", "geometry": TREE["geometry"]}
     assert (await client.post(API, json=body)).status_code == 422
 

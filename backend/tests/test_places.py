@@ -257,6 +257,72 @@ async def test_patch_with_nothing_changes_nothing(client, db):
     )
 
 
+NEW_SPOT = {"lat": 52.0910, "lon": 5.1220}
+
+
+async def test_patch_moves_a_place_inside_and_returns_it_with_number(client, db):
+    place = await make_place(db, await make_play_area(db))
+    response = await client.patch(f"{API}/places/{place.id}", json=NEW_SPOT)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["lat"], body["lon"], body["number"]) == (NEW_SPOT["lat"], NEW_SPOT["lon"], 1)
+    # An own place is never "user_edited": that flag only protects OSM places from a new proposal
+    assert body["user_edited"] is False
+
+
+@pytest.mark.parametrize("enabled", [True, False], ids=["enabled", "disabled"])
+async def test_patch_moving_outside_is_422(client, db, enabled):
+    """Error code table: PATCH 422 - moving outside the polygon, also for a disabled place."""
+    place = await make_place(db, await make_play_area(db), enabled=enabled)
+    response = await client.patch(f"{API}/places/{place.id}", json={**POINT_OUTSIDE, "name": "Weg"})
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Deze plek ligt buiten het speelveld"
+    await db.refresh(place)
+    assert (place.lat, place.lon, place.name) == (POINT_INSIDE["lat"], POINT_INSIDE["lon"], "De grote eik")
+
+
+async def test_patch_moving_an_outside_place_back_inside_and_on(client, db):
+    place = await make_place(db, await make_play_area(db), enabled=False, **POINT_OUTSIDE)
+    response = await client.patch(f"{API}/places/{place.id}", json={**NEW_SPOT, "enabled": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["enabled"] is True
+
+
+async def test_patch_changes_the_kind(client, db):
+    place = await make_place(db, await make_play_area(db))
+    body = (await client.patch(f"{API}/places/{place.id}", json={"kind": "flagpole"})).json()
+    assert body["kind"] == "flagpole"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"name": "Rustbank"}, {"kind": "picnic_table"}, NEW_SPOT],
+    ids=["name", "kind", "move"],
+)
+async def test_patch_on_an_osm_place_sets_user_edited(client, db, change):
+    place = await make_place(db, await make_play_area(db), source="osm", kind="bench", osm_id="node/7")
+    body = (await client.patch(f"{API}/places/{place.id}", json=change)).json()
+    assert body["user_edited"] is True
+    await db.refresh(place)
+    assert place.user_edited is True
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"enabled": False}, {}, {"lat": POINT_INSIDE["lat"], "lon": POINT_INSIDE["lon"]}],
+    ids=["switch-off", "nothing", "same-position"],
+)
+async def test_patch_on_an_osm_place_without_edit_keeps_user_edited_off(client, db, change):
+    place = await make_place(db, await make_play_area(db), source="osm", kind="bench", osm_id="node/7")
+    body = (await client.patch(f"{API}/places/{place.id}", json=change)).json()
+    assert body["user_edited"] is False
+
+
+async def test_patch_refuses_an_unknown_kind(client, db):
+    place = await make_place(db, await make_play_area(db))
+    assert (await client.patch(f"{API}/places/{place.id}", json={"kind": "rocket"})).status_code == 422
+
+
 # --- DELETE /play-area/places/{id} --------------------------------------------------------------------
 
 
@@ -268,12 +334,29 @@ async def test_delete_own_place(client, db):
     assert await count_places(db) == 0
 
 
-async def test_delete_osm_place_is_409(client, db):
+async def test_delete_osm_place_dismisses_it(client, db):
+    """An OSM place is not deleted but dismissed: never returned, and a second DELETE or PATCH is 404."""
     place = await make_place(db, await make_play_area(db), source="osm", kind="bench", osm_id="node/1")
     response = await client.delete(f"{API}/places/{place.id}")
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Een plek uit OpenStreetMap kun je alleen uitzetten"
+    assert (response.status_code, response.content) == (204, b"")
     assert await count_places(db) == 1
+    await db.refresh(place)
+    assert (place.dismissed, place.enabled) == (True, False)
+    assert (await client.get(API)).json()["places"] == []
+    # Error code table: DELETE 404 when already dismissed; PATCH 404 on a dismissed place
+    assert (await client.delete(f"{API}/places/{place.id}")).status_code == 404
+    assert (await client.patch(f"{API}/places/{place.id}", json={"enabled": True})).status_code == 404
+
+
+async def test_fetch_osm_does_not_bring_a_dismissed_place_back(client, db, mock_http):
+    await make_play_area(db)
+    mock_http(overpass())
+    first = (await client.post(f"{API}/places/fetch-osm")).json()
+    bench = next(p for p in first["places"] if p["osm_id"] == "node/2001")
+    assert (await client.delete(f"{API}/places/{bench['id']}")).status_code == 204
+    second = (await client.post(f"{API}/places/fetch-osm")).json()
+    assert second["added"] == 0
+    assert "node/2001" not in {p["osm_id"] for p in second["places"]}
 
 
 async def test_delete_unknown_place_is_404(client, db):
