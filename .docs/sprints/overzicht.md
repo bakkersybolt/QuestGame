@@ -40,25 +40,25 @@ De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kieze
 
 Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/game-design/brainstorm/map-creator/`), in de app. Stroom A in `02-gebruikers-en-stromen.md`.
 
-- [ ] **4. Grenzen en basis:** de beheerder zoekt zijn adres (PDOK), zet de basis, tekent de veelhoek (harde spelgrens) en stelt de cirkel in (straal en waarschuwingsmarge).
+- [x] **4. Grenzen en basis:** de beheerder zoekt zijn adres (PDOK), zet de basis, tekent de veelhoek (harde spelgrens) en stelt de cirkel in (straal en waarschuwingsmarge).
   - Entiteiten: `play_areas` (`address`, `base_lat`/`base_lon`, `radius_m`, `warning_margin_m`); Alembic-baseline
   - Endpoints: `PUT /play-area` (uitgebreid), `GET /play-area/geocode` (PDOK, reserve Nominatim)
   - Schermen: #5 Speelveld, stap 1 Grenzen
   - Berichten: geen
   - Firmware: geen
-- [ ] **5. OSM-laag en aanpasbare doelen:** "Voorstel maken" haalt de OSM-laag op, vindt het basisgebouw en stelt hooguit 20 doelen voor binnen de veelhoek; de beheerder versleept, hernoemt, wijzigt en verwijdert doelen.
+- [x] **5. OSM-laag en aanpasbare doelen:** "Voorstel maken" haalt de OSM-laag op, vindt het basisgebouw en stelt hooguit 20 doelen voor binnen de veelhoek; de beheerder versleept, hernoemt, wijzigt en verwijdert doelen.
   - Entiteiten: `play_areas.map_layers`, `osm_fetched_at`; `places` (`user_edited`, `dismissed`, meer `PlaceKind`s)
   - Endpoints: `POST /play-area/map/refresh` (vervangt `fetch-osm`), `PATCH`/`DELETE /play-area/places/{id}` (uitgebreid)
   - Schermen: #5 Speelveld, stap 3 Doelen
   - Berichten: geen
   - Firmware: geen
-- [ ] **6. Erf intekenen:** op de PDOK-luchtfoto zet de beheerder onderdelen uit een vast palet en verschuift of vervormt ze vrij.
+- [x] **6. Erf intekenen:** op de PDOK-luchtfoto zet de beheerder onderdelen uit een vast palet en verschuift of vervormt ze vrij.
   - Entiteiten: `yard_features`
   - Endpoints: `GET`/`POST`/`PATCH`/`DELETE /play-area/yard-features`
   - Schermen: #5 Speelveld, stap 2 Erf
   - Berichten: geen
   - Firmware: geen
-- [ ] **7. Game-map:** de app tekent de schetskaart en levert `playfield.json`.
+- [x] **7. Game-map:** de app tekent de schetskaart en levert `playfield.json`.
   - Entiteiten: geen nieuwe
   - Endpoints: `GET /play-area/map.svg`, `GET /play-area/playfield.json`
   - Schermen: #5 Speelveld, stap 4 Kaart
