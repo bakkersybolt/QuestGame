@@ -1,0 +1,815 @@
+{
+ "type": "FeatureCollection",
+ "name": "erf Meenscharweg 39",
+ "source": "Met de hand overgetrokken van een satellietscreenshot (Google Maps), 24-10-2026. Nauwkeurigheid ongeveer 2 meter. Objecten met check=true zijn onzeker.",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8632519,
+       52.9853064
+      ],
+      [
+       5.8638709,
+       52.9853097
+      ],
+      [
+       5.8638709,
+       52.9852528
+      ],
+      [
+       5.8632519,
+       52.9852494
+      ],
+      [
+       5.8632519,
+       52.9853064
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "tree_belt",
+    "label": "Bomensingel noord"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8631746,
+       52.9853064
+      ],
+      [
+       5.8632519,
+       52.9853064
+      ],
+      [
+       5.8632519,
+       52.9847318
+      ],
+      [
+       5.8631746,
+       52.9847318
+      ],
+      [
+       5.8631746,
+       52.9853064
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "tree_belt",
+    "label": "Bomensingel west"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8638875,
+       52.9852394
+      ],
+      [
+       5.8639648,
+       52.9852461
+      ],
+      [
+       5.8639704,
+       52.9847318
+      ],
+      [
+       5.8638875,
+       52.9847318
+      ],
+      [
+       5.8638875,
+       52.9852394
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "tree_belt",
+    "label": "Bomensingel oost"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8632519,
+       52.9847803
+      ],
+      [
+       5.8638101,
+       52.9847803
+      ],
+      [
+       5.8638101,
+       52.9847368
+      ],
+      [
+       5.8632519,
+       52.9847368
+      ],
+      [
+       5.8632519,
+       52.9847803
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "tree_belt",
+    "label": "Bomensingel zuid"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8638488,
+       52.9847803
+      ],
+      [
+       5.8638875,
+       52.9847803
+      ],
+      [
+       5.8638875,
+       52.9847368
+      ],
+      [
+       5.8638488,
+       52.9847368
+      ],
+      [
+       5.8638488,
+       52.9847803
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "tree_belt"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8633873,
+       52.9852193
+      ],
+      [
+       5.8636056,
+       52.9852293
+      ],
+      [
+       5.8636222,
+       52.9850886
+      ],
+      [
+       5.8636222,
+       52.9850484
+      ],
+      [
+       5.8634011,
+       52.985045
+      ],
+      [
+       5.8632961,
+       52.9850551
+      ],
+      [
+       5.8632961,
+       52.9851489
+      ],
+      [
+       5.8633846,
+       52.9851656
+      ],
+      [
+       5.8633873,
+       52.9852193
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "lawn",
+    "label": "Grasveld"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8636277,
+       52.9850852
+      ],
+      [
+       5.8637272,
+       52.985102
+      ],
+      [
+       5.8637383,
+       52.9851891
+      ],
+      [
+       5.8637935,
+       52.985236
+      ],
+      [
+       5.8638764,
+       52.9852394
+      ],
+      [
+       5.8638764,
+       52.9850216
+      ],
+      [
+       5.8638488,
+       52.9849378
+      ],
+      [
+       5.863799,
+       52.9849378
+      ],
+      [
+       5.8637604,
+       52.9850048
+      ],
+      [
+       5.8636443,
+       52.985035
+      ],
+      [
+       5.8636277,
+       52.9850852
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "paved",
+    "label": "Erf bij de schuur"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.8638294,
+      52.9846765
+     ],
+     [
+      5.8638294,
+      52.9847401
+     ],
+     [
+      5.8638294,
+      52.9847803
+     ],
+     [
+      5.863835,
+      52.9848741
+     ],
+     [
+      5.8638212,
+      52.9849378
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "path",
+    "label": "Oprit"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.8638764,
+      52.9852327
+     ],
+     [
+      5.8639096,
+      52.9852762
+     ],
+     [
+      5.8639206,
+      52.9853164
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "path",
+    "label": "Doorgang naar het weiland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.863263,
+      52.985241
+     ],
+     [
+      5.8632436,
+      52.9852327
+     ],
+     [
+      5.8632436,
+      52.9850249
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "path",
+    "label": "Pad langs de westkant",
+    "check": true
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.8636305,
+       52.9848055
+      ],
+      [
+       5.8637134,
+       52.9848071
+      ],
+      [
+       5.8637134,
+       52.9847787
+      ],
+      [
+       5.8636305,
+       52.984777
+      ],
+      [
+       5.8636305,
+       52.9848055
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "kind": "shed",
+    "label": "Tuinhuisje of terras",
+    "check": true
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8636415,
+     52.9851455
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8633376,
+     52.9852042
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.8
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8634979,
+     52.9852293
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 1.9
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8633182,
+     52.9849914
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 4.5
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8633735,
+     52.9848825
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 3.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8635531,
+     52.9848323
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8636996,
+     52.9848825
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.8
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.863788,
+     52.9848658
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8634702,
+     52.9848239
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8629259,
+     52.9846932
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.863064,
+     52.9846966
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8633901,
+     52.9846899
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8635117,
+     52.9846865
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8636388,
+     52.9846932
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8639483,
+     52.9846966
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8640754,
+     52.9846999
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.864208,
+     52.9847066
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8629259,
+     52.9847937
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.863064,
+     52.9847971
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8642301,
+     52.9848658
+    ]
+   },
+   "properties": {
+    "kind": "tree",
+    "r": 2.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8636415,
+     52.9851455
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "boom",
+    "label": "Grote boom bij de schuur"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8633182,
+     52.9849914
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "boom",
+    "label": "Boomgroep naast het huis"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8634896,
+     52.9851338
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "gras",
+    "label": "Midden van het grasveld"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8637825,
+     52.9851254
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "schuur",
+    "label": "Schuur"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8637604,
+     52.9849948
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "erf",
+    "label": "Erf bij de schuur"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8638294,
+     52.9847318
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "poort",
+    "label": "Begin van de oprit"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8639151,
+     52.9852896
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "poort",
+    "label": "Doorgang naar het weiland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8636719,
+     52.9847921
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "schuur",
+    "label": "Tuinhuisje of terras"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.8632436,
+     52.9851254
+    ]
+   },
+   "properties": {
+    "kind": "poi",
+    "poi_type": "pad",
+    "label": "Westpad"
+   }
+  }
+ ]
+}
