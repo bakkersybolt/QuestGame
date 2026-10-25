@@ -116,4 +116,6 @@ Naast de app zelf is het doel dat de gebruiker leert software te ontwikkelen doo
 
 De app draait in productie op de hobbyserver (https://aaronbakker.nl) en wordt uitgerold met een push naar `main` (skill `hobbyserver-deploy`). **Pushen naar `main` = live zetten:** alleen na expliciet akkoord.
 
+**Ontwikkelfase:** zolang `DEPLOY_ENABLED=false` staat in `deploy/app.env`, wordt er niet gedeployd. De workflow "Build & deploy" staat dan in GitHub uit, dus een push naar `main` zet niets live. Live zetten gaat via stap 0 van de skill `hobbyserver-deploy`.
+
 @deploy/SERVER.md

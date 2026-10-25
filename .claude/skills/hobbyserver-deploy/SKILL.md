@@ -11,6 +11,19 @@ beslissen, en volgt en controleert het daarna. Antwoord in het Nederlands.
 
 **Een push naar `main` = live zetten.** Commit en push dus nooit zonder uitdrukkelijk "ja".
 
+## 0. Mag er al gedeployd worden?
+
+Lees `DEPLOY_ENABLED` in `deploy/app.env`.
+
+- **`false` (ontwikkelfase):** stop hier. Meld dat de app nog niet uitgerold wordt en dat de
+  workflow "Build & deploy" in GitHub uitstaat, dus een push naar `main` zet niets live.
+  Pushen is dan alleen code delen (wel nog steeds na akkoord). Ga alleen verder als de
+  gebruiker uitdrukkelijk zegt dat de app nu live moet.
+- **Live zetten (na akkoord):** zet `DEPLOY_ENABLED=true`, voer `gh workflow enable deploy.yml`
+  uit en doorloop daarna stap 1 t/m 4 (de secrets uit stap 1.3 ontbreken nog bij de eerste keer).
+- **`true`:** ga door met stap 1. Controleer met `gh workflow list --all` dat "Build & deploy"
+  op `active` staat; staat hij uit, meld dat dan.
+
 ## 1. Controleren vóór de deploy (alleen lezen)
 
 1. **Instellingen**: lees `deploy/app.env`.
