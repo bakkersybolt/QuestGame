@@ -4,6 +4,11 @@ Het uitgewerkte game-design van QuestGame, per thema. Elk document beschrijft ho
 
 | Document | Thema | Status |
 | :--- | :--- | :--- |
-| _nog geen_ | | |
+| [`verhaal.md`](verhaal.md) | Held, wereld, communicator, resources, ritme en personages | Basis vastgelegd |
+| [`verhaalstructuur.md`](verhaalstructuur.md) | Seizoenen en de opzet van seizoen 1 | Seizoen 1 vastgelegd |
+| [`quests.md`](quests.md) | Opdrachtfamilies per wachter en vormen van opdrachten | Vastgelegd |
+| [`voortgang-en-beloning.md`](voortgang-en-beloning.md) | Titel, kleur, logboek en vrij te spelen functies van de communicator | Vastgelegd |
+| [`elementen.md`](elementen.md) | Vier elementen plus natuur, jaargetijden en de kringloop | Herzien na het grote verhaal |
+| [`communicator.md`](communicator.md) | Het fysieke ontwerp van de communicator: vorm, kop, draairing, knop en holster | Vastgelegd |
 
 Verwachte thema's (ontstaan zodra er een besluit over is): `wereld.md`, `personages.md`, `controller-in-het-verhaal.md`, `quests.md`, `verhaalstructuur.md`, `voortgang-en-beloning.md`.

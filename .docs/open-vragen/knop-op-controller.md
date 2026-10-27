@@ -23,4 +23,4 @@ Tijdelijk gekozen: geen knop. Het rondje begint en eindigt alleen op de wifi-ver
 
 ## Besluit
 
-_Nog open._
+Optie 1 (2026-10-26): er komt een duimknop om een rondje te starten en te stoppen; later ook ingedrukt houden om te praten. Zie `.docs/game-design/brainstorm/communicator/besluit.md`.
