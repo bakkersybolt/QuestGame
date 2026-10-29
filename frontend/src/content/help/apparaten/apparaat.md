@@ -1,7 +1,7 @@
 ---
 title: Een apparaat
 category: apparaten
-keywords: [apparaat, meting, metingen, logs, commando, knipperen, verwijderen, wachtwoord, ip-adres, opstartreden]
+keywords: [apparaat, metingen, logs, commando, verwijderen, wachtwoord, ip-adres, opstartreden, offline, onbekend]
 roles: []
 status: published
 updated: sprint-4
@@ -21,6 +21,7 @@ Dit scherm toont één apparaat in twee tabs. **Overzicht**: wat de controller n
 ## Goed om te weten
 
 - Een commando komt alleen aan als het apparaat **Online** is.
-- **Nieuw wachtwoord** werkt direct: het apparaat moet daarna opnieuw worden ingesteld.
+- **Nieuw wachtwoord** werkt direct: het apparaat is dan **Offline** tot het opnieuw is ingesteld.
+- Staat bij **Opstartreden** **Onbekend** nadat het apparaat op de computer was aangesloten, dan is dat normaal.
 - **Verwijderen** wist het apparaat met al zijn metingen. Dat kun je niet ongedaan maken.
 - Zie ook: [Live meekijken en bijwerken](live-en-bijwerken.md)
