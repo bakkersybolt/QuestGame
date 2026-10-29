@@ -228,6 +228,78 @@ wijzigingen:
 - **Nog open**: `docs/onderdelen/firmware.md` noemt nog `min_spiffs.csv` (→ track A). De hardwaretest door de
   gebruiker (stop 1) volgt.
 
+## Stand na fase 2 (Tracks) – klaar
+
+- **Besluiten** (herzien in fase 2):
+  - `OTA_HOST` is verplicht bij een OTA-upload; er is geen standaardhost, want het script weet niet welk apparaat
+    bedoeld is. `provision_device.py` print na het instellen de regel `OTA_HOST=<id>.local`. `--upload-port` gaat voor
+    `OTA_HOST`.
+  - `platformio.ini` gebruikt geen `${sysenv…}`. `scripts/ota_env.py` (pre-script) zet zelf `UPLOAD_PORT` en
+    `UPLOAD_FLAGS`.
+  - Rollback: de 120 s tellen alleen bij onafgebroken wifi.
+  - `esp_reset_reason` EXT (de resetknop) wordt `power_on`.
+  - De ACL-aanvulling draait bij elke (her)verbinding met de broker, niet alleen bij het opstarten.
+  - `reset_reason` `deep_sleep` toont als "Wakker uit diepe slaap" (keuze track C).
+- **Firmware** (track A, `firmware/src/`):
+  - `live_stream`: `start`, `stop`, `pause`, `resume`, `active`, `maintain`. Stuurt `heap`, `psram_free`, `rssi` en
+    `chip_temp_c`, en stopt vanzelf.
+  - `time_sync`: NTP in CET/CEST.
+  - `ota_link`: ArduinoOTA op poort 3232, hostnaam = deviceId, wachtwoord uit NVS `ota_pass`. mDNS start alleen hier;
+    `broker_discovery` vraagt `ota_link::mdnsReady()`.
+  - `boot_guard`:
+    - overschrijft `verifyRollbackLater()` met `true`;
+    - keurt de firmware goed zodra MQTT verbonden is, en rolt terug na 120 s wifi zonder MQTT;
+    - `BOOT_GUARD_SELFTEST_FAIL`;
+    - zet de markering `boot_guard/pending` in NVS, wat `reset_reason` `ota_rollback` geeft.
+  - `status_led::Mode::Updating`.
+  - `mqtt_link::onConnected`: de buffer is 192 B, de returns worden gecontroleerd, en `info` heeft `ip` en
+    `reset_reason`.
+  - `DeviceConfig.otaPassword[65]`; de regelbuffer van `serial_console` is 768 B.
+  - `[env:ota]` (`extends = env:dev`, `upload_protocol = espota`, `extra_scripts = pre:scripts/ota_env.py`).
+  - De build: dev 14,7 % flash (927 KB) en 15,6 % RAM; prod 14,6 %.
+  - Tests: native 13/13 (met `test_provisioning/`).
+- **Tools**:
+  - `devtools.ota_password()` (max 64 tekens; een omgevingsvariabele gaat voor de `.env` in de root);
+  - `provision_device.py` stuurt `ota_password` mee.
+  - De simulator:
+    - antwoordt op `ping` en `live` (nepwaarden, stopt vanzelf, een nieuw `live` vervangt het lopende);
+    - stuurt `info` met `ip` (LAN-IP) en `reset_reason: power_on`;
+    - met `--rollback` stuurt hij `ota_rollback`.
+- **Backend** (track B):
+  - `handlers.py`:
+    - `Live` gaat na validatie alleen naar `hub.publish`, zonder query of commit;
+    - `Info` slaat `ip` en `reset_reason` op zoals ze in het laatste bericht staan (ontbreken = `None`).
+  - `dynsec.device_acls()`.
+  - `service.sync_device_roles()` draait via `Broker(on_connected=…)` na elke (her)verbinding; "already exists" wordt
+    genegeerd.
+  - Nieuwe tests: `test_live.py`, `test_dynsec_sync.py` en uitbreidingen in `test_devices.py`.
+- **WebSocket-events**:
+  - `live`: `{type, device_id, at, uptime_ms, data:{heap, psram_free, rssi, chip_temp_c}}`;
+  - `info`: `{type, device_id, at, firmware, board, ip|null, reset_reason|null}`;
+  - `ack`: `{type, command_id, name, ok, error}`.
+- **Frontend** (track C):
+  - `DeviceDetailView.vue`: tabs Overzicht en Live (`?tab=live`, met push, zodat terug en vooruit werken);
+    `unmount-on-hide=false`.
+  - `components/devices/DeviceInfoCard.vue`, `LivePanel.vue` en `LiveChart.vue` (unovis, één lijn in
+    `var(--highlight)`).
+  - Een ack van `live` of `ping` geeft geen toast.
+  - Hulpartikel `content/help/apparaten/live-en-bijwerken.md`; `apparaat.md` is bijgewerkt.
+- **Bugfixes**: `test_migrations.py` verwacht head `0004_device_ip_reset_reason` (`3e08cf5`, leider). De test werd
+  stil overgeslagen zonder `TEST_DATABASE_URL`.
+- **Controles na het mergen** (`5e3ca47`):
+  - pytest: 463 geslaagd, 3 overgeslagen (de migratietests zonder `TEST_DATABASE_URL`, apart groen gedraaid);
+  - ruff schoon;
+  - lint, build en vitest (364) geslaagd;
+  - `pio run` dev, prod en ota geslaagd; native 13/13.
+- **Nog open** (→ fase 3):
+  - `docs/beheer.md` "Firmware bijwerken via OTA" en `docs/configuratie.md` (`OTA_PASSWORD`, `OTA_HOST`,
+    `BOOT_GUARD_SELFTEST_FAIL`);
+  - de ontwerpdocs;
+  - e2e met de simulator;
+  - de fixtures vergelijken met echte events;
+  - de checklist voor de gebruiker (stop 2).
+  - Voorstellen voor gedeelde testhulpen in sprint 7: `test/unovisStub.ts`, `makeAckEvent`, chart-tokens.
+
 ## Fase 1 – Fundament: bord en contract (sequentieel)
 
 **Doel**: de huidige firmware draait op de FireBeetle, en het contract voor live, ping en `info` ligt vast op alle
