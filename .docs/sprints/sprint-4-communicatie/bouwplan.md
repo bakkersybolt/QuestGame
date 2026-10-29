@@ -312,8 +312,9 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
 
 ### Track A – Firmware
 
-- Eigendom: `firmware/src/*`, `firmware/platformio.ini`, `firmware/lib/provisioning/**`, `tools/provision_device.py`,
-  `docs/onderdelen/firmware.md`
+- Eigendom: `firmware/src/*`, `firmware/platformio.ini`, `firmware/scripts/*`, `firmware/lib/provisioning/**`,
+  `firmware/test/test_provisioning/**`, `tools/provision_device.py`, `tools/devtools.py`, `backend/tests/test_devtools.py`,
+  `docs/onderdelen/firmware.md` (eigendom herzien in fase 1: `scripts/`, `test_provisioning/` en `devtools.py` erbij)
 - **`live_stream`** (nieuwe module):
   - `start(seconds, rateHz)`, `stop()`, `maintain()`;
   - publiceert op `live` `heap`, `psram_free`, `rssi` en `chip_temp_c` (`temperatureRead()`);
@@ -344,6 +345,10 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
   - `serial_console`/`config_store` slaan het op;
   - `provision_device.py` stuurt `ota_password` uit `OTA_PASSWORD` in de `.env` in de projectroot (via `devtools`)
     en waarschuwt als het ontbreekt.
+- **`devtools.py`**: `ota_password()` leest `OTA_PASSWORD` uit de `.env` in de projectroot (met test in
+  `test_devtools.py`).
+- **`firmware/scripts/ota_env.py`** (`extra_scripts` van `[env:ota]`): leest `OTA_PASSWORD` en `OTA_HOST` uit de `.env`
+  in de projectroot (een shellvariabele gaat voor), zodat `appcreator flash --env ota` werkt zonder `export`.
 - **`[env:ota]`** in `platformio.ini`: `extends = env:dev`, `upload_protocol = espota`, `upload_port` uit
   `${sysenv.OTA_HOST}` (standaard `<device_id>.local`), `upload_flags = --auth=${sysenv.OTA_PASSWORD}`.
 - **`info`** met `ip` en `reset_reason` in `mqtt_link::onConnected`.
@@ -355,8 +360,7 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
 
 - Eigendom: `backend/app/iot/handlers.py`, `backend/app/iot/dynsec.py`, `backend/app/iot/service.py`,
   `backend/app/iot/broker.py`, `backend/tests/test_devices.py`, `backend/tests/test_live.py`,
-  `backend/tests/test_dynsec_sync.py`, `tools/simulate_device.py`, `tools/devtools.py`,
-  `backend/tests/test_devtools.py`, `docs/onderdelen/koppeling.md`
+  `backend/tests/test_dynsec_sync.py`, `tools/simulate_device.py`, `docs/onderdelen/koppeling.md`
 - **`handlers.py`**:
   - `Live` → alleen `hub.publish({type: "live", device_id, at, uptime_ms, data})`, zonder database en zonder commit;
   - `Info` met `ip`/`reset_reason` in het event.
@@ -370,7 +374,6 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
     die vanzelf stoppen;
   - `info` met `ip` en `reset_reason: "power_on"`;
   - optie `--rollback` stuurt `reset_reason: "ota_rollback"`.
-- **`devtools.py`**: `ota_password()` leest `OTA_PASSWORD` uit de `.env` in de projectroot.
 - Tests:
   - live wordt doorgegeven en niet opgeslagen;
   - `latency_ms`;
