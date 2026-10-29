@@ -55,6 +55,16 @@ void update() {
             if (ledOn && elapsed >= 50) set(false);
             else if (!ledOn && elapsed >= 3000) set(true);
             break;
+        case Mode::Updating: {
+            // Two short flashes, then a pause: on 80, off 80, on 80, off 400 ms
+            static int step = 0;
+            const unsigned long durations[] = {80, 80, 80, 400};
+            if (elapsed >= durations[step]) {
+                step = (step + 1) % 4;
+                set(step == 0 || step == 2);
+            }
+            break;
+        }
     }
 }
 

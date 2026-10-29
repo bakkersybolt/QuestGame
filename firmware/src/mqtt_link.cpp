@@ -1,12 +1,14 @@
 #include "mqtt_link.h"
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <esp_idf_version.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <mqtt_client.h>
 #include <string.h>
 
+#include "boot_guard.h"
 #include "certs.h"
 #include "messages.h"
 #include "remote_log.h"
@@ -37,13 +39,21 @@ char statusTopic[96];
 char cmdTopic[96];
 char offlinePayload[48];
 
+// Runs in the esp-mqtt task: only fixed buffers and values that are safe to read from another task
 void onConnected() {
     isConnected = true;
-    char payload[96];
-    contract::buildStatus(payload, sizeof(payload), contract::STATE_ONLINE);
-    publish(contract::KIND_STATUS, payload, 1, true);
-    contract::buildInfo(payload, sizeof(payload), FIRMWARE_VERSION, BOARD_NAME);
-    publish(contract::KIND_INFO, payload, 1, true);
+    char payload[192];  // info with ip and reset_reason is ~130 bytes
+    if (contract::buildStatus(payload, sizeof(payload), contract::STATE_ONLINE)) {
+        publish(contract::KIND_STATUS, payload, 1, true);
+    }
+    IPAddress addr = WiFi.localIP();
+    char ip[16];
+    snprintf(ip, sizeof(ip), "%u.%u.%u.%u", addr[0], addr[1], addr[2], addr[3]);
+    if (contract::buildInfo(payload, sizeof(payload), FIRMWARE_VERSION, BOARD_NAME, ip, boot_guard::resetReason())) {
+        publish(contract::KIND_INFO, payload, 1, true);
+    } else {
+        Serial.println("[error] info-bericht past niet in de buffer, niet verstuurd");
+    }
     esp_mqtt_client_subscribe(client, cmdTopic, 1);
     LOG_INFO("MQTT verbonden met %s", uri);
 }
