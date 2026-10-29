@@ -63,3 +63,13 @@ def test_password_from_backend_env(monkeypatch, tmp_path):
     assert devtools.app_password() == "uit-backend"
     (tmp_path / "backend" / ".env").unlink()
     assert devtools.app_password() == "uit-root"
+
+
+def test_ota_password_from_root_env_and_environment(monkeypatch, tmp_path):
+    monkeypatch.delenv("OTA_PASSWORD", raising=False)
+    monkeypatch.setattr(devtools, "ROOT", tmp_path)
+    assert devtools.ota_password() == ""  # no .env: OTA stays off
+    (tmp_path / ".env").write_text("MQTT_PORT=1885\nOTA_PASSWORD='uit-root'\n", encoding="utf-8")
+    assert devtools.ota_password() == "uit-root"
+    monkeypatch.setenv("OTA_PASSWORD", "uit-shell")
+    assert devtools.ota_password() == "uit-shell"

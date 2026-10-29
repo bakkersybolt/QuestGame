@@ -42,6 +42,7 @@ ProvisionResult parseProvisioning(const char* json, size_t len, DeviceConfig& ou
         {"device_id", cfg.deviceId, sizeof(cfg.deviceId), true},
         {"mqtt_username", cfg.mqttUsername, sizeof(cfg.mqttUsername), true},
         {"mqtt_password", cfg.mqttPassword, sizeof(cfg.mqttPassword), true},
+        {"ota_password", cfg.otaPassword, sizeof(cfg.otaPassword), false},
     };
     for (const Field& f : fields) {
         const char* value = p[f.key] | "";
