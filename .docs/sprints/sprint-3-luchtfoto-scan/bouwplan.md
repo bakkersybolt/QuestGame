@@ -38,7 +38,7 @@ Aan te vullen bij de start vanuit sprint 2. Verwacht:
 - Alembic met de revisies `0001`/`0002`.
 - `services/http.py`, `EXTERNAL_FIXTURES_DIR` en Playwright.
 - Er is nog **geen Claude-koppeling** in de backend; die kwam oorspronkelijk in de verhaal-sprint. Deze sprint maakt
-  de gedeelde client, die sprint 4 hergebruikt.
+  de gedeelde client, die sprint 5 (verhaal) hergebruikt.
 - Er is nog geen bestandsopslag. In productie overleeft alleen `/data` een deploy (`deploy/SERVER.md`).
 - PDOK WMS `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0`, laag `Actueel_orthoHR`, GetMap in EPSG:3857: getest
   op 25-10-2026 (200, image/jpeg).
@@ -132,7 +132,7 @@ wijzigingen:
     te heroverwegen na de proefscan.
   - `SCAN_TIMEOUT_S = 90`
 - **`services/claude_client.py`:** `get_claude_client()` (dependency, `AsyncAnthropic`) en `ClaudeError` (→ 502).
-  Bedoeld om in sprint 4 te hergebruiken.
+  Bedoeld om in sprint 5 (verhaal) te hergebruiken.
 - **`services/playfield/georef.py`** (puur, met tests in `test_georef.py`):
   - `AffineGeoref.from_corners(corners, width, height)`;
   - `pixel_to_lonlat`, `lonlat_to_pixel`;

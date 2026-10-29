@@ -13,7 +13,7 @@ sprint-<nr>-<onderwerp>/
 
 Vink een plak af als hij gebouwd en getest is, en een sprint als hij op `main` staat. De link naar de sprintmap komt bij de kop zodra de sprint is voorbereid.
 
-De hardware is nog niet gekozen (todo `.todos/firmware/hardware-onderdelen-kiezen.md`). Sprints 1 tot en met 5 werken daarom met de simulator (`tools/simulate_device.py`) en de firmware op het huidige bord, zonder echte sensoren. Sprint 6 begint pas als de hardware er is. Hij hangt alleen af van plak 1 en 13 en mag naar voren als de hardware eerder binnen is: rennen herkennen is het grootste risico van de PoC.
+De testhardware is gekozen: een DFRobot FireBeetle 2 ESP32-S3-U met losse modules (`.docs/hardware/design-docs/componenten.md`). Sprint 4 brengt de communicatie op dat bord aan de praat, nog zonder sensoren. Sprints 5 en 6 werken met de simulator (`tools/simulate_device.py`) en nepdata. Sprint 7 sluit de sensoren aan. Hij hangt alleen af van plak 1, 10 en 16 en mag naar voren als de modules eerder binnen zijn: rennen herkennen is het grootste risico van de PoC.
 
 ## [x] Sprint 1: [`sprint-1-basis-speelveld`](sprint-1-basis-speelveld/bouwplan.md)
 
@@ -80,65 +80,88 @@ Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/game-design/b
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 4: `sprint-4-verhaal`
+## [ ] Sprint 4: [`sprint-4-communicatie`](sprint-4-communicatie/bouwplan.md)
 
-- [ ] **10. Eerste hoofdstuk:** met één klik schrijft Claude een hoofdstuk met een geldige quest uit de catalogus. Hiermee is succescriterium 2 gehaald.
+De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ESP32-S3-U (N16R8), zie `.docs/hardware/design-docs/componenten.md`. Nog zonder sensoren.
+
+- [ ] **10. Controller op de FireBeetle:** de firmware draait op de FireBeetle 2 ESP32-S3 (16 MB flash, 8 MB PSRAM), is via USB in te stellen, staat online in de app en reageert op `blink`.
+  - Entiteiten: `devices.ip`, `devices.reset_reason`
+  - Endpoints: `GET /devices/{id}` met `ip` en `reset_reason`; de broker-rechten van bestaande apparaten worden bij het opstarten bijgewerkt
+  - Schermen: geen
+  - Berichten: optionele velden `ip` en `reset_reason` in `info`
+  - Firmware: bord, flash-indeling (2× 6 MB app, ~3,9 MB LittleFS), PSRAM, USB-CDC, led-pin
+- [ ] **11. Live data:** de beheerder ziet de controller een paar keer per seconde live in een grafiek, en meet met een ping de vertraging heen en terug.
+  - Entiteiten: geen (live data wordt niet opgeslagen)
+  - Endpoints: `GET /devices/{id}/commands` met `latency_ms`; het WebSocket-bericht `live`
+  - Schermen: #9 Apparaten (tabs Overzicht en Live)
+  - Berichten: commando's `ping` en `live` (`seconds`, `rate_hz`), topic `live`
+  - Firmware: live-modus die vanzelf stopt, `ping`, tijd via NTP
+- [ ] **12. OTA met PlatformIO:** nieuwe firmware gaat zonder kabel vanaf de laptop naar de controller (`pio run -e ota -t upload`); start hij niet goed op, dan valt hij terug op de vorige versie.
+  - Entiteiten: geen
+  - Endpoints: geen
+  - Schermen: #9 Apparaten (opstartreden, melding bij een rollback)
+  - Berichten: geen nieuwe (`reset_reason` in `info`, plak 10)
+  - Firmware: `ota_link` (ArduinoOTA met wachtwoord uit NVS), `boot_guard` (rollback), omgeving `ota` in `platformio.ini`
+
+## [ ] Sprint 5: `sprint-5-verhaal`
+
+- [ ] **13. Eerste hoofdstuk:** met één klik schrijft Claude een hoofdstuk met een geldige quest uit de catalogus. Hiermee is succescriterium 2 gehaald.
   - Entiteiten: `players`, `chapters`, `quests`; de questcatalogus in de code (`run_intervals`, `stand_still`, `be_outside`)
   - Endpoints: `GET`/`PUT /player`, `GET /chapters`, `POST /chapters` (Claude API met structured output, controle tegen de catalogus, hooguit twee nieuwe pogingen), `GET /quest-types`
   - Schermen: #2 Avontuur (standen "geen quest" en "quest open"), #8 Instellingen
   - Berichten: geen
   - Firmware: geen
-- [ ] **11. Verhaal teruglezen:** de speler leest eerdere hoofdstukken terug.
+- [ ] **14. Verhaal teruglezen:** de speler leest eerdere hoofdstukken terug.
   - Entiteiten: geen nieuwe
   - Endpoints: `GET /chapters/{id}`
   - Schermen: #3 Verhaal, #4 Hoofdstuk
   - Berichten: geen
   - Firmware: geen
-- [ ] **12. Quest naar de controller:** de speler stuurt de quest naar de controller, die hem bewaart en bevestigt.
+- [ ] **15. Quest naar de controller:** de speler stuurt de quest naar de controller, die hem bewaart en bevestigt.
   - Entiteiten: `quests.status` (`open` → `sent`), `quests.command_id`
   - Endpoints: `POST /quests/{id}/send`; het WebSocket-bericht `quest`
   - Schermen: #2 Avontuur (knop "Stuur naar controller", stand "Ga naar buiten!")
   - Berichten: commando `start_quest`
   - Firmware: de handler voor `start_quest` (de quest bewaren in NVS, een dubbel commando-id negeren) en de led-stand "quest bezig"
 
-## [ ] Sprint 5: `sprint-5-rondjes`
+## [ ] Sprint 6: `sprint-6-rondjes`
 
-- [ ] **13. Rondje synchroniseren:** na een rondje buiten stuurt de controller (of de simulator) zijn log in stukken naar de backend, zonder dat er iets verloren gaat of dubbel binnenkomt.
+- [ ] **16. Rondje synchroniseren:** na een rondje buiten stuurt de controller (of de simulator) zijn log in stukken naar de backend, zonder dat er iets verloren gaat of dubbel binnenkomt.
   - Entiteiten: `outings`, `outing_chunks`
   - Endpoints: `GET /outings`; het WebSocket-bericht `outing`; via MQTT de ontvangst en bevestiging van de logstukken
   - Schermen: #6 Rondjes; #2 Avontuur (stand "Wachten op controller…")
   - Berichten: nieuw bericht met een logstuk (`session_id`, `seq`, regels), een bevestiging van de backend, `battery_pct` in de telemetrie, de foutcode `storage_full`
   - Firmware: stand-alone loggen naar flash (een rondje begint als de wifi wegvalt), het log in stukken versturen bij terugkomst, alleen bevestigde stukken wissen; de simulator speelt een heel rondje na met nepdata
-- [ ] **14. Tijd buiten berekenen:** de backend berekent uit de buiten-signalen en het weer hoelang de speler buiten was.
+- [ ] **17. Tijd buiten berekenen:** de backend berekent uit de buiten-signalen en het weer hoelang de speler buiten was.
   - Entiteiten: `outing_results`
   - Endpoints: `GET /outings/{id}` (met de tijdlijn), `POST /outings/{id}/evaluate`; Open-Meteo voor het weer
   - Schermen: #7 Rondje (resultaat, tijdlijn per minuut)
-  - Berichten: geen nieuwe (de buiten-signalen zitten in de logstukken van plak 7)
+  - Berichten: geen nieuwe (de buiten-signalen zitten in de logstukken van plak 16)
   - Firmware: geen
-- [ ] **15. Quest beoordelen:** de backend beoordeelt het rondje tegen de quest, en de speler ziet of hij hem heeft gehaald.
+- [ ] **18. Quest beoordelen:** de backend beoordeelt het rondje tegen de quest, en de speler ziet of hij hem heeft gehaald.
   - Entiteiten: `quests.status` (`sent` → `completed`/`failed`), `outing_results.passed` en `details`
   - Endpoints: beoordeling na `evaluate`; `POST /quests/{id}/send` opnieuw na `failed`
   - Schermen: #2 Avontuur (standen "gehaald" met "Volgend hoofdstuk" en "niet gehaald" met "Opnieuw proberen"), #4 Hoofdstuk (pogingen)
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 6: `sprint-6-sensoren`
+## [ ] Sprint 7: `sprint-7-sensoren`
 
 Begint pas als de hardware gekozen en binnen is.
 
-- [ ] **16. Kalibratie:** de beheerder neemt ruwe beweging op met een label en downloadt die als CSV, om de drempels voor rennen af te stellen.
+- [ ] **19. Kalibratie:** de beheerder neemt ruwe beweging op met een label en downloadt die als CSV, om de drempels voor rennen af te stellen.
   - Entiteiten: `raw_recordings`
   - Endpoints: `POST`/`GET /devices/{device_id}/recordings` (met `?format=csv`)
   - Schermen: #9 Apparaten (tab Kalibratie, met een grafiek)
   - Berichten: commando `record_raw` (`seconds` 10–60), bericht met ruwe IMU-data, foutcode `sensor_unavailable`
   - Firmware: de IMU-driver (I2C) en een opname op 50 Hz
-- [ ] **17. Rennen herkennen:** de controller deelt elke seconde in als stil, lopen of rennen. Getest met 10 proefrondjes (succescriterium 4).
+- [ ] **20. Rennen herkennen:** de controller deelt elke seconde in als stil, lopen of rennen. Getest met 10 proefrondjes (succescriterium 4).
   - Entiteiten: geen nieuwe
   - Endpoints: geen nieuwe
   - Schermen: #7 Rondje (renstukken uit echte data)
   - Berichten: `activity` in de logstukken uit de echte IMU in plaats van nepdata
   - Firmware: de indeling van de activiteit met drempels uit de kalibratie, met native tests op opgenomen data
-- [ ] **18. Echte buiten-signalen:** de controller meet licht, GPS-satellieten, temperatuur, vocht en de batterij. Getest met echte rondjes (succescriterium 3).
+- [ ] **21. Echte buiten-signalen:** de controller meet licht, GPS-satellieten, temperatuur, vocht en de batterij. Getest met echte rondjes (succescriterium 3).
   - Entiteiten: geen nieuwe
   - Endpoints: geen nieuwe
   - Schermen: #7 Rondje (buiten-score uit echte data)

@@ -21,7 +21,7 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 
 - **Route:** `/`
 - **Doel:** het huidige hoofdstuk en de quest volgen, van begin tot resultaat.
-- **Stand na sprint 1:** tijdelijk een startscherm in de nieuwe stijl ("Je avontuur begint binnenkort") met de link "Speelveld instellen" naar #5. Het echte scherm komt in sprint 4 (verhaal).
+- **Stand na sprint 1:** tijdelijk een startscherm in de nieuwe stijl ("Je avontuur begint binnenkort") met de link "Speelveld instellen" naar #5. Het echte scherm komt in sprint 5 (verhaal).
 - **Inhoud:** het nieuwste hoofdstuk (`GET /chapters`) met de quest, de status van de controller (`GET /devices`) en het laatste rondje bij de quest. Live bijgewerkt via de WebSocket `/devices/stream` (berichten `quest`, `outing` en de apparaatstatus).
 - **Acties en toestanden**, afhankelijk van de stand:
 

@@ -20,7 +20,7 @@ questdoelen (nummer, lat/lon). Dan kan de controller met GPS het lampje oranje o
 
 In speelveld 2.0 (sprint 2) liggen de cirkel en de veelhoek klaar in de backend en in `playfield.json`. De
 GPS-grensbewaking zelf staat buiten de scope van de PoC (`08-randvoorwaarden-en-scope.md`, punt 2). Ze kan pas met
-de GPS-driver uit sprint 6.
+de GPS-driver uit sprint 7.
 
 ## Aanpak
 
