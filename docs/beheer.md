@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
+trefwoorden: [beheer, ota, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
 code:
   - backend/app/
-bijgewerkt: sprint-2
+bijgewerkt: sprint-4
 ---
 
 # Beheer
@@ -21,6 +21,7 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Migraties testen | `TEST_DATABASE_URL=postgresql+asyncpg://…/questgame_<naam>_test .venv/bin/pytest tests/test_migrations.py` (de naam moet "test" bevatten; de database wordt leeggemaakt) | ontwikkelaar |
 | Database leegmaken (ontwikkeling) | `docker compose down -v` (verwijdert alle gegevens) | ontwikkelaar |
 | Firmware op een ESP32 zetten | `appcreator flash` (`--env prod` voor productie) | ontwikkelaar |
+| Firmware bijwerken via wifi (OTA) | Zie [Firmware bijwerken via OTA](#firmware-bijwerken-via-ota) | ontwikkelaar |
 | Apparaat instellen of opnieuw instellen | `backend/.venv/bin/python tools/provision_device.py --name "<naam>"` of `--device-id <id>` | ontwikkelaar |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
 | Apparaat terug naar fabrieksinstellingen | `{"factory_reset":true}` in de seriële monitor | ontwikkelaar |
@@ -48,6 +49,17 @@ De app staat achter één wachtwoord, zonder accounts. Na inloggen krijgt de bro
   poging, ook de goede (429), tot de eerste van die fouten een minuut oud is. Een herstart van de backend wist de
   rem. Hoe het cookie en de rem werken: [Inloggen en sessies](onderdelen/inloggen.md).
 
+## Firmware bijwerken via OTA
+
+| Stap | Hoe |
+| :--- | :--- |
+| 1. Eenmalig | Zet `OTA_PASSWORD` en `OTA_HOST=<device_id>.local` in de `.env` in de projectroot (zie [configuratie.md](configuratie.md#poorten-env-in-de-projectroot)). Flash één keer via USB (`appcreator flash`) en draai daarna `tools/provision_device.py --device-id <id>`: dat zet het wachtwoord in de NVS van de controller |
+| 2. Nieuwe versie | Verhoog `FIRMWARE_VERSION` in `firmware/platformio.ini` |
+| 3. Uploaden | `appcreator flash --env ota` (ander apparaat: `--port <id>.local`), of `pio run -d firmware -e ota -t upload` |
+| 4. Controleren | De led toont "bijwerken", de controller herstart en #9 Apparaten toont de nieuwe versie |
+
+Is de opstartreden daarna **Teruggezet na mislukte update** (`ota_rollback`), dan kwam de nieuwe versie binnen 120 s niet bij de broker en draait de vorige weer. Kijk in de seriële log (`appcreator dev`) waarom, los het op en upload opnieuw. Hoe de rollback werkt: [Firmware](onderdelen/firmware.md#ota-en-rollback).
+
 ## Problemen
 
 | Probleem | Oplossing |
@@ -62,4 +74,7 @@ De app staat achter één wachtwoord, zonder accounts. Na inloggen krijgt de bro
 | "Te veel pogingen, wacht een minuut" bij het goede wachtwoord | De inlogrem staat aan: wacht een minuut, of herstart de backend |
 | "De kaart kon niet worden opgehaald" of het voorstel duurt lang | Overpass is druk (24–37 s is normaal, de backend wacht 60 s). Probeer het later opnieuw; zie [OpenStreetMap](onderdelen/openstreetmap.md) |
 | "Het adres kon niet worden gezocht" | Nominatim faalt of is te traag (10 s). Probeer het later opnieuw; de grens kun je ook zonder zoeken tekenen |
+| OTA-upload: "geen OTA_HOST" of "geen OTA_PASSWORD" | Zet ze in de `.env` in de projectroot |
+| OTA-upload krijgt geen antwoord | Klopt `OTA_HOST`? Staan laptop en controller op hetzelfde netwerk? Is de controller na het flashen opnieuw ingesteld met `OTA_PASSWORD`? |
+| OTA-upload: "Authentication Failed" | `OTA_PASSWORD` in `.env` is anders dan op de controller: draai `provision_device.py` opnieuw (via USB) |
 | De frontend krijgt geen antwoord van de API | Draait de backend op `BACKEND_PORT`? Staat `VITE_PROXY_TARGET` goed? Zie [configuratie.md](configuratie.md) |
