@@ -1,7 +1,7 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
 code:
   - backend/app/
 bijgewerkt: sprint-4
@@ -20,7 +20,7 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Database bijwerken (migraties) | Gaat vanzelf bij het starten van de backend (`run_migrations()` in `backend/app/db/migrations.py`, Alembic `upgrade head`). Een database uit sprint 1 krijgt eerst `0001_baseline`. Nieuwe migratie: `cd backend && .venv/bin/alembic revision --autogenerate -m "<wat>"` en nalezen | ontwikkelaar |
 | Migraties testen | `TEST_DATABASE_URL=postgresql+asyncpg://…/questgame_<naam>_test .venv/bin/pytest tests/test_migrations.py` (de naam moet "test" bevatten; de database wordt leeggemaakt) | ontwikkelaar |
 | Database leegmaken (ontwikkeling) | `docker compose down -v` (verwijdert alle gegevens) | ontwikkelaar |
-| Firmware op een ESP32 zetten | `appcreator flash` (`--env prod` voor productie) | ontwikkelaar |
+| Firmware op een ESP32 zetten | `appcreator flash` (`--env prod` voor productie, `--port /dev/cu.usbmodem…` als hij de verkeerde poort kiest) | ontwikkelaar |
 | Firmware bijwerken via wifi (OTA) | Zie [Firmware bijwerken via OTA](#firmware-bijwerken-via-ota) | ontwikkelaar |
 | Apparaat instellen of opnieuw instellen | `backend/.venv/bin/python tools/provision_device.py --name "<naam>"` of `--device-id <id>` | ontwikkelaar |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
@@ -66,6 +66,10 @@ Is de opstartreden daarna **Teruggezet na mislukte update** (`ota_rollback`), da
 | :--- | :--- |
 | `appcreator dev` meldt dat een poort in gebruik is | `lsof -i :<poort>` toont het proces; stop het, of kies een nieuw blok met `appcreator ports --reassign` |
 | Apparaat blijft offline | `appcreator dev` toont `[esp32]`: staat er "WiFi verbonden"? Zelfde 2,4 GHz-netwerk als de laptop? Firewall van macOS voor Docker toegestaan? |
+| Apparaat offline na **Nieuw wachtwoord** | Klopt: het oude wachtwoord werkt meteen niet meer, dus de broker laat het apparaat niet meer toe. Stel het opnieuw in met `provision_device.py --device-id <id>` (via USB) |
+| Geen `[esp32]`-regels in de logs | Alleen `appcreator dev` leest de USB-poort mee; `./dev.sh` doet dat niet |
+| Eerste USB-flash: "Could not open port" of een `Bluetooth`-poort | PlatformIO kiest de verkeerde poort. Geef hem mee: `appcreator flash --port /dev/cu.usbmodem…` (`ls /dev/cu.*`). Gebruik een datakabel (geen laadkabel); lukt het nog niet, houd BOOT ingedrukt en druk op RST |
+| Opstartreden **Onbekend** na flashen of aansluiten via USB | Normaal: een reset via de USB-poort heeft geen eigen reden in het contract |
 | Led knippert snel | Het apparaat is niet ingesteld: draai `tools/provision_device.py` |
 | Backend: "Broker weigert de verbinding" | `MQTT_ADMIN_PASSWORD` in `.env` is veranderd na de eerste start van de broker. Zet het oude terug, of `docker compose down -v` en stel de apparaten opnieuw in |
 | Berichten van een apparaat worden genegeerd | Andere contractversie (`v`) dan de backend: flash de nieuwe firmware |
@@ -75,6 +79,7 @@ Is de opstartreden daarna **Teruggezet na mislukte update** (`ota_rollback`), da
 | "De kaart kon niet worden opgehaald" of het voorstel duurt lang | Overpass is druk (24–37 s is normaal, de backend wacht 60 s). Probeer het later opnieuw; zie [OpenStreetMap](onderdelen/openstreetmap.md) |
 | "Het adres kon niet worden gezocht" | Nominatim faalt of is te traag (10 s). Probeer het later opnieuw; de grens kun je ook zonder zoeken tekenen |
 | OTA-upload: "geen OTA_HOST" of "geen OTA_PASSWORD" | Zet ze in de `.env` in de projectroot |
+| OTA-upload op macOS: "Host … Not Found" of "No route to host" | macOS blokkeert het lokale netwerk voor de terminal of editor: zet die aan bij Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk, en start de terminal opnieuw |
 | OTA-upload krijgt geen antwoord | Klopt `OTA_HOST`? Staan laptop en controller op hetzelfde netwerk? Is de controller na het flashen opnieuw ingesteld met `OTA_PASSWORD`? |
 | OTA-upload: "Authentication Failed" | `OTA_PASSWORD` in `.env` is anders dan op de controller: draai `provision_device.py` opnieuw (via USB) |
 | De frontend krijgt geen antwoord van de API | Draait de backend op `BACKEND_PORT`? Staat `VITE_PROXY_TARGET` goed? Zie [configuratie.md](configuratie.md) |
