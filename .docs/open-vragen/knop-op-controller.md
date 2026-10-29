@@ -4,7 +4,7 @@ bron: gebruiker
 blokkeert: kan wachten
 gerelateerd:
   - .docs/ontwerp/03-hardware-en-koppeling.md
-  - .todos/firmware/hardware-onderdelen-kiezen.md
+  - .docs/hardware/design-docs/componenten.md
 ---
 
 # Komt er een knop op de controller om een rondje zelf te starten en te stoppen?

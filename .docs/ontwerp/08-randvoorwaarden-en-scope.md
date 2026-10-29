@@ -39,7 +39,7 @@ Productie op de hobbyserver (<https://aaronbakker.nl>), uitgerold via GitHub Act
 3. **De camera en fotoquests.**
 4. **Het verhaalgeheugen:** Claude verwerkt eerdere resultaten nog niet in het vervolg.
 5. **Meerdere spelers**, accounts en rollen.
-6. **BLE-instellen**, een wifi-instelpagina en **OTA-updates**.
-7. **De exacte hardwarekeuze en een behuizing** (todo `.todos/firmware/hardware-onderdelen-kiezen.md`) en **de knop** (open vraag `.docs/open-vragen/knop-op-controller.md`).
+6. **BLE-instellen** en een wifi-instelpagina. **OTA-updates** vallen sinds sprint 4 wel binnen de scope: via wifi met PlatformIO, met rollback (zie `03-hardware-en-koppeling.md`, Updates). Bijwerken via de backend of de app valt erbuiten (open vraag `.docs/open-vragen/ota-via-backend.md`).
+7. **Een behuizing** en **de knop** (open vraag `.docs/open-vragen/knop-op-controller.md`). De onderdelen zelf zijn gekozen: `.docs/hardware/design-docs/componenten.md`.
 8. **Voorlezen** van het verhaal (text-to-speech).
 9. **Een dagelijks maximum** op het aantal hoofdstukken.
