@@ -292,7 +292,11 @@ defineExpose({ handleEvent })
           <template v-if="running">Stopt vanzelf over {{ remaining }} s</template>
           <template v-else>Gestopt</template>
         </span>
-        <span class="text-muted-foreground inline-flex items-center gap-1 text-sm" data-testid="live-rate">
+        <span
+          class="text-muted-foreground inline-flex items-center gap-1 text-sm"
+          data-testid="live-rate"
+          :data-rate="realRate ?? ''"
+        >
           <Activity class="size-4" aria-hidden="true" />
           <template v-if="realRate !== null">{{ format(realRate) }} berichten per seconde</template>
           <template v-else>Nog geen berichten</template>

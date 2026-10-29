@@ -5,7 +5,10 @@
  */
 import type { Device, DeviceCommand, InfoEvent, LiveEvent } from '@/types'
 
+/** A time in a REST response (Pydantic writes UTC with `Z`). */
 export const AT = '2026-10-29T12:00:00Z'
+/** The same time in a socket event (`handlers.py` uses `datetime.isoformat()`, so `+00:00`). */
+export const EVENT_AT = '2026-10-29T12:00:00+00:00'
 
 export function makeDevice(overrides: Partial<Device> = {}): Device {
   return {
@@ -42,7 +45,7 @@ export function makeLiveEvent(overrides: Partial<Omit<LiveEvent, 'type'>> = {}):
   return {
     type: 'live',
     device_id: 'firebeetle',
-    at: AT,
+    at: EVENT_AT,
     uptime_ms: 12_000,
     data: { heap: 251_234, psram_free: 8_123_456, rssi: -61, chip_temp_c: 40.5 },
     ...overrides,
@@ -54,7 +57,7 @@ export function makeInfoEvent(overrides: Partial<Omit<InfoEvent, 'type'>> = {}):
   return {
     type: 'info',
     device_id: 'firebeetle',
-    at: AT,
+    at: EVENT_AT,
     firmware: '0.1.0',
     board: 'firebeetle2-esp32s3',
     ip: '192.168.1.42',

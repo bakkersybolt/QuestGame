@@ -4,7 +4,7 @@ import { toast } from 'vue-sonner'
 
 import LivePanel from '@/components/devices/LivePanel.vue'
 import { mockedApi } from '@/test/api'
-import { AT, makeCommand, makeLiveEvent } from '@/test/fixtures/device'
+import { AT, EVENT_AT, makeCommand, makeLiveEvent } from '@/test/fixtures/device'
 import { httpError } from '@/test/helpers'
 import type { DeviceEvent } from '@/types/device'
 
@@ -27,7 +27,7 @@ vi.mock('@unovis/vue', async () => {
 const api = mockedApi()
 
 function ack(command_id: string, ok = true, error: string | null = null, name = 'ping'): DeviceEvent {
-  return { type: 'ack', device_id: 'firebeetle', at: AT, command_id, name, ok, error }
+  return { type: 'ack', device_id: 'firebeetle', at: EVENT_AT, command_id, name, ok, error }
 }
 
 function mountPanel(props: Partial<{ online: boolean; active: boolean }> = {}) {
@@ -178,7 +178,7 @@ describe('LivePanel', () => {
     const { wrapper, emit } = mountPanel()
     await wrapper.get('[data-testid=live-start]').trigger('click')
     await flushPromises()
-    emit({ type: 'status', device_id: 'firebeetle', at: AT, state: 'offline' })
+    emit({ type: 'status', device_id: 'firebeetle', at: EVENT_AT, state: 'offline' })
     await flushPromises()
     expect(wrapper.get('[data-testid=live-panel]').attributes('data-live-state')).toBe('stopped')
     wrapper.unmount()
