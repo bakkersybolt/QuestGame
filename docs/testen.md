@@ -20,7 +20,7 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | Backend-lint | `cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .` |
 | Frontend-tests | `cd frontend && npm run test` |
 | Frontend-lint en types | `cd frontend && npm run lint && npm run build` |
-| End-to-end (Playwright, Chrome) | `cd frontend && npm run test:e2e`: start zelf een backend op 8210 (SQLite, `EXTERNAL_FIXTURES_DIR`) en Vite op 5310; tegels gemockt in `e2e/support/mocks.ts`, kaarthelpers (Leaflet, Geoman) in `e2e/support/map.ts` |
+| End-to-end (Playwright, Chrome) | `cd frontend && npm run test:e2e`: start zelf een backend op 8210 (SQLite, `EXTERNAL_FIXTURES_DIR`) en Vite op 5310; tegels gemockt in `e2e/support/mocks.ts`, kaarthelpers (Leaflet, Geoman) in `e2e/support/map.ts`. `devices-live.spec.ts` heeft de lokale broker nodig (`docker compose up -d mosquitto`): `e2e/support/simulator.ts` start de simulator als apparaat `e2e-sim` en ruimt hem na afloop op (retained berichten, account) |
 | Migraties op Postgres | `TEST_DATABASE_URL=…/questgame_<naam>_test .venv/bin/pytest tests/test_migrations.py` |
 | Alleen de documentatie | `cd backend && .venv/bin/pytest tests/test_docs.py` |
 | Contract firmware ↔ backend | `cd backend && .venv/bin/pytest tests/test_contract.py` |
