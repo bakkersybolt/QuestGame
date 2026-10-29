@@ -1,14 +1,14 @@
 ---
 onderwerp: Koppeling met de hardware
 categorie: onderdeel
-trefwoorden: [hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, wachtwoord, simulator, provisioning, websocket]
+trefwoorden: [hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket]
 code:
   - contract/messages.json
   - backend/app/iot/
   - backend/app/api/v1/endpoints/devices.py
   - mosquitto/
   - tools/
-bijgewerkt: start
+bijgewerkt: sprint-4
 ---
 
 # Koppeling met de hardware
@@ -20,12 +20,25 @@ De ESP32's en de backend praten alleen via de MQTT-broker Mosquitto, volgens het
 | Stap | Wat gebeurt er | Waar |
 | :--- | :--- | :--- |
 | 1 | Een apparaat aanmaken (app of API) maakt een eigen broker-account met een rol die alleen de eigen topics mag gebruiken | `app/iot/dynsec.py` |
-| 2 | Het apparaat krijgt wifi, broker en account via USB of BLE en bewaart ze in zijn flash (NVS) | `tools/provision_device.py`, `firmware/src/serial_console.cpp` |
+| 2 | Het apparaat krijgt wifi, broker en account via USB en bewaart ze in zijn flash (NVS) | `tools/provision_device.py`, `firmware/src/serial_console.cpp` |
 | 3 | Bij verbinden publiceert het `status` (online) en `info`; valt het weg, dan zet de broker `status` op offline (last will) | `firmware/src/mqtt_link.cpp` |
-| 4 | De backend leest alle apparaattopics, slaat metingen en acks op en stuurt elk bericht live naar de frontend | `app/iot/handlers.py`, WebSocket `/api/v1/devices/stream` |
+| 4 | De backend leest alle apparaattopics, slaat metingen, `info` en acks op en stuurt elk bericht live naar de frontend | `app/iot/handlers.py`, WebSocket `/api/v1/devices/stream` |
 | 5 | Een commando gaat via `POST /api/v1/devices/<id>/commands` naar `devices/<id>/cmd`; het apparaat antwoordt met een ack | `endpoints/devices.py`, `firmware/src/commands.cpp` |
 
-Topics: `devices/<device_id>/<telemetry|status|info|log|ack|cmd>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
+Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|cmd>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
+
+## Commando's en wat de backend bewaart
+
+| Bericht of commando | Wat de backend doet |
+| :--- | :--- |
+| `telemetry` (elke 10 s) | opslaan, `last_seen_at` bijwerken, doorsturen |
+| `live` (topic, QoS 0) | alleen doorsturen als event `{type: "live", device_id, at, uptime_ms, data}`; geen database, ook geen `last_seen_at` |
+| `info` | `firmware`, `board`, `ip` en `reset_reason` opslaan zoals in het laatste bericht (ontbreekt een veld, dan wordt het leeg) |
+| `ping` (geen args) | het apparaat acked meteen; `latency_ms` in `GET /devices/<id>/commands` = `acked_at - created_at` |
+| `live` (`seconds` 0–300, standaard 60, `0` stopt; `rate_hz` 1–10, standaard 5) | buiten de grenzen: 422; het apparaat stopt zelf na `seconds` |
+| `blink` (`times` 1–20) | doorsturen naar het apparaat |
+
+Na elke (her)verbinding met de broker vult de backend de rol van elk bestaand apparaat aan met de rechten voor alle topics uit het contract (`sync_device_roles` in `app/iot/service.py`). Zo mag een apparaat dat vóór een nieuw topic is aangemaakt, er ook op publiceren.
 
 ## Lokaal en in productie
 
@@ -42,7 +55,7 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 ## Beheer en valkuilen
 
 - Het wachtwoord van een apparaat wordt één keer getoond. Kwijt: **Nieuw wachtwoord** in de app en het apparaat opnieuw instellen.
-- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`.
+- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent `blink`, `ping` en `live`; met `--rollback` meldt hij `reset_reason: ota_rollback`.
 - Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd.
 - Problemen oplossen: zie [beheer.md](../beheer.md#problemen).
 
