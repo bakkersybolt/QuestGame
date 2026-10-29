@@ -222,6 +222,39 @@ describe('DeviceDetailView', () => {
     wrapper.unmount()
   })
 
+  it('asks before making a new password; cancelling does not call the API', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    await wrapper.get('[data-testid=new-password]').trigger('click')
+    await settle()
+    const dialog = document.body.querySelector('[data-testid=new-password-dialog]')
+    expect(dialog?.textContent).toContain('Nieuw wachtwoord maken?')
+    expect(dialog?.textContent).toContain('Het huidige wachtwoord werkt meteen niet meer')
+    document.body.querySelector<HTMLElement>('[data-testid=new-password-cancel]')!.click()
+    await settle()
+    expect(api.post).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-testid=new-password-dialog]')).toBeNull()
+    expect(wrapper.find('[data-testid=credentials]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('makes a new password after confirming and shows the credentials', async () => {
+    mockGets()
+    api.post.mockResolvedValue({
+      data: { device_id: 'kas', mqtt_username: 'kas', mqtt_password: 'geheim-123', mqtt_uri: null },
+    })
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    await wrapper.get('[data-testid=new-password]').trigger('click')
+    await settle()
+    document.body.querySelector<HTMLElement>('[data-testid=new-password-confirm]')!.click()
+    await settle()
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/credentials')
+    expect(wrapper.get('[data-testid=credentials-password]').text()).toBe('geheim-123')
+    wrapper.unmount()
+  })
+
   it('disables the Live buttons while the device is offline', async () => {
     DEVICE = makeDevice({ device_id: 'kas', online: false })
     mockGets()

@@ -14,6 +14,16 @@ import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
 import DeviceStatusBadge from '@/components/devices/DeviceStatusBadge.vue'
 import LivePanel from '@/components/devices/LivePanel.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -70,6 +80,8 @@ const loading = ref(true)
 const loadError = ref<string | null>(null)
 const credentials = ref<DeviceCredentials | null>(null)
 const confirmDelete = ref(false)
+/** A new password locks the controller out until it is set up again, so ask first. */
+const confirmPassword = ref(false)
 const busy = ref<string | null>(null)
 
 /** Argument values per command, prefilled with the defaults of the contract. */
@@ -175,6 +187,7 @@ async function send(name: string): Promise<void> {
 }
 
 async function newPassword(): Promise<void> {
+  confirmPassword.value = false
   busy.value = 'credentials'
   try {
     credentials.value = await rotateCredentials(deviceId.value)
@@ -317,7 +330,12 @@ onMounted(load)
           <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
             <h2 class="text-lg font-semibold">Beheer</h2>
             <div class="flex flex-wrap gap-2">
-              <Button variant="outline" :disabled="busy !== null" @click="newPassword">
+              <Button
+                variant="outline"
+                data-testid="new-password"
+                :disabled="busy !== null"
+                @click="confirmPassword = true"
+              >
                 <KeyRound aria-hidden="true" />
                 Nieuw wachtwoord
               </Button>
@@ -340,6 +358,23 @@ onMounted(load)
             <p class="text-muted-foreground text-sm">
               Een nieuw wachtwoord werkt direct; het oude niet meer. Stel het apparaat daarna opnieuw in.
             </p>
+            <AlertDialog v-model:open="confirmPassword">
+              <AlertDialogContent data-testid="new-password-dialog">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Nieuw wachtwoord maken?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Het huidige wachtwoord werkt meteen niet meer. De controller gaat offline tot je hem opnieuw instelt
+                    via USB met <code class="font-mono">tools/provision_device.py</code>.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel data-testid="new-password-cancel">Annuleren</AlertDialogCancel>
+                  <AlertDialogAction data-testid="new-password-confirm" @click="newPassword">
+                    Nieuw wachtwoord maken
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </section>
         </TabsContent>
 
