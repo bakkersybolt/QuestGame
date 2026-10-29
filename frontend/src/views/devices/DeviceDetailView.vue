@@ -130,7 +130,7 @@ function onEvent(event: DeviceEvent): void {
   }
 }
 
-const { brokerConnected } = useDeviceStream(onEvent)
+const { connected, brokerConnected } = useDeviceStream(onEvent)
 
 async function send(name: string): Promise<void> {
   busy.value = name
@@ -182,7 +182,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-4xl flex-col gap-6 py-2">
+  <!-- data-socket-status: tests wait for 'open' instead of fixed delays -->
+  <div class="mx-auto flex max-w-4xl flex-col gap-6 py-2" :data-socket-status="connected ? 'open' : 'closed'">
     <RouterLink :to="{ name: 'devices' }" class="text-muted-foreground inline-flex items-center gap-1 text-sm">
       <ArrowLeft class="size-4" aria-hidden="true" />
       Apparaten

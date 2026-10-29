@@ -1,8 +1,15 @@
 /**
  * Devices (ESP32's) as the backend returns them (`/api/v1/devices`, `backend/app/schemas/device.py`), and the live
- * events of `/api/v1/devices/stream` (`backend/app/iot/handlers.py`). The messages themselves are in
- * `contract/messages.json`.
+ * events of `/api/v1/devices/stream` (`backend/app/iot/handlers.py`; `live` is passed on, never stored). The messages
+ * themselves are in `contract/messages.json`.
  */
+
+/**
+ * Reason of the last start (`info.reset_reason`, `reset_reasons` in `contract/messages.json`). The backend passes the
+ * string on as is: treat a value outside this list as `unknown`.
+ */
+export type ResetReason =
+  'power_on' | 'software' | 'panic' | 'watchdog' | 'brownout' | 'deep_sleep' | 'ota_rollback' | 'unknown'
 
 export interface Device {
   device_id: string
@@ -11,6 +18,9 @@ export interface Device {
   last_seen_at: string | null
   firmware: string | null
   board: string | null
+  /** From the last `info` message; null until a device with newer firmware has connected. */
+  ip: string | null
+  reset_reason: ResetReason | null
   created_at: string
 }
 
@@ -44,6 +54,8 @@ export interface DeviceCommand {
   error: string | null
   created_at: string
   acked_at: string | null
+  /** `acked_at - created_at` in ms (computed by the backend); null without an ack. A `ping` measures this. */
+  latency_ms: number | null
 }
 
 /** One argument of a command, as JSON schema (from Pydantic). */
@@ -72,6 +84,17 @@ export type DeviceEvent =
   | { type: 'hello'; broker_connected: boolean }
   | (EventBase & { type: 'telemetry'; uptime_ms: number; data: Record<string, Measurement> })
   | (EventBase & { type: 'status'; state: 'online' | 'offline' })
-  | (EventBase & { type: 'info'; firmware: string; board: string })
+  | (EventBase & {
+      type: 'info'
+      firmware: string
+      board: string
+      /** Optional in the contract: older firmware does not send them. */
+      ip?: string | null
+      reset_reason?: ResetReason | null
+    })
+  | (EventBase & { type: 'live'; uptime_ms: number; data: Record<string, Measurement> })
   | (EventBase & { type: 'log'; level: LogLevel; msg: string })
   | (EventBase & { type: 'ack'; command_id: string; name: string; ok: boolean; error: string | null })
+
+export type LiveEvent = Extract<DeviceEvent, { type: 'live' }>
+export type InfoEvent = Extract<DeviceEvent, { type: 'info' }>
