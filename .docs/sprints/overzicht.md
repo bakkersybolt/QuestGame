@@ -80,23 +80,23 @@ Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/game-design/b
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 4: [`sprint-4-communicatie`](sprint-4-communicatie/bouwplan.md)
+## [x] Sprint 4: [`sprint-4-communicatie`](sprint-4-communicatie/bouwplan.md)
 
 De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ESP32-S3-U (N16R8), zie `.docs/hardware/design-docs/componenten.md`. Nog zonder sensoren.
 
-- [ ] **10. Controller op de FireBeetle:** de firmware draait op de FireBeetle 2 ESP32-S3 (16 MB flash, 8 MB PSRAM), is via USB in te stellen, staat online in de app en reageert op `blink`.
+- [x] **10. Controller op de FireBeetle:** de firmware draait op de FireBeetle 2 ESP32-S3 (16 MB flash, 8 MB PSRAM), is via USB in te stellen, staat online in de app en reageert op `blink`.
   - Entiteiten: `devices.ip`, `devices.reset_reason`
   - Endpoints: `GET /devices/{id}` met `ip` en `reset_reason`; de broker-rechten van bestaande apparaten worden bij het opstarten bijgewerkt
   - Schermen: geen
   - Berichten: optionele velden `ip` en `reset_reason` in `info`
   - Firmware: bord, flash-indeling (2× 6 MB app, ~3,9 MB LittleFS), PSRAM, USB-CDC, led-pin
-- [ ] **11. Live data:** de beheerder ziet de controller een paar keer per seconde live in een grafiek, en meet met een ping de vertraging heen en terug.
+- [x] **11. Live data:** de beheerder ziet de controller een paar keer per seconde live in een grafiek, en meet met een ping de vertraging heen en terug.
   - Entiteiten: geen (live data wordt niet opgeslagen)
   - Endpoints: `GET /devices/{id}/commands` met `latency_ms`; het WebSocket-bericht `live`
   - Schermen: #9 Apparaten (tabs Overzicht en Live)
   - Berichten: commando's `ping` en `live` (`seconds`, `rate_hz`), topic `live`
   - Firmware: live-modus die vanzelf stopt, `ping`, tijd via NTP
-- [ ] **12. OTA met PlatformIO:** nieuwe firmware gaat zonder kabel vanaf de laptop naar de controller (`pio run -e ota -t upload`); start hij niet goed op, dan valt hij terug op de vorige versie.
+- [x] **12. OTA met PlatformIO:** nieuwe firmware gaat zonder kabel vanaf de laptop naar de controller (`pio run -e ota -t upload`); start hij niet goed op, dan valt hij terug op de vorige versie.
   - Entiteiten: geen
   - Endpoints: geen
   - Schermen: #9 Apparaten (opstartreden, melding bij een rollback)

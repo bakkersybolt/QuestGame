@@ -6,22 +6,55 @@ Started and stopped in the lifespan of app/main.py; endpoints get it through `ge
 import asyncio
 import contextlib
 import logging
+from typing import Any, Protocol
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.session import async_session_maker
-from app.iot.broker import Broker
+from app.iot import dynsec
+from app.iot.broker import Broker, BrokerUnavailable, DynsecError
 from app.iot.handlers import handle_device_message, prune_telemetry
 from app.iot.hub import Hub
+from app.models.device import Device
 
 logger = logging.getLogger(__name__)
 
 PRUNE_INTERVAL_S = 3600
 
 
+class DynsecClient(Protocol):
+    async def dynsec(
+        self, commands: dynsec.Commands, ignore_errors: bool = False
+    ) -> list[dict[str, Any]]: ...
+
+
+async def sync_device_roles(session: AsyncSession, broker: DynsecClient) -> int:
+    """Gives the role of every existing device the ACLs of the current contract (e.g. the new kind `live`).
+
+    Safe to repeat: an ACL that already exists is no error. Returns the number of devices brought up to date;
+    a device whose role the broker refuses is logged and skipped, without the broker nothing happens.
+    """
+    device_ids = (await session.scalars(select(Device.device_id).order_by(Device.device_id))).all()
+    synced = 0
+    for device_id in device_ids:
+        try:
+            await broker.dynsec(dynsec.device_acls(device_id), ignore_errors=True)
+        except BrokerUnavailable as error:
+            logger.warning("Rechten van apparaten niet bijgewerkt: %s", error)
+            break
+        except DynsecError as error:
+            logger.warning("Rechten van apparaat '%s' niet bijgewerkt: %s", device_id, error)
+            continue
+        synced += 1
+    return synced
+
+
 class IotService:
     def __init__(self) -> None:
         self.hub = Hub()
-        self.broker = Broker(settings, self._on_message)
+        self.broker = Broker(settings, self._on_message, self._on_connected)
         self._tasks: list[asyncio.Task[None]] = []
 
     async def start(self) -> None:
@@ -41,6 +74,12 @@ class IotService:
     async def _on_message(self, topic: str, payload: bytes) -> None:
         async with async_session_maker() as session:
             await handle_device_message(session, self.hub, topic, payload)
+
+    async def _on_connected(self) -> None:
+        async with async_session_maker() as session:
+            synced = await sync_device_roles(session, self.broker)
+        if synced:
+            logger.info("Rechten van %s apparaten bijgewerkt naar het contract", synced)
 
     async def _prune_loop(self) -> None:
         while True:

@@ -52,6 +52,8 @@ map (`verslag-fase-<n>-<titel>.md`, `verslag-sprint.md`).
   `npm --prefix frontend run test -- <bestand>`. Backend vanuit de root van een worktree:
   `backend/.venv/bin/pytest --rootdir=backend -c backend/pyproject.toml backend/tests`. Nooit twee pytest-runs
   tegelijk op dezelfde testdatabase. Geen pipe (`| tail`) achter een testcommando waarvan de uitkomst telt.
+- **Geen zware taken naast elkaar:** draai e2e niet tegelijk met een commit (de pre-commit-hook draait de hele
+  suite), firmware-builds of een andere testrun; commit pas als de e2e klaar is.
 - **Processen:** stop elk proces dat je start (uvicorn, vite, browser) voordat je rapporteert en drop je
   testdatabase; noem de PID's in je rapport.
 - Schrijf tests bij wat je bouwt (skill `test-engineer`); een fase is pas klaar als de controles slagen.

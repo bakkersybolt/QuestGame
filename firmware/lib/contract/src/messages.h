@@ -22,15 +22,21 @@ struct Measurement {
 // The build functions return the length of the JSON, or 0 when the buffer is too small.
 size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
 size_t buildStatus(char* buf, size_t size, const char* state);
-size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board);
+/** Live measurements during `live` (same shape as telemetry, other topic; never stored by the backend). */
+size_t buildLive(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
+/** `ip` and `resetReason` (one of the RESET_* codes) are optional: nullptr or "" leaves them out. */
+size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board, const char* ip = nullptr,
+                 const char* resetReason = nullptr);
 size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg);
 size_t buildAck(char* buf, size_t size, const char* commandId, bool ok, const char* error);
 
-/** A command from the backend. Arguments get a field per command (here: blink). */
+/** A command from the backend. Arguments get a field per command (blink, live; ping has none). */
 struct Command {
     char id[40];
     char name[24];
     int blinkTimes;
+    int liveSeconds;  // 0 = stop
+    int liveRateHz;
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };

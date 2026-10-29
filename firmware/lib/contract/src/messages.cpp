@@ -34,7 +34,7 @@ bool buildTopic(char* buf, size_t size, const char* deviceId, const char* kind) 
     return n > 0 && static_cast<size_t>(n) < size;
 }
 
-size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count) {
+static size_t buildMeasurements(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count) {
     JsonDocument doc;
     doc["v"] = VERSION;
     doc["uptime_ms"] = uptimeMs;
@@ -45,6 +45,14 @@ size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measureme
     return finish(doc, buf, size);
 }
 
+size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count) {
+    return buildMeasurements(buf, size, uptimeMs, items, count);
+}
+
+size_t buildLive(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count) {
+    return buildMeasurements(buf, size, uptimeMs, items, count);
+}
+
 size_t buildStatus(char* buf, size_t size, const char* state) {
     JsonDocument doc;
     doc["v"] = VERSION;
@@ -52,11 +60,18 @@ size_t buildStatus(char* buf, size_t size, const char* state) {
     return finish(doc, buf, size);
 }
 
-size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board) {
+size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board, const char* ip,
+                 const char* resetReason) {
     JsonDocument doc;
     doc["v"] = VERSION;
     doc["firmware"] = firmware;
     doc["board"] = board;
+    if (ip && ip[0]) {
+        doc["ip"] = ip;
+    }
+    if (resetReason && resetReason[0]) {
+        doc["reset_reason"] = resetReason;
+    }
     return finish(doc, buf, size);
 }
 
@@ -102,6 +117,20 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
             return ParseResult::InvalidArgs;
         }
         out.blinkTimes = times;
+        return ParseResult::Ok;
+    }
+    if (strcmp(out.name, CMD_PING) == 0) {
+        return ParseResult::Ok;
+    }
+    if (strcmp(out.name, CMD_LIVE) == 0) {
+        int seconds = args["seconds"] | LIVE_SECONDS_DEFAULT;
+        int rateHz = args["rate_hz"] | LIVE_RATE_HZ_DEFAULT;
+        if (seconds < LIVE_SECONDS_MIN || seconds > LIVE_SECONDS_MAX || rateHz < LIVE_RATE_HZ_MIN ||
+            rateHz > LIVE_RATE_HZ_MAX) {
+            return ParseResult::InvalidArgs;
+        }
+        out.liveSeconds = seconds;
+        out.liveRateHz = rateHz;
         return ParseResult::Ok;
     }
     return ParseResult::UnknownCommand;

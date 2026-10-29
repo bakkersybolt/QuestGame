@@ -146,6 +146,200 @@ wijzigingen:
 - **Sprintvolgorde**: deze sprint is ingevoegd vóór het verhaal. De oude sprints 4–6 zijn nu 5–7 en de plakken zijn
   doorgenummerd (10–12 zijn nieuw). Sprint 3 staat er los van.
 
+## Stand na fase 1 (Fundament: bord en contract) – klaar
+
+- **Besluiten (met de gebruiker)**:
+  - `appcreator flash --env ota` moet werken zonder `export`. `[env:ota]` leest `OTA_PASSWORD` en `OTA_HOST` daarom
+    via een `extra_scripts`-script (`firmware/scripts/ota_env.py`) uit de `.env` in de projectroot. Een
+    shellvariabele gaat voor. (herzien in fase 1; geldt voor track A)
+  - `appcreator flash` draait `pio run -e <env> -t upload [--upload-port <port>]`, dus `--env ota --port <host>.local`
+    werkt ook.
+- **Datamodel**: migratie `0004_device_ip_reset_reason` (down: `0003_yard_feature_locked`) met `devices.ip`
+  String(45) en `devices.reset_reason` String(16), beide nullable. De backend past hem bij het starten vanzelf toe
+  (`run_migrations()`).
+- **Firmware**:
+  - `firmware/platformio.ini`:
+    - `[esp32]`: board `dfrobot_firebeetle2_esp32s3`, `board_upload.flash_size = 16MB`, `memory_type = qio_opi`,
+      `board_build.partitions = partitions_16MB.csv`;
+    - de build-flags `BOARD_HAS_PSRAM`, `ARDUINO_USB_CDC_ON_BOOT=1`, `BOARD_NAME="firebeetle2-esp32s3"` en
+      `LED_PIN=21`;
+    - de led-pin komt uit de variant `dfrobot_firebeetle2_esp32s3/pins_arduino.h` (`LED_BUILTIN = D13 = 21`). Let
+      op: `GDI_BLK` gebruikt ook 21; dat botst pas bij een GDI-display.
+  - `firmware/partitions_16MB.csv`, zoals in de besluiten.
+  - `main.cpp` stuurt `psram_free` mee.
+  - De build: dev 13,9 % flash (875 KB van 6 MB) en 14,7 % RAM; prod 13,4 % en 14,2 %.
+  - `firmware/lib/contract/`:
+    - de constanten `KIND_LIVE`, `CMD_PING`, `CMD_LIVE`, `LIVE_*`, `ERROR_BUSY` en `RESET_*`;
+    - `buildLive`, en `buildInfo(..., ip = nullptr, resetReason = nullptr)`, waarbij een leeg veld wegblijft;
+    - `Command.liveSeconds`/`liveRateHz`, en `parseCommand` voor `ping` en `live`;
+    - 10 native tests.
+  - `commands.cpp` acked `ping` en `live`; `live` logt alleen "nog niet gebouwd".
+  - **Voor track A:** `mqtt_link.cpp` `onConnected()` gebruikt `char payload[96]` voor `status` en `info`. Een `info`
+    met `ip` en `reset_reason` (~130 B) past daar niet in. Vergroot hem (bijv. 192) en controleer de return van
+    `buildInfo`.
+- **Contract** (`contract/messages.json`, versie 1):
+  - topic en bericht `live`;
+  - `info.ip` en `info.reset_reason`, met een lijst `reset_reasons` (8 codes);
+  - de commando's `ping` en `live`;
+  - de foutcode `busy`.
+- **Backend**:
+  - `app/iot/contract.py`:
+    - `KIND_LIVE` staat in `DEVICE_KINDS` en `DEVICE_MESSAGES`. Daardoor abonneert `broker.py` al op
+      `devices/+/live` en krijgen nieuwe apparaten de ACL;
+    - `Live` is een eigen klasse (geen `Telemetry`);
+    - `PingArgs`, `LiveArgs`, `RESET_REASONS` en `ERROR_BUSY`;
+    - `Info.reset_reason` is `str` (max 16), geen Literal, zodat een onbekende reden het `info`-bericht niet afkeurt.
+  - `handlers.py` geeft `live` nu door als event zonder `data`. Track B vult het event aan, net als `ip` en
+    `reset_reason` bij `info` en de ACL's van bestaande apparaten.
+- **API**:
+  - `DeviceRead.ip` en `reset_reason`;
+  - `CommandRead.latency_ms` (computed, afgerond op hele ms, `None` zonder ack, readonly in de OpenAPI).
+- **Frontend**:
+  - shadcn-vue `tabs` en `chart` in `components/ui/`, met `@unovis/vue@^1.7.1` en `@unovis/ts@^1.7.1`;
+  - de WebSocket-eventtypes staan in `frontend/src/types/device.ts` (via `@/types`): `ResetReason`, `LiveEvent`,
+    `InfoEvent`, `Device.ip`/`reset_reason` en `DeviceCommand.latency_ms`. Een onbekende `reset_reason` toont als
+    "Onbekend";
+  - `schema.d.ts` is opnieuw gegenereerd;
+  - `DeviceDetailView.vue` heeft `data-socket-status` (`open`/`closed`) op de root-div.
+- **Testhulpen**:
+  - `backend/tests/factories.py`: `info_payload(**overrides)` (een veld weglaten met `ip=UNSET`) en
+    `live_payload(**overrides)` (geeft bytes);
+  - `frontend/src/test/fixtures/device.ts`: `makeDevice`, `makeCommand`, `makeLiveEvent` en `makeInfoEvent`;
+  - nieuw `backend/tests/test_device_schemas.py` (van het fundament).
+- **Controles** (op `60632f5`, door de leider herhaald):
+  - pytest: 436 geslaagd, 3 overgeslagen;
+  - ruff schoon;
+  - lint en build geslaagd;
+  - vitest 342 geslaagd;
+  - `pio test -e native` 10/10;
+  - `pio run -e dev` en `pio run -e prod` geslaagd.
+- **Bugfixes** (leider, tijdens stop 1):
+  - `1d15065`: `mqtt_link.cpp` gaf het CA-certificaat ook mee bij `mqtt://`. esp-mqtt in IDF 4.4 weigert dat als
+    configconflict, waardoor `esp_mqtt_client_init` `NULL` gaf en de controller nooit verbond.
+  - Nu gaat het certificaat alleen mee bij `mqtts://`/`wss://` (`isSecureUri`), en een mislukte init logt
+    `LOG_ERROR`.
+- **Hardware geverifieerd** (stop 1, 2026-10-29):
+  - De FireBeetle flasht via `appcreator flash --port /dev/cu.usbmodem2101`. De eerste keer pakte PlatformIO de
+    Bluetooth-poort; een datakabel en BOOT+RST losten het op.
+  - Hij is ingesteld als `firebeetle`, staat online en stuurt telemetrie: heap ~280 KB, `psram_free` 8,37 MB,
+    rssi −72.
+- **Todo's**: nieuw `.todos/.claude/skills/skills-flash-indeling-firebeetle-bijwerken.md` (de skills noemen nog
+  `min_spiffs.csv`).
+- **Nog open**: `docs/onderdelen/firmware.md` noemt nog `min_spiffs.csv` (→ track A). De hardwaretest door de
+  gebruiker (stop 1) volgt.
+
+## Stand na fase 2 (Tracks) – klaar
+
+- **Besluiten** (herzien in fase 2):
+  - `OTA_HOST` is verplicht bij een OTA-upload; er is geen standaardhost, want het script weet niet welk apparaat
+    bedoeld is. `provision_device.py` print na het instellen de regel `OTA_HOST=<id>.local`. `--upload-port` gaat voor
+    `OTA_HOST`.
+  - `platformio.ini` gebruikt geen `${sysenv…}`. `scripts/ota_env.py` (pre-script) zet zelf `UPLOAD_PORT` en
+    `UPLOAD_FLAGS`.
+  - Rollback: de 120 s tellen alleen bij onafgebroken wifi.
+  - `esp_reset_reason` EXT (de resetknop) wordt `power_on`.
+  - De ACL-aanvulling draait bij elke (her)verbinding met de broker, niet alleen bij het opstarten.
+  - `reset_reason` `deep_sleep` toont als "Wakker uit diepe slaap" (keuze track C).
+- **Firmware** (track A, `firmware/src/`):
+  - `live_stream`: `start`, `stop`, `pause`, `resume`, `active`, `maintain`. Stuurt `heap`, `psram_free`, `rssi` en
+    `chip_temp_c`, en stopt vanzelf.
+  - `time_sync`: NTP in CET/CEST.
+  - `ota_link`: ArduinoOTA op poort 3232, hostnaam = deviceId, wachtwoord uit NVS `ota_pass`. mDNS start alleen hier;
+    `broker_discovery` vraagt `ota_link::mdnsReady()`.
+  - `boot_guard`:
+    - overschrijft `verifyRollbackLater()` met `true`;
+    - keurt de firmware goed zodra MQTT verbonden is, en rolt terug na 120 s wifi zonder MQTT;
+    - `BOOT_GUARD_SELFTEST_FAIL`;
+    - zet de markering `boot_guard/pending` in NVS, wat `reset_reason` `ota_rollback` geeft.
+  - `status_led::Mode::Updating`.
+  - `mqtt_link::onConnected`: de buffer is 192 B, de returns worden gecontroleerd, en `info` heeft `ip` en
+    `reset_reason`.
+  - `DeviceConfig.otaPassword[65]`; de regelbuffer van `serial_console` is 768 B.
+  - `[env:ota]` (`extends = env:dev`, `upload_protocol = espota`, `extra_scripts = pre:scripts/ota_env.py`).
+  - De build: dev 14,7 % flash (927 KB) en 15,6 % RAM; prod 14,6 %.
+  - Tests: native 13/13 (met `test_provisioning/`).
+- **Tools**:
+  - `devtools.ota_password()` (max 64 tekens; een omgevingsvariabele gaat voor de `.env` in de root);
+  - `provision_device.py` stuurt `ota_password` mee.
+  - De simulator:
+    - antwoordt op `ping` en `live` (nepwaarden, stopt vanzelf, een nieuw `live` vervangt het lopende);
+    - stuurt `info` met `ip` (LAN-IP) en `reset_reason: power_on`;
+    - met `--rollback` stuurt hij `ota_rollback`.
+- **Backend** (track B):
+  - `handlers.py`:
+    - `Live` gaat na validatie alleen naar `hub.publish`, zonder query of commit;
+    - `Info` slaat `ip` en `reset_reason` op zoals ze in het laatste bericht staan (ontbreken = `None`).
+  - `dynsec.device_acls()`.
+  - `service.sync_device_roles()` draait via `Broker(on_connected=…)` na elke (her)verbinding; "already exists" wordt
+    genegeerd.
+  - Nieuwe tests: `test_live.py`, `test_dynsec_sync.py` en uitbreidingen in `test_devices.py`.
+- **WebSocket-events**:
+  - `live`: `{type, device_id, at, uptime_ms, data:{heap, psram_free, rssi, chip_temp_c}}`;
+  - `info`: `{type, device_id, at, firmware, board, ip|null, reset_reason|null}`;
+  - `ack`: `{type, command_id, name, ok, error}`.
+- **Frontend** (track C):
+  - `DeviceDetailView.vue`: tabs Overzicht en Live (`?tab=live`, met push, zodat terug en vooruit werken);
+    `unmount-on-hide=false`.
+  - `components/devices/DeviceInfoCard.vue`, `LivePanel.vue` en `LiveChart.vue` (unovis, één lijn in
+    `var(--highlight)`).
+  - Een ack van `live` of `ping` geeft geen toast.
+  - Hulpartikel `content/help/apparaten/live-en-bijwerken.md`; `apparaat.md` is bijgewerkt.
+- **Bugfixes**: `test_migrations.py` verwacht head `0004_device_ip_reset_reason` (`3e08cf5`, leider). De test werd
+  stil overgeslagen zonder `TEST_DATABASE_URL`.
+- **Controles na het mergen** (`5e3ca47`):
+  - pytest: 463 geslaagd, 3 overgeslagen (de migratietests zonder `TEST_DATABASE_URL`, apart groen gedraaid);
+  - ruff schoon;
+  - lint, build en vitest (364) geslaagd;
+  - `pio run` dev, prod en ota geslaagd; native 13/13.
+- **Nog open** (→ fase 3):
+  - `docs/beheer.md` "Firmware bijwerken via OTA" en `docs/configuratie.md` (`OTA_PASSWORD`, `OTA_HOST`,
+    `BOOT_GUARD_SELFTEST_FAIL`);
+  - de ontwerpdocs;
+  - e2e met de simulator;
+  - de fixtures vergelijken met echte events;
+  - de checklist voor de gebruiker (stop 2).
+  - Voorstellen voor gedeelde testhulpen in sprint 7: `test/unovisStub.ts`, `makeAckEvent`, chart-tokens.
+
+## Stand na fase 3 (Integratie) – klaar
+
+- **Besluiten** (herzien in fase 3):
+  - Foutcodetabel: bij 404 en 503 ziet de gebruiker **niet** de backend-`detail`, maar een frontendtekst
+    (`useApiError` toont nooit de `detail`). Dat geldt voor 404 (`STATUS_MESSAGES[404]`) en 503 (eigen tekst).
+  - Firmwareversie van deze sprint: **0.2.0** (`99089fb`).
+- **Tools**: `simulate_device.py --clear-retained` wist de retained `status`/`info` (met de test
+  `backend/tests/test_simulator.py`).
+- **Frontend**:
+  - `frontend/src/test/fixtures/device.ts` heeft `EVENT_AT`: socket-events gebruiken `+00:00`, REST gebruikt `Z`;
+  - `LivePanel.vue` heeft `data-rate` op `live-rate`.
+- **E2E**:
+  - `frontend/playwright.config.ts`: de e2e-backend draait met `MQTT_ENABLED` tegen de lokale broker;
+  - `frontend/e2e/support/simulator.ts` start de simulator `e2e-sim`;
+  - `frontend/e2e/devices-live.spec.ts` heeft 6 tests: live 5 Hz (≥ 15 punten, ≥ 3/s), stop, ping, rollback en
+    fouten;
+  - in `afterAll` worden de simulator, de retained berichten en het apparaat opgeruimd.
+- **Docs**:
+  - `docs/beheer.md`: "Firmware bijwerken via OTA";
+  - `docs/configuratie.md`: `OTA_PASSWORD`, `OTA_HOST`, `FIRMWARE_VERSION` en `BOOT_GUARD_SELFTEST_FAIL`;
+  - `docs/testen.md`, `docs/onderdelen/koppeling.md` en `tools/README.md`.
+- **Ontwerp**: `03`, `04`, `06` (#9) en `08` zijn bijgewerkt; `knop-op-controller.md` wijst naar `componenten.md`.
+- **Bugfixes** (leider, tijdens stop 2):
+  - `b964336`: de USB-CDC-ontvangstbuffer van 256 naar 1024 B. Het instelbericht met het OTA-wachtwoord paste er niet
+    in, waardoor `provision_device.py` "geen antwoord" kreeg.
+  - `fb9510b`: `ota_env.py` haalt `--debug` weg bij espota. Anders printte espota het OTA-wachtwoord in de uitvoer.
+- **Hardware geverifieerd** (stop 2, 2026-10-29, door de gebruiker op de FireBeetle):
+  - live 5 Hz met grafieken; ping 27–133 ms;
+  - OTA naar 0.2.0 via `appcreator flash --env ota` (na toestemming voor "Lokaal netwerk" in macOS);
+  - rollback met `BOOT_GUARD_SELFTEST_FAIL` (0.3.0 afgewezen na 120 s, terug naar 0.2.0);
+  - na broker uit en aan verbindt hij vanzelf opnieuw.
+- **Controles** (fase-agent op `247ad80`):
+  - pytest: 464 geslaagd (+ migraties 4/4);
+  - ruff schoon;
+  - lint en build geslaagd; vitest 3× 364;
+  - e2e 3× 10/10.
+- **Todo's**: nieuw `.todos/frontend/e2e/eigen-broker-voor-e2e.md`; opgelost
+  `.todos/firmware/hardware-onderdelen-kiezen.md`.
+- **Nog open**: de documentatie-agent (afsluiten), het sprintverslag.
+
 ## Fase 1 – Fundament: bord en contract (sequentieel)
 
 **Doel**: de huidige firmware draait op de FireBeetle, en het contract voor live, ping en `info` ligt vast op alle
@@ -230,8 +424,9 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
 
 ### Track A – Firmware
 
-- Eigendom: `firmware/src/*`, `firmware/platformio.ini`, `firmware/lib/provisioning/**`, `tools/provision_device.py`,
-  `docs/onderdelen/firmware.md`
+- Eigendom: `firmware/src/*`, `firmware/platformio.ini`, `firmware/scripts/*`, `firmware/lib/provisioning/**`,
+  `firmware/test/test_provisioning/**`, `tools/provision_device.py`, `tools/devtools.py`, `backend/tests/test_devtools.py`,
+  `docs/onderdelen/firmware.md` (eigendom herzien in fase 1: `scripts/`, `test_provisioning/` en `devtools.py` erbij)
 - **`live_stream`** (nieuwe module):
   - `start(seconds, rateHz)`, `stop()`, `maintain()`;
   - publiceert op `live` `heap`, `psram_free`, `rssi` en `chip_temp_c` (`temperatureRead()`);
@@ -262,6 +457,10 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
   - `serial_console`/`config_store` slaan het op;
   - `provision_device.py` stuurt `ota_password` uit `OTA_PASSWORD` in de `.env` in de projectroot (via `devtools`)
     en waarschuwt als het ontbreekt.
+- **`devtools.py`**: `ota_password()` leest `OTA_PASSWORD` uit de `.env` in de projectroot (met test in
+  `test_devtools.py`).
+- **`firmware/scripts/ota_env.py`** (`extra_scripts` van `[env:ota]`): leest `OTA_PASSWORD` en `OTA_HOST` uit de `.env`
+  in de projectroot (een shellvariabele gaat voor), zodat `appcreator flash --env ota` werkt zonder `export`.
 - **`[env:ota]`** in `platformio.ini`: `extends = env:dev`, `upload_protocol = espota`, `upload_port` uit
   `${sysenv.OTA_HOST}` (standaard `<device_id>.local`), `upload_flags = --auth=${sysenv.OTA_PASSWORD}`.
 - **`info`** met `ip` en `reset_reason` in `mqtt_link::onConnected`.
@@ -273,8 +472,7 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
 
 - Eigendom: `backend/app/iot/handlers.py`, `backend/app/iot/dynsec.py`, `backend/app/iot/service.py`,
   `backend/app/iot/broker.py`, `backend/tests/test_devices.py`, `backend/tests/test_live.py`,
-  `backend/tests/test_dynsec_sync.py`, `tools/simulate_device.py`, `tools/devtools.py`,
-  `backend/tests/test_devtools.py`, `docs/onderdelen/koppeling.md`
+  `backend/tests/test_dynsec_sync.py`, `tools/simulate_device.py`, `docs/onderdelen/koppeling.md`
 - **`handlers.py`**:
   - `Live` → alleen `hub.publish({type: "live", device_id, at, uptime_ms, data})`, zonder database en zonder commit;
   - `Info` met `ip`/`reset_reason` in het event.
@@ -288,7 +486,6 @@ plekken, zodat de tracks er tegelijk op kunnen bouwen.
     die vanzelf stoppen;
   - `info` met `ip` en `reset_reason: "power_on"`;
   - optie `--rollback` stuurt `reset_reason: "ota_rollback"`.
-- **`devtools.py`**: `ota_password()` leest `OTA_PASSWORD` uit de `.env` in de projectroot.
 - Tests:
   - live wordt doorgegeven en niet opgeslagen;
   - `latency_ms`;

@@ -27,10 +27,6 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
     if model is None:
         return
 
-    device = await session.scalar(select(Device).where(Device.device_id == device_id))
-    if device is None:
-        logger.warning("Bericht van onbekend apparaat '%s' op %s genegeerd", device_id, topic)
-        return
     try:
         message = model.model_validate_json(payload)
     except ValidationError as error:
@@ -39,6 +35,17 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
 
     now = utcnow()
     event: dict = {"type": kind, "device_id": device_id, "at": now.isoformat()}
+
+    if isinstance(message, contract.Live):
+        # Live data is never stored and needs no database at all (up to 10 messages per second). The broker
+        # lets only a known device publish on its own topics, so the device lookup is not needed either.
+        await hub.publish(event | {"uptime_ms": message.uptime_ms, "data": message.data})
+        return
+
+    device = await session.scalar(select(Device).where(Device.device_id == device_id))
+    if device is None:
+        logger.warning("Bericht van onbekend apparaat '%s' op %s genegeerd", device_id, topic)
+        return
 
     if isinstance(message, contract.Telemetry):
         session.add(Telemetry(device=device, received_at=now, uptime_ms=message.uptime_ms, data=message.data))
@@ -51,9 +58,17 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
             device.last_seen_at = now
         event |= {"state": message.state}
     elif isinstance(message, contract.Info):
+        # Every info message describes the device as it is now: a field it leaves out becomes None
         device.firmware = message.firmware
         device.board = message.board
-        event |= {"firmware": message.firmware, "board": message.board}
+        device.ip = message.ip
+        device.reset_reason = message.reset_reason
+        event |= {
+            "firmware": message.firmware,
+            "board": message.board,
+            "ip": message.ip,
+            "reset_reason": message.reset_reason,
+        }
     elif isinstance(message, contract.Log):
         # Logs are not stored: they are for watching live (frontend, `appcreator dev`)
         event |= {"level": message.level, "msg": message.msg}

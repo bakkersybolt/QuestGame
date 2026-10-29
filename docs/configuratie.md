@@ -1,13 +1,13 @@
 ---
 onderwerp: Configuratie
 categorie: configuratie
-trefwoorden: [configuratie, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, nominatim, overpass, middelpunt]
+trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, nominatim, overpass, middelpunt]
 code:
   - backend/app/core/config.py
   - .env
   - firmware/platformio.ini
   - frontend/.env
-bijgewerkt: sprint-2
+bijgewerkt: sprint-4
 ---
 
 # Configuratie
@@ -57,6 +57,8 @@ Gelezen door Docker Compose, `dev.sh`, `appcreator dev` en Vite. Zie [Lokaal ont
 | `MQTT_ADMIN_USER`, `MQTT_ADMIN_PASSWORD` | Beheeraccount van de broker; de backend en `appcreator dev` gebruiken het. Geheim |
 | `AGENT_PORT_START` | Eerste poort voor testbackends van agents |
 | `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT` | Poorten voor end-to-end-tests |
+| `OTA_PASSWORD` | Wachtwoord voor bijwerken via wifi: hooguit 64 tekens, liefst alleen letters en cijfers. `provision_device.py` zet het ook in de NVS van de controller; leeg = OTA staat uit op dat apparaat. Geheim, niet in git |
+| `OTA_HOST` | Doel van `pio run -e ota -t upload`: `<device_id>.local` of een IP-adres (`provision_device.py` print de regel). Verplicht bij een OTA-upload; `--upload-port`/`--port` gaat voor. Een shellvariabele gaat voor de `.env` |
 
 ## Firmware (`firmware/platformio.ini`)
 
@@ -66,6 +68,9 @@ Gelezen door Docker Compose, `dev.sh`, `appcreator dev` en Vite. Zie [Lokaal ont
 | `TELEMETRY_INTERVAL_MS` | Tijd tussen metingen |
 | `MQTT_DISCOVERY` | `1` in `env:dev`: broker zoeken via mDNS |
 | `REMOTE_LOG_LEVEL` | Laagste logniveau via MQTT: 0 debug … 3 error |
+| `FIRMWARE_VERSION` | Versie die de controller in `info` meldt; verhoog hem bij elke nieuwe versie |
+| `[env:ota]` | Als `dev`, maar uploadt via wifi (espota); leest `OTA_HOST` en `OTA_PASSWORD` met `scripts/ota_env.py` |
+| `BOOT_GUARD_SELFTEST_FAIL` | Alleen om te testen: `1` keurt een nieuwe versie nooit goed, zodat de rollback volgt. Niet in `platformio.ini` zetten, maar per build: `PLATFORMIO_BUILD_FLAGS="-D BOOT_GUARD_SELFTEST_FAIL=1" pio run -e ota -t upload` |
 
 Wifi, broker en account staan niet hier maar in de flash van het apparaat (zie [Firmware](onderdelen/firmware.md)).
 

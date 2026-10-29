@@ -96,7 +96,8 @@ De leider-agent start hiervoor een subagent met deze skill (skill `sprint-plan`,
 4. **Ruim op:** klopt een tekst niet meer met de code, pas hem aan of verwijder hem. Liever geen tekst dan een verkeerde.
 5. **Controleer:**
    - de automatische controles hieronder (die tellen ook de woorden; `wc -w` is niet nodig);
-   - er staat geen `status: draft` meer: `grep -rl "status: draft" frontend/src/content/help`.
+   - er staat geen `status: draft` meer: `grep -rl "status: draft" frontend/src/content/help`;
+   - de opmaak klopt: `npx --prefix frontend prettier --check frontend/src/content/help` (prettier breekt een frontmatterregel van meer dan 120 tekens af, en dat zie je anders pas bij de commit).
 6. **Rapporteer** per document: toegevoegd, gewijzigd of verwijderd, met één regel waarom. Dit komt in het sprintverslag onder "Documentatie".
 
 ## Automatische controles

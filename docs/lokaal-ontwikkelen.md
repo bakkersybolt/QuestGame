@@ -1,12 +1,12 @@
 ---
 onderwerp: Lokaal ontwikkelen
 categorie: ontwikkelen
-trefwoorden: [installeren, starten, poorten, docker, venv, worktree, types genereren, proxy, appcreator dev, inloggen, wachtwoord]
+trefwoorden: [installeren, starten, poorten, docker, venv, worktree, types genereren, proxy, appcreator dev, inloggen, wachtwoord, lokaal netwerk, ota, usb-logs]
 code:
   - dev.sh
   - docker-compose.yml
   - .env
-bijgewerkt: sprint-1
+bijgewerkt: sprint-4
 ---
 
 # Lokaal ontwikkelen
@@ -34,7 +34,7 @@ Deze app heeft een eigen poortblok, zodat hij naast andere apps en worktrees dra
 
 ## Starten
 
-1. Alles samen met gecombineerde logs: `appcreator dev` (of `./dev.sh`). Dat start eerst de database met `docker compose up -d postgres`; het compose-project heet vast `questgame`, dus ook vanuit een worktree ontstaat geen tweede container.
+1. Alles samen met gecombineerde logs: `appcreator dev` (of `./dev.sh`, maar die leest de USB-poort van een controller niet mee). Dat start eerst de database met `docker compose up -d postgres`; het compose-project heet vast `questgame`, dus ook vanuit een worktree ontstaat geen tweede container.
 2. Los: `cd backend && .venv/bin/uvicorn app.main:app --reload --port 8200` en `cd frontend && npm run dev`.
 3. API-documentatie: http://localhost:8200/docs.
 4. De Vite-proxy stuurt `/api` (ook WebSockets) door naar de backend. Een andere backend kies je met `VITE_PROXY_TARGET`.
@@ -51,6 +51,7 @@ Met de backend aan: `cd frontend && npm run generate:types`. Queryparameters sta
 3. Eerste keer per apparaat: `appcreator flash`, daarna `backend/.venv/bin/python tools/provision_device.py --name "<naam>"`. De ESP32 en je laptop moeten op hetzelfde (2,4 GHz) wifi-netwerk zitten.
 4. Zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`.
 5. macOS vraagt de eerste keer of Docker inkomende verbindingen mag ontvangen: kies **Toestaan**, anders bereikt de ESP32 de broker niet.
+6. Bijwerken via wifi (`appcreator flash --env ota`) vraagt in macOS toestemming voor **Lokaal netwerk** voor je terminal of editor (Systeeminstellingen → Privacy en beveiliging). Zie [Beheer](beheer.md#firmware-bijwerken-via-ota).
 
 ## Werken in een worktree
 

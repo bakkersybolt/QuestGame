@@ -2,7 +2,14 @@
 
 Alle tabellen, velden en enum-waarden zijn Engels (zie de taalconventie in de projectcontext). Elke tabel heeft `id` (int, primaire sleutel), `created_at` en `updated_at`.
 
-De tabellen `devices`, `telemetry` en `commands` bestaan al (`backend/app/models/device.py`) en blijven zoals ze zijn.
+De tabellen `devices`, `telemetry` en `commands` bestaan al (`backend/app/models/device.py`). Sprint 4 gaf `devices` twee velden uit het laatste `info`-bericht (migratie `0004_device_ip_reset_reason`):
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| ip | string(45) | nee | IP-adres van de controller in het netwerk |
+| reset_reason | string(16) | nee | Reden van de laatste opstart, een van `reset_reasons` in `contract/messages.json` (bijv. `power_on`, `ota_rollback`); een onbekende waarde wordt niet geweigerd |
+
+`latency_ms` van een commando wordt berekend (`acked_at - created_at`) en niet opgeslagen. Live data (topic `live`) komt niet in de database. Verder blijven de tabellen zoals ze zijn.
 
 ## play_areas
 

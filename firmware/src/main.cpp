@@ -5,17 +5,23 @@
 //   mqtt_link         broker connection      broker_discovery  find the dev broker via mDNS (env:dev)
 //   commands          cmd -> action + ack    status_led        led as status indicator
 //   remote_log        logs to USB and MQTT   lib/contract      messages (tested natively)
+//   live_stream       live measurements      time_sync         clock via NTP
+//   ota_link          OTA + mDNS             boot_guard        rollback of a bad update, reset reason
 #include <Arduino.h>
 
 #include "ble_provisioning.h"
+#include "boot_guard.h"
 #include "broker_discovery.h"
 #include "commands.h"
 #include "config_store.h"
+#include "live_stream.h"
 #include "messages.h"
 #include "mqtt_link.h"
+#include "ota_link.h"
 #include "remote_log.h"
 #include "serial_console.h"
 #include "status_led.h"
+#include "time_sync.h"
 #include "wifi_link.h"
 
 #ifndef BLE_PROVISIONING
@@ -37,6 +43,7 @@ void sendTelemetry() {
     contract::Measurement items[] = {
         {"heap", static_cast<double>(ESP.getFreeHeap())},
         {"rssi", static_cast<double>(wifi_link::rssi())},
+        {"psram_free", static_cast<double>(ESP.getFreePsram())},
     };
     char payload[256];
     if (contract::buildTelemetry(payload, sizeof(payload), millis(), items, sizeof(items) / sizeof(items[0]))) {
@@ -47,12 +54,16 @@ void sendTelemetry() {
 }  // namespace
 
 void setup() {
+    // The USB CDC of the S3 keeps only 256 received bytes by default: a provisioning message is longer
+    Serial.setRxBufferSize(1024);
     Serial.begin(115200);
     delay(200);
     status_led::begin();
 
     Serial.println();
     Serial.printf("=== %s firmware %s (%s) ===\n", APP_NAME, FIRMWARE_VERSION, BOARD_NAME);
+    boot_guard::begin();
+    Serial.printf("Opstartreden: %s\n", boot_guard::resetReason());
 
     configured = config_store::load(config);
     if (!configured) {
@@ -66,6 +77,7 @@ void setup() {
     LOG_INFO("Apparaat '%s', broker %s", config.deviceId, config.mqttUri);
     status_led::setMode(status_led::Mode::Connecting);
     wifi_link::begin(config.wifiSsid, config.wifiPassword, config.deviceId);
+    ota_link::begin(config);
 }
 
 void loop() {
@@ -82,7 +94,10 @@ void loop() {
         mqtt_link::begin(config);
         mqttStarted = true;
     }
+    time_sync::maintain();
+    ota_link::maintain();  // an incoming update runs inside this call (blocks until done or failed)
     broker_discovery::maintain(config);
+    boot_guard::maintain();
 
     status_led::setMode(mqtt_link::connected() ? status_led::Mode::Connected : status_led::Mode::Connecting);
 
@@ -91,6 +106,7 @@ void loop() {
     while (mqtt_link::popCommand(command, sizeof(command), len)) {
         commands::handle(command, len);
     }
+    live_stream::maintain();
 
     if (mqtt_link::connected() && millis() - lastTelemetry >= TELEMETRY_INTERVAL_MS) {
         lastTelemetry = millis();

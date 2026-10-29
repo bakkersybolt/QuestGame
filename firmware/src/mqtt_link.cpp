@@ -1,12 +1,14 @@
 #include "mqtt_link.h"
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <esp_idf_version.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <mqtt_client.h>
 #include <string.h>
 
+#include "boot_guard.h"
 #include "certs.h"
 #include "messages.h"
 #include "remote_log.h"
@@ -37,13 +39,21 @@ char statusTopic[96];
 char cmdTopic[96];
 char offlinePayload[48];
 
+// Runs in the esp-mqtt task: only fixed buffers and values that are safe to read from another task
 void onConnected() {
     isConnected = true;
-    char payload[96];
-    contract::buildStatus(payload, sizeof(payload), contract::STATE_ONLINE);
-    publish(contract::KIND_STATUS, payload, 1, true);
-    contract::buildInfo(payload, sizeof(payload), FIRMWARE_VERSION, BOARD_NAME);
-    publish(contract::KIND_INFO, payload, 1, true);
+    char payload[192];  // info with ip and reset_reason is ~130 bytes
+    if (contract::buildStatus(payload, sizeof(payload), contract::STATE_ONLINE)) {
+        publish(contract::KIND_STATUS, payload, 1, true);
+    }
+    IPAddress addr = WiFi.localIP();
+    char ip[16];
+    snprintf(ip, sizeof(ip), "%u.%u.%u.%u", addr[0], addr[1], addr[2], addr[3]);
+    if (contract::buildInfo(payload, sizeof(payload), FIRMWARE_VERSION, BOARD_NAME, ip, boot_guard::resetReason())) {
+        publish(contract::KIND_INFO, payload, 1, true);
+    } else {
+        Serial.println("[error] info-bericht past niet in de buffer, niet verstuurd");
+    }
     esp_mqtt_client_subscribe(client, cmdTopic, 1);
     LOG_INFO("MQTT verbonden met %s", uri);
 }
@@ -92,6 +102,11 @@ void onEvent(void* /*args*/, esp_event_base_t /*base*/, int32_t eventId, void* e
     }
 }
 
+// esp-mqtt refuses a client with a CA certificate on a plain mqtt:// or ws:// URI (config conflict)
+bool isSecureUri(const char* value) {
+    return strncmp(value, "mqtts://", 8) == 0 || strncmp(value, "wss://", 6) == 0;
+}
+
 void copy(char* dst, size_t size, const char* src) {
     strncpy(dst, src, size - 1);
     dst[size - 1] = '\0';
@@ -119,7 +134,9 @@ void begin(const DeviceConfig& cfg) {
     esp_mqtt_client_config_t config = {};
 #if ESP_IDF_VERSION_MAJOR >= 5
     config.broker.address.uri = uri;
-    config.broker.verification.certificate = ISRG_ROOT_CERTS;
+    if (isSecureUri(uri)) {
+        config.broker.verification.certificate = ISRG_ROOT_CERTS;
+    }
     config.credentials.client_id = clientId;
     config.credentials.username = username;
     config.credentials.authentication.password = password;
@@ -131,7 +148,9 @@ void begin(const DeviceConfig& cfg) {
     config.network.reconnect_timeout_ms = 5000;
 #else
     config.uri = uri;
-    config.cert_pem = ISRG_ROOT_CERTS;
+    if (isSecureUri(uri)) {
+        config.cert_pem = ISRG_ROOT_CERTS;
+    }
     config.client_id = clientId;
     config.username = username;
     config.password = password;
@@ -144,6 +163,10 @@ void begin(const DeviceConfig& cfg) {
 #endif
 
     client = esp_mqtt_client_init(&config);
+    if (!client) {
+        LOG_ERROR("MQTT-client niet aangemaakt: controleer het broker-adres %s", uri);
+        return;
+    }
     esp_mqtt_client_register_event(client, static_cast<esp_mqtt_event_id_t>(ESP_EVENT_ANY_ID), onEvent, nullptr);
     esp_mqtt_client_start(client);
     LOG_INFO("MQTT verbinden met %s als %s...", uri, username);

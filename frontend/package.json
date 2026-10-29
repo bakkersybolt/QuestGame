@@ -22,6 +22,8 @@
     "@geoman-io/leaflet-geoman-free": "^2.20.4",
     "@lucide/vue": "^1.61.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@unovis/ts": "^1.7.1",
+    "@unovis/vue": "^1.7.1",
     "@vee-validate/zod": "^4.15.1",
     "@vueuse/core": "^10.11.1",
     "axios": "^1.6.0",

@@ -461,6 +461,11 @@ export interface components {
             created_at: string;
             /** Acked At */
             acked_at: string | null;
+            /**
+             * Latency Ms
+             * @description Round trip in ms from sending to the ack (a ping measures the connection); None without an ack.
+             */
+            readonly latency_ms: number | null;
         };
         /**
          * CompassDirection
@@ -496,6 +501,10 @@ export interface components {
             firmware: string | null;
             /** Board */
             board: string | null;
+            /** Ip */
+            ip: string | null;
+            /** Reset Reason */
+            reset_reason: string | null;
             /**
              * Created At
              * Format: date-time
@@ -531,6 +540,10 @@ export interface components {
             firmware: string | null;
             /** Board */
             board: string | null;
+            /** Ip */
+            ip: string | null;
+            /** Reset Reason */
+            reset_reason: string | null;
             /**
              * Created At
              * Format: date-time

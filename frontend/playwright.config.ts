@@ -8,8 +8,11 @@ import { E2E_PASSWORD } from './e2e/support/mocks'
  * End-to-end tests (`npm run test:e2e`): a test backend on 8210 and Vite on 5310 (the e2e ports in CLAUDE.md).
  *
  * - The backend uses its own SQLite file (fresh per run, migrated by Alembic at startup), login on with the
- *   password `e2e`, no broker, and `EXTERNAL_FIXTURES_DIR`: it answers PDOK, Nominatim and Overpass from the
- *   playfield fixtures and never goes online.
+ *   password `e2e`, and `EXTERNAL_FIXTURES_DIR`: it answers PDOK, Nominatim and Overpass from the playfield
+ *   fixtures and never goes online.
+ * - It connects to the local broker (port and admin account from the root `.env`, `docker compose up -d mosquitto`).
+ *   `devices-live.spec.ts` starts the device simulator against it (`e2e/support/simulator.ts`); the other specs
+ *   do not need the broker.
  * - The browser blocks map tiles and serves a placeholder instead (`e2e/support/mocks.ts`).
  * - Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed.
  */
@@ -41,7 +44,7 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         DATABASE_URL: `sqlite+aiosqlite:///${dbFile}`,
-        MQTT_ENABLED: 'false',
+        MQTT_ENABLED: 'true',
         DEBUG: 'true',
         APP_PASSWORD: E2E_PASSWORD,
         EXTERNAL_FIXTURES_DIR: fixturesDir,

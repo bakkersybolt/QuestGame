@@ -8,7 +8,8 @@
 // The URI decides the transport: mqtt:// (local), mqtts:// (TLS) or wss:// (TLS over WebSockets, production
 // behind Traefik on port 443). TLS checks the server against the Let's Encrypt roots in include/certs.h.
 //
-// On connect it publishes status "online" and info (both retained) and subscribes to its cmd topic. The broker
+// On connect it publishes status "online" and info (firmware, board, ip, reset_reason; both retained) and
+// subscribes to its cmd topic. The broker
 // publishes status "offline" when the device disappears (last will).
 namespace mqtt_link {
 

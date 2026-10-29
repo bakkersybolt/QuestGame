@@ -4,10 +4,11 @@
 //   fast blinking   not set up yet (waiting for provisioning)
 //   slow blinking   connecting to wifi / broker
 //   short pulse     connected (every 3 seconds)
+//   double flash    updating over the network (OTA); update() is then called from the OTA progress callback
 // A blink command temporarily takes over.
 namespace status_led {
 
-enum class Mode { WaitingForSetup, Connecting, Connected };
+enum class Mode { WaitingForSetup, Connecting, Connected, Updating };
 
 void begin();
 void setMode(Mode mode);

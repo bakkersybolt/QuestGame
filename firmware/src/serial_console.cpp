@@ -8,7 +8,7 @@
 namespace serial_console {
 
 namespace {
-char line[512];
+char line[768];  // a provisioning message with every field at its maximum length (incl. ota_password) fits
 size_t lineLen = 0;
 bool overflow = false;
 

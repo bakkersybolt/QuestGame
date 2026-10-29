@@ -27,6 +27,9 @@ bool load(DeviceConfig& cfg) {
     readString(prefs, "device_id", cfg.deviceId, sizeof(cfg.deviceId));
     readString(prefs, "mqtt_user", cfg.mqttUsername, sizeof(cfg.mqttUsername));
     readString(prefs, "mqtt_pass", cfg.mqttPassword, sizeof(cfg.mqttPassword));
+    if (prefs.isKey("ota_pass")) {  // optional; older devices have no key (avoids an NVS error in the log)
+        readString(prefs, "ota_pass", cfg.otaPassword, sizeof(cfg.otaPassword));
+    }
     prefs.end();
     return cfg.isComplete();
 }
@@ -42,6 +45,11 @@ bool save(const DeviceConfig& cfg) {
     ok = ok && prefs.putString("device_id", cfg.deviceId) > 0;
     ok = ok && prefs.putString("mqtt_user", cfg.mqttUsername) > 0;
     ok = ok && prefs.putString("mqtt_pass", cfg.mqttPassword) > 0;
+    if (cfg.otaPassword[0]) {
+        ok = ok && prefs.putString("ota_pass", cfg.otaPassword) > 0;
+    } else if (prefs.isKey("ota_pass")) {
+        prefs.remove("ota_pass");  // provisioned without OTA password: OTA off
+    }
     prefs.end();
     return ok;
 }

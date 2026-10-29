@@ -54,6 +54,16 @@ def app_password() -> str:
     return ""
 
 
+OTA_PASSWORD_MAX_LEN = 64  # DeviceConfig.otaPassword in firmware/lib/provisioning/
+
+
+def ota_password() -> str:
+    """OTA_PASSWORD for updates over the network: the environment, then the root .env; "" when not set."""
+    if "OTA_PASSWORD" in os.environ:
+        return os.environ["OTA_PASSWORD"]
+    return _parse_env(ROOT / ".env").get("OTA_PASSWORD", "")
+
+
 def api_url() -> str:
     return f"http://localhost:{read_env().get('BACKEND_PORT', '8000')}/api/v1"
 

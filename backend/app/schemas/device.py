@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field
 
 from app.iot.contract import DEVICE_ID_PATTERN
 
@@ -32,6 +32,9 @@ class DeviceRead(BaseModel):
     last_seen_at: UtcDatetime | None
     firmware: str | None
     board: str | None
+    # From the last info message; None until a device with newer firmware has connected
+    ip: str | None
+    reset_reason: str | None
     created_at: UtcDatetime
 
 
@@ -72,3 +75,11 @@ class CommandRead(BaseModel):
     error: str | None
     created_at: UtcDatetime
     acked_at: UtcDatetime | None
+
+    @computed_field
+    @property
+    def latency_ms(self) -> int | None:
+        """Round trip in ms from sending to the ack (a ping measures the connection); None without an ack."""
+        if self.acked_at is None:
+            return None
+        return round((self.acked_at - self.created_at).total_seconds() * 1000)

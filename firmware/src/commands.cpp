@@ -2,8 +2,10 @@
 
 #include <string.h>
 
+#include "live_stream.h"
 #include "messages.h"
 #include "mqtt_link.h"
+#include "ota_link.h"
 #include "remote_log.h"
 #include "status_led.h"
 
@@ -30,6 +32,15 @@ void handle(const char* json, size_t len) {
     if (strcmp(cmd.name, contract::CMD_BLINK) == 0) {
         status_led::blink(cmd.blinkTimes);
         LOG_INFO("Commando blink: %d keer knipperen", cmd.blinkTimes);
+    } else if (strcmp(cmd.name, contract::CMD_PING) == 0) {
+        // Nothing to do: the ack below is the answer, the backend measures the round trip
+    } else if (strcmp(cmd.name, contract::CMD_LIVE) == 0) {
+        if (ota_link::updating()) {
+            LOG_WARN("Commando live geweigerd: bezig met bijwerken");
+            ack(cmd.id, false, contract::ERROR_BUSY);
+            return;
+        }
+        live_stream::start(cmd.liveSeconds, cmd.liveRateHz);
     }
     ack(cmd.id, true, nullptr);
 }
