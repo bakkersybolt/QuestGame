@@ -27,7 +27,8 @@ Het volledige ontwerp staat in `.docs/ontwerp/`.
 - Database starten: `docker compose up -d postgres` (poort via `POSTGRES_PORT` in `.env` in de projectroot)
 - Poorten tonen of opnieuw toewijzen: `appcreator ports` / `appcreator ports --reassign`
 - Firmware compileren: `cd firmware && pio run -e dev` (en `-e prod`); tests op de laptop: `cd firmware && pio test -e native`
-- Firmware flashen: `appcreator flash` (doet de gebruiker; agents flashen niet)
+- Firmware flashen via USB: `appcreator flash` (doet de gebruiker)
+- Firmware via OTA naar het dev-bord: `appcreator flash --env ota` (mag een agent, zie de skill `esp32-development`)
 - Apparaat instellen via USB: `backend/.venv/bin/python tools/provision_device.py --name "<naam>"`
 - Zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`
 - Contract controleren: `cd backend && .venv/bin/pytest tests/test_contract.py`
@@ -81,7 +82,7 @@ Skills voor terugkerende taken staan in `.claude/skills/`. Begin een nieuw proje
 
 Kom je tijdens een taak iets tegen dat buiten de scope valt, of vraagt de gebruiker iets als todo te noteren? Leg het dan vast in `.todos/` volgens de skill `todo-beheer`, in dezelfde mappenstructuur als de code. Los het niet ongevraagd op.
 
-Werk je aan berichten, commando's of metingen tussen de ESP32 en de backend? Volg dan de skill `device-koppeling`: contract, backend, firmware en simulator veranderen samen. Agents compileren en testen de firmware, maar flashen niet; de test op het apparaat doet de gebruiker.
+Werk je aan berichten, commando's of metingen tussen de ESP32 en de backend? Volg dan de skill `device-koppeling`: contract, backend, firmware en simulator veranderen samen. Agents compileren en testen de firmware, en mogen via OTA naar het dev-bord uploaden om zelf te zien of hij opstart; flashen via USB en de eindtest op het apparaat doet de gebruiker.
 
 Stuit je op een onduidelijkheid of tegenstrijdigheid waar eerst een besluit over nodig is, of wil de gebruiker een vraag parkeren? Leg die vast in `.docs/open-vragen/` volgens de skill `open-vragen`.
 

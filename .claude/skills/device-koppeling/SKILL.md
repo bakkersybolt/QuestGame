@@ -47,7 +47,7 @@ Harde grenzen (bijv. nooit langer dan 10 minuten aan) staan in de firmware, niet
 Alleen als het ontwerp erom vraagt (besluit in `.docs/ontwerp/03-hardware-en-koppeling.md`):
 
 1. `firmware/platformio.ini`: haal de `;` weg voor `h2zero/NimBLE-Arduino` en zet `BLE_PROVISIONING=1`.
-2. `pio run -e dev && pio run -e prod`. Flash en RAM staan in de uitvoer; met BLE en TLS samen is de app ruim 1,2 MB (partitie 1,9 MB).
+2. `pio run -e dev && pio run -e prod`. Flash en RAM staan in de uitvoer; met BLE en TLS samen is de app ruim 1,2 MB (app-partitie 6 MB, `firmware/partitions_16MB.csv`).
 3. Het apparaat adverteert als `<app>-setup` zolang het niet is ingesteld. Een app of de browser schrijft dezelfde JSON als `tools/provision_device.py` naar de config-characteristic (UUID's in `firmware/src/ble_provisioning.h`); het antwoord komt als notificatie op de status-characteristic.
 4. Een instelscherm in de frontend (Web Bluetooth) is een eigen plak: werkt in Chrome en Edge, niet op de iPhone.
 
@@ -81,8 +81,8 @@ Een meting of commando dat de simulator nog niet kent, voeg je eerst daar toe (s
 
 ## Testen op hardware
 
-Agents compileren en testen native, maar flashen niet: dat doet de gebruiker. Sluit af met een korte checklist voor de gebruiker:
+Agents compileren en testen native, en mogen via OTA naar het dev-bord uploaden (regels in de skill `esp32-development`, sectie PlatformIO); flashen via USB doet de gebruiker. Sluit af met een korte checklist voor de gebruiker:
 
-1. `appcreator flash` (en eventueel `tools/provision_device.py`).
+1. `appcreator flash` of `appcreator flash --env ota` (en eventueel `tools/provision_device.py`).
 2. Wat er in `appcreator dev` moet verschijnen (`[esp32]` bij het opstarten, `[<device_id>]` met de nieuwe meting of het commando).
 3. Wat er in de app op het scherm "Apparaat" moet veranderen.

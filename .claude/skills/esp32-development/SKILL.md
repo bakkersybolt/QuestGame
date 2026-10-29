@@ -16,9 +16,11 @@ pio run -e prod           # compileren voor productie
 pio test -e native        # tests van lib/ op de laptop, zonder ESP32
 ```
 
-Flashen doet de gebruiker met `appcreator flash` in de projectroot: dat pauzeert het meelezen van `appcreator dev` op de USB-poort. De USB-uitvoer staat daarna in `appcreator dev` als `[esp32]`, de logs via MQTT als `[<device_id>]`.
+Flashen via USB doet de gebruiker met `appcreator flash` in de projectroot (bij meer poorten: `--port /dev/cu.usbmodem…`): dat pauzeert het meelezen van `appcreator dev` op de USB-poort. De USB-uitvoer staat daarna in `appcreator dev` als `[esp32]`, de logs via MQTT als `[<device_id>]`. `./dev.sh` toont die regels niet.
 
-Compileer na elke wijziging met **beide** omgevingen en draai de native tests. Flash niet zelf: vraag de gebruiker om te flashen en geef een checklist van wat hij moet zien. Voeg bibliotheken toe onder `lib_deps` in `[esp32]`; heeft `lib/` ze ook nodig, dan ook onder `[env:native]`.
+OTA: `appcreator flash --env ota` (of `pio run -e ota -t upload`) stuurt de build via ArduinoOTA naar `OTA_HOST`; `scripts/ota_env.py` leest `OTA_HOST` en `OTA_PASSWORD` uit de `.env` in de projectroot. `boot_guard` keurt een nieuwe firmware pas goed na een MQTT-verbinding en rolt anders na 120 s wifi terug.
+
+Compileer na elke wijziging met **beide** omgevingen en draai de native tests. Agents mogen nieuwe firmware via OTA naar het **dev-bord** sturen met `appcreator flash --env ota` (host uit `OTA_HOST` in de `.env` in de projectroot), maar alleen na een geslaagde `pio run -e dev`, `pio run -e prod` en `pio test -e native`. Controleer daarna zelf dat de nieuwe versie draait en verbonden is: `firmware`, `online` en `reset_reason` van het apparaat (API `GET /api/v1/devices/<id>` of de tabel `devices`). Nooit via USB flashen, nooit `-t erase`, nooit naar een ander apparaat dan `OTA_HOST`, nooit een testbuild met `BOOT_GUARD_SELFTEST_FAIL` zonder dat de gebruiker erom vraagt. Meld elke upload aan de gebruiker (versie en wat er veranderde). Werkt OTA niet (geen `OTA_HOST`/`OTA_PASSWORD`, bord onbereikbaar), vraag dan de gebruiker om te flashen. De eindtest op de hardware, met een checklist, blijft bij de gebruiker. Voeg bibliotheken toe onder `lib_deps` in `[esp32]`; heeft `lib/` ze ook nodig, dan ook onder `[env:native]`.
 
 ### Platformversie
 
@@ -35,7 +37,9 @@ Elke module in `firmware/src/` doet één taak en blokkeert nooit; `main.cpp` ro
 ## Geheugen en TLS
 
 - Budget: TLS kost tijdens het verbinden 40–50 KB heap, NimBLE ongeveer 60 KB. Houd na het verbinden minstens 50 KB vrij (`heap` in de telemetrie, `appcreator dev` toont het).
-- Flash: `pio run` toont het gebruik. De partitie-indeling is `min_spiffs.csv` (1,9 MB per app, twee partities voor OTA). Boven 85 % eerst kijken wat er zo groot is, niet een andere indeling kiezen zonder overleg: dat wist de instellingen in NVS niet, maar wel OTA en SPIFFS-data.
+- Bord: DFRobot FireBeetle 2 ESP32-S3-U (N16R8: 16 MB flash, 8 MB octale PSRAM, `qio_opi`), eigen USB van de chip (`ARDUINO_USB_CDC_ON_BOOT=1`).
+- Flash: `pio run` toont het gebruik. De partitie-indeling is `firmware/partitions_16MB.csv` (twee app-partities van 6 MB voor OTA, ~3,9 MB LittleFS met label `spiffs`, 64 KB coredump). Boven 85 % eerst kijken wat er zo groot is, niet een andere indeling kiezen zonder overleg: een andere indeling kan alleen via USB en wist OTA- en LittleFS-data (NVS blijft op `0x9000`).
+- USB-ontvangstbuffer: de USB CDC van de S3 bewaart standaard 256 bytes; `main.cpp` zet hem op 1024 (`Serial.setRxBufferSize` vóór `Serial.begin`). Wordt een bericht via USB langer (instellen), vergroot dan ook die buffer en de regelbuffer van `serial_console`.
 - TLS controleert de broker tegen de Let's Encrypt-roots in `include/certs.h` (geldig tot 2035 en 2040). Een eigen certificaat of een andere CA hoort daar ook bij.
 
 ## Instellingen en wachtwoorden
@@ -50,6 +54,8 @@ Gebruik hetzelfde patroon als de telemetrie in `firmware/src/main.cpp`: onthoud 
 
 - **Herstart in een lus:** lees de reden in de seriële monitor. `Guru Meditation` wijst op een ongeldige pointer of een te kleine stack; een watchdog-reset op code die te lang blokkeert.
 - **Crash na uren:** log `ESP.getFreeHeap()`. Een dalende waarde wijst op een geheugenlek of fragmentatie.
-- **Upload mislukt:** controleer de kabel en de poort met `pio device list`. Sommige borden vereisen dat de BOOT-knop wordt ingedrukt tijdens het verbinden.
-- **Verbindt niet met de broker:** lees `[esp32]` in `appcreator dev`. `MQTT fout` direct na wifi wijst op een verkeerd adres of wachtwoord (opnieuw instellen); bij `wss://` op TLS (klopt het domein, is de klok van de server goed?). In `env:dev` zoekt de firmware na 20 seconden zelf via mDNS.
+- **Upload mislukt:** controleer de kabel (een laadkabel geeft geen data) en de poort met `pio device list`. Pakt PlatformIO `/dev/cu.Bluetooth-Incoming-Port`, dan ziet de Mac het bord niet: andere kabel, BOOT ingedrukt houden en RST, daarna `--port /dev/cu.usbmodem…`.
+- **OTA: "Host … Not Found" of "No route to host":** macOS geeft het programma geen toegang tot het lokale netwerk. Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk → zet VS Code/Terminal aan en herstart het.
+- **Opstartreden `unknown`** na flashen of een USB-reset is normaal (de USB-reset heeft in IDF 4.4 geen eigen code).
+- **Verbindt niet met de broker:** lees `[esp32]` in `appcreator dev`. `MQTT fout` direct na wifi wijst op een verkeerd adres of wachtwoord (opnieuw instellen; ook na "Nieuw wachtwoord" in de app). `MQTT-client niet aangemaakt` wijst op een configconflict van esp-mqtt (bijv. een CA-certificaat bij `mqtt://`); bij `wss://` op TLS (klopt het domein, is de klok van de server goed?). In `env:dev` zoekt de firmware na 20 seconden zelf via mDNS.
 - **Led knippert snel:** het apparaat is niet ingesteld. Fabrieksinstellingen: `{"factory_reset":true}` via de seriële monitor.
