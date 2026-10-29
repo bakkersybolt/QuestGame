@@ -146,6 +146,78 @@ wijzigingen:
 - **Sprintvolgorde**: deze sprint is ingevoegd vóór het verhaal. De oude sprints 4–6 zijn nu 5–7 en de plakken zijn
   doorgenummerd (10–12 zijn nieuw). Sprint 3 staat er los van.
 
+## Stand na fase 1 (Fundament: bord en contract) – klaar
+
+- **Besluiten (met de gebruiker)**:
+  - `appcreator flash --env ota` moet werken zonder `export`. `[env:ota]` leest `OTA_PASSWORD` en `OTA_HOST` daarom
+    via een `extra_scripts`-script (`firmware/scripts/ota_env.py`) uit de `.env` in de projectroot. Een
+    shellvariabele gaat voor. (herzien in fase 1; geldt voor track A)
+  - `appcreator flash` draait `pio run -e <env> -t upload [--upload-port <port>]`, dus `--env ota --port <host>.local`
+    werkt ook.
+- **Datamodel**: migratie `0004_device_ip_reset_reason` (down: `0003_yard_feature_locked`) met `devices.ip`
+  String(45) en `devices.reset_reason` String(16), beide nullable. De backend past hem bij het starten vanzelf toe
+  (`run_migrations()`).
+- **Firmware**:
+  - `firmware/platformio.ini`:
+    - `[esp32]`: board `dfrobot_firebeetle2_esp32s3`, `board_upload.flash_size = 16MB`, `memory_type = qio_opi`,
+      `board_build.partitions = partitions_16MB.csv`;
+    - de build-flags `BOARD_HAS_PSRAM`, `ARDUINO_USB_CDC_ON_BOOT=1`, `BOARD_NAME="firebeetle2-esp32s3"` en
+      `LED_PIN=21`;
+    - de led-pin komt uit de variant `dfrobot_firebeetle2_esp32s3/pins_arduino.h` (`LED_BUILTIN = D13 = 21`). Let
+      op: `GDI_BLK` gebruikt ook 21; dat botst pas bij een GDI-display.
+  - `firmware/partitions_16MB.csv`, zoals in de besluiten.
+  - `main.cpp` stuurt `psram_free` mee.
+  - De build: dev 13,9 % flash (875 KB van 6 MB) en 14,7 % RAM; prod 13,4 % en 14,2 %.
+  - `firmware/lib/contract/`:
+    - de constanten `KIND_LIVE`, `CMD_PING`, `CMD_LIVE`, `LIVE_*`, `ERROR_BUSY` en `RESET_*`;
+    - `buildLive`, en `buildInfo(..., ip = nullptr, resetReason = nullptr)`, waarbij een leeg veld wegblijft;
+    - `Command.liveSeconds`/`liveRateHz`, en `parseCommand` voor `ping` en `live`;
+    - 10 native tests.
+  - `commands.cpp` acked `ping` en `live`; `live` logt alleen "nog niet gebouwd".
+  - **Voor track A:** `mqtt_link.cpp` `onConnected()` gebruikt `char payload[96]` voor `status` en `info`. Een `info`
+    met `ip` en `reset_reason` (~130 B) past daar niet in. Vergroot hem (bijv. 192) en controleer de return van
+    `buildInfo`.
+- **Contract** (`contract/messages.json`, versie 1):
+  - topic en bericht `live`;
+  - `info.ip` en `info.reset_reason`, met een lijst `reset_reasons` (8 codes);
+  - de commando's `ping` en `live`;
+  - de foutcode `busy`.
+- **Backend**:
+  - `app/iot/contract.py`:
+    - `KIND_LIVE` staat in `DEVICE_KINDS` en `DEVICE_MESSAGES`. Daardoor abonneert `broker.py` al op
+      `devices/+/live` en krijgen nieuwe apparaten de ACL;
+    - `Live` is een eigen klasse (geen `Telemetry`);
+    - `PingArgs`, `LiveArgs`, `RESET_REASONS` en `ERROR_BUSY`;
+    - `Info.reset_reason` is `str` (max 16), geen Literal, zodat een onbekende reden het `info`-bericht niet afkeurt.
+  - `handlers.py` geeft `live` nu door als event zonder `data`. Track B vult het event aan, net als `ip` en
+    `reset_reason` bij `info` en de ACL's van bestaande apparaten.
+- **API**:
+  - `DeviceRead.ip` en `reset_reason`;
+  - `CommandRead.latency_ms` (computed, afgerond op hele ms, `None` zonder ack, readonly in de OpenAPI).
+- **Frontend**:
+  - shadcn-vue `tabs` en `chart` in `components/ui/`, met `@unovis/vue@^1.7.1` en `@unovis/ts@^1.7.1`;
+  - de WebSocket-eventtypes staan in `frontend/src/types/device.ts` (via `@/types`): `ResetReason`, `LiveEvent`,
+    `InfoEvent`, `Device.ip`/`reset_reason` en `DeviceCommand.latency_ms`. Een onbekende `reset_reason` toont als
+    "Onbekend";
+  - `schema.d.ts` is opnieuw gegenereerd;
+  - `DeviceDetailView.vue` heeft `data-socket-status` (`open`/`closed`) op de root-div.
+- **Testhulpen**:
+  - `backend/tests/factories.py`: `info_payload(**overrides)` (een veld weglaten met `ip=UNSET`) en
+    `live_payload(**overrides)` (geeft bytes);
+  - `frontend/src/test/fixtures/device.ts`: `makeDevice`, `makeCommand`, `makeLiveEvent` en `makeInfoEvent`;
+  - nieuw `backend/tests/test_device_schemas.py` (van het fundament).
+- **Controles** (op `60632f5`, door de leider herhaald):
+  - pytest: 436 geslaagd, 3 overgeslagen;
+  - ruff schoon;
+  - lint en build geslaagd;
+  - vitest 342 geslaagd;
+  - `pio test -e native` 10/10;
+  - `pio run -e dev` en `pio run -e prod` geslaagd.
+- **Todo's**: nieuw `.todos/.claude/skills/skills-flash-indeling-firebeetle-bijwerken.md` (de skills noemen nog
+  `min_spiffs.csv`).
+- **Nog open**: `docs/onderdelen/firmware.md` noemt nog `min_spiffs.csv` (→ track A). De hardwaretest door de
+  gebruiker (stop 1) volgt.
+
 ## Fase 1 – Fundament: bord en contract (sequentieel)
 
 **Doel**: de huidige firmware draait op de FireBeetle, en het contract voor live, ping en `info` ligt vast op alle
