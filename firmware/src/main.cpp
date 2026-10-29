@@ -37,6 +37,7 @@ void sendTelemetry() {
     contract::Measurement items[] = {
         {"heap", static_cast<double>(ESP.getFreeHeap())},
         {"rssi", static_cast<double>(wifi_link::rssi())},
+        {"psram_free", static_cast<double>(ESP.getFreePsram())},
     };
     char payload[256];
     if (contract::buildTelemetry(payload, sizeof(payload), millis(), items, sizeof(items) / sizeof(items[0]))) {
