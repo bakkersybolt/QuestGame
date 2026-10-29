@@ -1,11 +1,11 @@
 ---
 onderwerp: Architectuur
 categorie: architectuur
-trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, pdok, game-map, alembic, inloggen]
+trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, pdok, game-map, alembic, inloggen, esp32, firebeetle, ota, live]
 code:
   - backend/app/
   - frontend/src/
-bijgewerkt: sprint-2
+bijgewerkt: sprint-4
 ---
 
 # Architectuur
@@ -19,7 +19,7 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | API | FastAPI, Pydantic v2, async SQLAlchemy 2.0 | `backend/app/` |
 | Webapp | Vue 3, Vite, TypeScript, Tailwind, shadcn-vue | `frontend/src/` |
 | Database | PostgreSQL 16 in Docker | `docker-compose.yml` |
-| Hardware | ESP32, C++ met PlatformIO | `firmware/` |
+| Hardware | ESP32-S3 (DFRobot FireBeetle 2), C++ met PlatformIO; bijwerken via wifi (OTA) met rollback | `firmware/` |
 | Broker | Mosquitto (MQTT) met dynamic security | `mosquitto/`, `docker-compose.yml` |
 | Contract | Berichten en topics tussen firmware en backend | `contract/messages.json` |
 | Kaart en doelen | Leaflet met Geoman in de browser, met PDOK-luchtfoto en OSM-tegels; adres zoeken via PDOK (reserve Nominatim) en Overpass via de backend | `frontend/src/components/play-area/`, `backend/app/services/` |
@@ -39,6 +39,8 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | Databasesessie | `backend/app/db/session.py` |
 | Afhankelijkheden voor endpoints | `backend/app/api/deps.py` |
 | Koppeling met de broker | `backend/app/iot/` (zie [Koppeling met de hardware](onderdelen/koppeling.md)) |
+| Apparaten in de webapp (tabs Overzicht en Live) | `frontend/src/views/devices/`, `frontend/src/components/devices/` |
+| Firmware | `firmware/src/` (zie [Firmware](onderdelen/firmware.md)) |
 | Routes van de webapp | `frontend/src/router/routes.ts` |
 | Inloggen | `backend/app/core/security.py`, `backend/app/api/deps.py` (zie [Inloggen en sessies](onderdelen/inloggen.md)) |
 | Speelveld, doelen en erf | `backend/app/services/play_area.py`, `yard_features.py` (zie [Speelveld en plekken](onderdelen/speelveld.md)) |

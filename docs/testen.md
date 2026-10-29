@@ -1,11 +1,11 @@
 ---
 onderwerp: Testen
 categorie: testen
-trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest]
+trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest, e2e, playwright, simulator, broker]
 code:
   - backend/tests/
   - frontend/src/**/__tests__/
-bijgewerkt: sprint-2
+bijgewerkt: sprint-4
 ---
 
 # Testen
