@@ -43,7 +43,8 @@ Wat er in deze fase gebeurde. De stand staat in [`bouwplan.md`](bouwplan.md), on
     loste dat op.
   - De OTA faalde eerst met "Host not found": macOS weigerde verkeer naar het LAN zonder toestemming voor "Lokaal
     netwerk".
-  - Het OTA-wachtwoord stond in de debuguitvoer van espota. De gebruiker heeft een nieuw wachtwoord gekozen.
+  - Het OTA-wachtwoord stond in de debuguitvoer van espota. De gebruiker koos een nieuw wachtwoord en stelde het bord
+    opnieuw in; OTA werkt daarmee (bevestigd).
   - Daarna werkte alles: live, ping, OTA en rollback.
   - De ontbrekende controllerlogs kwamen doordat `./dev.sh` gestart was in plaats van `appcreator dev`.
 - **Todo's:** nieuw `eigen-broker-voor-e2e.md`; opgelost `hardware-onderdelen-kiezen.md`.
