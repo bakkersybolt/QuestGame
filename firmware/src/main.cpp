@@ -54,6 +54,8 @@ void sendTelemetry() {
 }  // namespace
 
 void setup() {
+    // The USB CDC of the S3 keeps only 256 received bytes by default: a provisioning message is longer
+    Serial.setRxBufferSize(1024);
     Serial.begin(115200);
     delay(200);
     status_led::begin();
