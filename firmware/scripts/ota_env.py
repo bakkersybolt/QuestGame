@@ -58,7 +58,13 @@ def configure(uploading: bool) -> None:
 
     env.Replace(UPLOAD_PORT=host)  # noqa: F821
     env.Append(UPLOAD_FLAGS=[f"--auth={password}"])  # noqa: F821
+    # The platform calls espota with --debug, which prints every option including the password
+    env.AddPreAction("upload", drop_espota_debug)  # noqa: F821
     print(f"OTA-upload naar {host} (wachtwoord uit OTA_PASSWORD)")
+
+
+def drop_espota_debug(source, target, env) -> None:  # noqa: ARG001 - SCons action signature
+    env.Replace(UPLOADERFLAGS=[flag for flag in env["UPLOADERFLAGS"] if flag != "--debug"])
 
 
 configure(bool(set(COMMAND_LINE_TARGETS) & UPLOAD_TARGETS))  # noqa: F821
