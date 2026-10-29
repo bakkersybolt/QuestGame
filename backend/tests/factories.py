@@ -231,3 +231,31 @@ async def make_meenscharweg(db: AsyncSession, with_yard: bool = True) -> PlayAre
     await db.commit()
     await db.refresh(play_area)
     return play_area
+
+
+# --- Device messages (contract/messages.json) -----------------------------------------------------------
+
+
+def info_payload(**overrides: Any) -> bytes:
+    """An `info` message as the FireBeetle sends it (with `ip` and `reset_reason`), ready for
+    `handle_device_message(..., topic("<id>", KIND_INFO), payload)`. Leave a field out with `ip=UNSET`."""
+    fields: dict[str, Any] = {
+        "v": 1,
+        "firmware": "0.1.0",
+        "board": "firebeetle2-esp32s3",
+        "ip": "192.168.1.42",
+        "reset_reason": "power_on",
+        **overrides,
+    }
+    return json.dumps({k: v for k, v in fields.items() if v is not UNSET}).encode()
+
+
+def live_payload(**overrides: Any) -> bytes:
+    """A `live` message (topic `live`, never stored) with the measurements of the live stream."""
+    fields: dict[str, Any] = {
+        "v": 1,
+        "uptime_ms": 12_000,
+        "data": {"heap": 251_234, "psram_free": 8_123_456, "rssi": -61, "chip_temp_c": 40.5},
+        **overrides,
+    }
+    return json.dumps(fields).encode()
