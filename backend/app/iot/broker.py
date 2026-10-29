@@ -20,6 +20,7 @@ from app.iot import contract, dynsec
 logger = logging.getLogger(__name__)
 
 MessageHandler = Callable[[str, bytes], Awaitable[None]]
+ConnectedHandler = Callable[[], Awaitable[None]]
 
 RECONNECT_MIN_S = 1.0
 RECONNECT_MAX_S = 30.0
@@ -38,9 +39,13 @@ class DynsecError(RuntimeError):
 
 
 class Broker:
-    def __init__(self, settings: Settings, on_message: MessageHandler) -> None:
+    def __init__(
+        self, settings: Settings, on_message: MessageHandler, on_connected: ConnectedHandler | None = None
+    ) -> None:
         self._settings = settings
         self._on_message = on_message
+        # Runs after every (re)connect, once subscribed; the reader already runs, so it may call dynsec()
+        self._on_connected = on_connected
         self._client: aiomqtt.Client | None = None
         self._connected = asyncio.Event()
         self._pending: dict[str, asyncio.Future[list[dict[str, Any]]]] = {}
@@ -112,6 +117,12 @@ class Broker:
             for kind, qos in contract.DEVICE_KINDS.items():
                 await client.subscribe(contract.topic("+", kind), qos=qos)
             logger.info("Verbonden met MQTT-broker %s:%s", self._settings.MQTT_HOST, self._settings.MQTT_PORT)
+            if self._on_connected is not None:
+                # A failing hook never drops the connection: the messages keep coming in
+                try:
+                    await self._on_connected()
+                except Exception:
+                    logger.exception("Fout na het verbinden met de MQTT-broker")
             await reader
         finally:
             reader.cancel()
