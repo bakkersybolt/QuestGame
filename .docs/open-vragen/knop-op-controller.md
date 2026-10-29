@@ -24,3 +24,5 @@ Tijdelijk gekozen: geen knop. Het rondje begint en eindigt alleen op de wifi-ver
 ## Besluit
 
 Optie 1 (2026-10-26): er komt een duimknop om een rondje te starten en te stoppen; later ook ingedrukt houden om te praten. Zie `.docs/game-design/brainstorm/communicator/besluit.md`.
+
+Hardware (2026-10-27): microswitch als duimknop op één GPIO-pin. Zie `.docs/hardware/brainstorm/hardware-stack/besluit.md` en `.docs/hardware/design-docs/componenten.md`.

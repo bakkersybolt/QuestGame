@@ -1,0 +1,508 @@
+<title>Communicator vormen v2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral+SC:wght@500;700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: werktekeningvellen onder elkaar; per ontwerp een vel met aanzichten links en uitleg rechts */
+:root{
+  --paper:#eceee7; --sheet:#f7f8f3; --ink:#1e2723; --muted:#5a655e; --line:#c4cbc1;
+  --moss:#4c6a37; --shell:#d5dacf; --shell2:#bfc6b9; --kap:#f1d98a; --win:#9cc3cf;
+  --gps:#c27a12; --rep:#a8462b; --key:#3a6a8c; --comp:#7d8a82;
+  --bright:#fffbe6; --vuur:#c8452f; --ijs:#7fb7d9; --water:#2f6fa8; --wind:#9aa79a; --natuur:#5d8a3a;
+  --f-disp:"Spectral SC", Georgia, serif;
+  --f-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#141916; --sheet:#1b211d; --ink:#e3e8e0; --muted:#9ba69e; --line:#303a33;
+  --moss:#93b871; --shell:#2c352f; --shell2:#3b463f; --kap:#8a7433; --win:#3f6672;
+  --gps:#e3a44a; --rep:#e07c5e; --key:#80b2d8; --comp:#7f8c84; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141916; --sheet:#1b211d; --ink:#e3e8e0; --muted:#9ba69e; --line:#303a33;
+  --moss:#93b871; --shell:#2c352f; --shell2:#3b463f; --kap:#8a7433; --win:#3f6672;
+  --gps:#e3a44a; --rep:#e07c5e; --key:#80b2d8; --comp:#7f8c84; color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:36px}
+h1,h2,h3{font-family:var(--f-disp);font-weight:700;text-wrap:balance;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(28px,4.2vw,42px);line-height:1.1}
+h2{font-size:26px;line-height:1.15}
+h3{font-size:15px;font-family:var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+p{margin:0;max-width:68ch}
+.lede{color:var(--muted);font-size:17px}
+header{display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--moss)}
+.agreed{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.agreed div{border-top:2px solid var(--moss);padding-top:10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.agreed b{font-size:14px}
+.agreed span{color:var(--muted);font-size:14px}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:4px;padding:22px clamp(14px,3vw,28px);display:flex;flex-direction:column;gap:20px}
+.sheet-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tag{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.idea{font-style:italic;color:var(--muted)}
+.views{display:grid;grid-template-columns:1fr;gap:10px}
+.scroll{overflow-x:auto}
+.scroll svg{min-width:540px}
+.small-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.small-views{grid-template-columns:repeat(2,minmax(0,1fr))}}
+figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+figcaption{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+svg{width:100%;height:auto;display:block}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px 28px}
+.cols section{display:flex;flex-direction:column;gap:8px;min-width:0}
+ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+li{max-width:66ch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 18px;font-size:13px;padding:0;list-style:none}
+.legend li{display:flex;gap:8px;align-items:baseline}
+.legend i{font-style:normal;font-family:var(--f-mono);font-size:11px;border:1px solid var(--ink);border-radius:50%;min-width:20px;height:20px;display:inline-grid;place-items:center}
+.pro{color:var(--moss);font-weight:700}
+.con{color:var(--rep);font-weight:700}
+.rec{border-left:3px solid var(--moss);padding-left:16px;display:flex;flex-direction:column;gap:8px}
+/* SVG */
+.s-shell{fill:var(--shell);stroke:var(--ink);stroke-width:.6;stroke-linejoin:round}
+.s-shell2{fill:var(--shell2);stroke:var(--ink);stroke-width:.6;stroke-linejoin:round}
+.s-kap{fill:var(--kap);fill-opacity:.75;stroke:var(--ink);stroke-width:.4}
+.s-win{fill:var(--win);stroke:var(--ink);stroke-width:.4}
+.s-gps{fill:var(--gps)}
+.s-gpsl{stroke:var(--gps);stroke-width:3;stroke-linecap:round;fill:none}
+.s-rep{fill:var(--rep);fill-opacity:.22;stroke:var(--rep);stroke-width:.7}
+.s-repf{fill:var(--rep)}
+.s-key{fill:var(--key)}
+.s-keyo{fill:var(--key);fill-opacity:.25;stroke:var(--key);stroke-width:.5}
+.s-moss{fill:var(--moss);stroke:var(--ink);stroke-width:.4}
+.s-comp{fill:none;stroke:var(--comp);stroke-width:.45;stroke-dasharray:1.6 1}
+.s-line{stroke:var(--ink);stroke-width:.5;fill:none}
+.s-thin{stroke:var(--muted);stroke-width:.35;fill:none}
+.s-holster{fill:var(--moss);fill-opacity:.07;stroke:var(--moss);stroke-width:.5;stroke-dasharray:2 1.4}
+.s-txt{fill:var(--muted);font-family:var(--f-mono);font-size:4px}
+.s-txtb{fill:var(--ink);font-family:var(--f-mono);font-size:4.2px;font-weight:600}
+.s-mk circle{fill:var(--sheet);stroke:var(--ink);stroke-width:.4}
+.s-mk text{fill:var(--ink);font-family:var(--f-mono);font-size:3.8px;text-anchor:middle;dominant-baseline:central}
+.s-lead{stroke:var(--ink);stroke-width:.3;fill:none}
+.c-vuur{stroke:var(--vuur)} .c-ijs{stroke:var(--ijs)} .c-water{stroke:var(--water)} .c-wind{stroke:var(--wind)} .c-natuur{stroke:var(--natuur)}
+.cable{fill:none;stroke-width:1.4;stroke-linecap:round}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">QuestGame · communicator · schetsronde 2</div>
+  <h1>Vier vormen voor de communicator</h1>
+  <p class="lede">Vier ontwerpen (A–D) volgens de ontwerpbrief van de hardware-assistent, en bovenaan de gekozen combinatie E, met de verhaalkeuzes van vandaag erin verwerkt. Alle tekeningen zijn op schaal in millimeters. Het zijn schetsen voor de pastoets in Fusion, geen bouwtekeningen.</p>
+</header>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+  <h3>Wat we vandaag hebben afgesproken</h3>
+  <div class="agreed">
+    <div><b>Uitvindersapparaat van de wachters</b><span>Lang geleden in Overzij gemaakt om energie naar Overzij te sturen. Bij de oversteek ging het kapot. Geen nieuw personage.</span></div>
+    <div><b>Repareren = vrijspelen</b><span>Achter een klep zit een genummerde rij Dupont-gaatjes. De wachter geeft een som of raadsel; het antwoord is het gaatje voor de kabel. Elke kabel heeft een eigen weerstand, uit te lezen op één pin.</span></div>
+    <div><b>Kabels blijven zitten</b><span>Na elke reparatie blijft de kabel erin. Zo zie je aan het apparaat hoe ver je bent. Dit vervangt de symboolringen.</span></div>
+    <div><b>Vier knoppen, vier wachters</b><span>Elke knop is een wachter. Elra heeft geen knop, want ze werd vergeten. Na de vier wachters roep je haar met een code, bijvoorbeeld de volgorde waarin je ze wekte.</span></div>
+    <div><b>Kop toont de wachter</b><span>De led-ring gloeit in de kleur van de gekozen wachter. Een slapende wachter: kort grijs flakkeren.</span></div>
+    <div><b>Geen losse buitenkabels</b><span>Wel het uiterlijk van een uitvinding: kabels en techniek zitten in een eigen "oor" buiten het chassis.</span></div>
+    <div><b>Twee oren: GPS boven, aansluitingen onder</b><span>Het GPS-oor van A direct vóór de duimknop; daaronder een gelijk oor met een klepje voor de stekkers.</span></div>
+    <div><b>Kompasring</b><span>Rechtop wijst één van de 8 leds de richting aan. De ronde kop heeft binnenin 8 vakken, zodat de kleuren niet door elkaar lopen.</span></div>
+    <div><b>Baken-kop zonder venster</b><span>Een rand van melkglas die gloeit; de punt is een verdiepte kom met de lens onderin.</span></div>
+    <div><b>Schroefdop achterin</b><span>Met de hand eraf te draaien; daaronder USB-C en aan/uit. Laden = "de communicator laten rusten".</span></div>
+  </div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:10px">
+  <h3>Legenda bij de tekeningen</h3>
+  <ul class="legend">
+    <li><i>1</i>Camera achter helder venster</li>
+    <li><i>2</i>Led-ring Ø32, gloeit rondom</li>
+    <li><i>3</i>GPS-patch onder 45°</li>
+    <li><i>4</i>Kompas (≥30 mm van speaker)</li>
+    <li><i>5</i>Microfoon (boven)</li>
+    <li><i>6</i>Speaker + versterker (onder)</li>
+    <li><i>7</i>Duimknop</li>
+    <li><i>8</i>Keypad 1x4 (knoppen 1–4)</li>
+    <li><i>9</i>FireBeetle</li>
+    <li><i>10</i>18650-cel</li>
+    <li><i>11</i>Reparatie-oor met stekkerrij</li>
+    <li><i>12</i>USB-C, microSD, aan/uit</li>
+    <li><i>13</i>Ventilatie temp/vocht</li>
+    <li><i>14</i>Koordoog</li>
+  </ul>
+  <p class="tag">Gestreepte vormen = onderdelen binnenin. Groen gestreept vlak = deel dat in de holster zit (ca. 70 mm). Zijaanzicht is getekend van de reparatiekant, met de keypad-rug boven.</p>
+</section>
+
+<div id="sheets" class="wrap" style="gap:36px;max-width:none"></div>
+
+<section class="sheet" style="gap:16px">
+  <h2>Vergelijking</h2>
+  <div class="scroll"><table style="min-width:620px">
+    <thead><tr><th></th><th>A · Wachterlantaarn</th><th>B · Hoornpeiler</th><th>C · Wortelzender</th><th>D · Uitvinderskist</th></tr></thead>
+    <tbody>
+      <tr><td>Ruimte in de greep</td><td>35 × 33 mm, ruim</td><td>Krap bij de rug (zeskant loopt smal toe)</td><td>Meest ruimte (buik)</td><td>33 × 33 mm, ruim in de hoeken</td></tr>
+      <tr><td>Keypad</td><td>Platte rug van de D-vorm</td><td>Past precies op één vlak (23 mm)</td><td>Geschaafd vlak op de rug</td><td>Platte bovenkant</td></tr>
+      <tr><td>GPS-oor</td><td>Stevige vin</td><td>Gebogen hoorn, kwetsbaarst</td><td>Blad, deel van de kelk</td><td>Periscoop, hoekig en sterk</td></tr>
+      <tr><td>Printen</td><td>Eenvoudig</td><td>Hoorn apart printen</td><td>Kop met bladeren apart, buik vraagt support</td><td>Koelribben apart of met schuine onderkant</td></tr>
+      <tr><td>Overzij-gevoel</td><td>Lantaarn, baken</td><td>Instrument, hoorn als "luisteraar"</td><td>Sterkst natuur, hint naar Elra</td><td>Minst magisch</td></tr>
+      <tr><td>Uitvindersgevoel</td><td>Gemiddeld</td><td>Gemiddeld</td><td>Laag</td><td>Sterkst (kijkvenster op de kabels)</td></tr>
+      <tr><td>Rolt niet weg</td><td>Ja (platte rug)</td><td>Ja (zeskant)</td><td>Ja (buik + oor)</td><td>Ja (vierkant)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="rec">
+    <h3 style="color:var(--moss)">Gekozen: E · Wachtersbaken</h3>
+    <p>Sybolt koos een combinatie: de taille van B, het GPS-oor van A (nu boven, vóór de duimknop) met een gelijk aansluit-oor eronder, platte boven- en onderkant, en een ronde baken-kop van melkglas die ook kompas is. E staat bovenaan deze pagina.</p>
+    <h3 style="color:var(--muted)">Eerdere aanbeveling (vóór E)</h3>
+    <p><b>A · Wachterlantaarn als basis, met het doorzichtige kijkvenster van D op het reparatie-oor.</b> A lost alle krappe plekken uit de Fusion-test op, is het eenvoudigst te printen en houdt de gloeiende lantaarnkop die we al hadden gekozen. Het kijkvenster van D geeft het uitvindersgevoel: je ziet de gerepareerde kabels zitten zonder de klep te openen, en dat is meteen je voortgang.</p>
+    <p>C is de mooiste voor het verhaal van Elra, maar de lastigste print. B's zeskant is slim voor keypad en holster, maar de hoorn breekt het eerst.</p>
+  </div>
+</section>
+
+<section class="sheet" style="gap:12px">
+  <h2>Vragen voor de hardware-assistent</h2>
+  <ul>
+    <li><b>Stekkerrij op één pin:</b> 10 gaatjes en tot 5 kabels die tegelijk blijven zitten. Welke weerstanden maken elke combinatie herkenbaar op één ADC-pin (bijvoorbeeld binair opgebouwd)?</li>
+    <li><b>Reparatie-oor:</b> past een Dupont-header 1x10 (25,4 mm) met 5 korte kabels in een kastje van ~44 × 22 × 14 mm, met een doorvoer naar het chassis?</li>
+    <li><b>Ventilatie temp/vocht (A–D):</b> de achterdop zit in de holster. Kan de ventilatie in het eindvlak, met een holster die onderaan open is? In E is dit opgelost: de sensor zit in de taille.</li>
+    <li><b>Kompas in de kop, onder de camera:</b> ~37 mm van de speakermagneet en ~85 mm van de accu. Is dat genoeg?</li>
+    <li><b>E · cameraflex:</b> de camera zit in de punt, de FireBeetle begint op ~80 mm. Haalt de flex van 75 mm dat, of moet het bord naar voren of de kop korter?</li>
+    <li><b>E · lichtkamer:</b> leds achter een melkglasrand met 8 vakken en een dicht buisje om de camera. Is het buisje genoeg zodat de camera geen ledlicht ziet (ook voor de lichtmeting)?</li>
+    <li><b>E · kompasring:</b> rechtop wijst een led de richting aan. Het kompas heeft kantelcorrectie nodig met de bewegingssensor. Is het kompas in de kop ver genoeg van de speakermagneet (~60 mm) en de Dupont-pinnen?</li>
+    <li><b>E · speaker 52 × 18:</b> past hij op zijn kant naast de FireBeetle? Hoe dik is hij, en waar komt de versterker?</li>
+    <li><b>E · temp/vocht in de taille:</b> tegenover de microfoon, in een eigen kamertje. Is dat ver genoeg van de warmte van de FireBeetle?</li>
+    <li><b>E · GPS-oor boven de taille:</b> hoeveel lucht ziet de patch in de hand en in de holster, met de kop ervoor?</li>
+    <li><b>E · schroefdop:</b> past een geprinte schroefdraad met O-ring om Ø40, met daaronder een vaste achterwand voor USB-C, aan/uit en microSD?</li>
+    <li><b>Schuifklep in plaats van scharnier:</b> een geprinte schuifklep in rails, omdat we een scharnier eerder te kwetsbaar vonden.</li>
+  </ul>
+</section>
+</div>
+
+<script>
+(function(){
+const mk=(n,x,y,lx,ly)=>`<g class="s-mk">${lx!==undefined?`<path class="s-lead" d="M${x},${y} L${lx},${ly}"/>`:''}<circle cx="${x}" cy="${y}" r="3.4"/><text x="${x}" y="${y+.2}">${n}</text></g>`;
+const ruler=(zones,y)=>{let s=`<path class="s-thin" d="M${zones[0][1]},${y} H${zones[zones.length-1][2]}"/>`;
+  zones.forEach(z=>{s+=`<path class="s-thin" d="M${z[1]},${y-2} V${y+2} M${z[2]},${y-2} V${y+2}"/><text class="s-txt" x="${(z[1]+z[2])/2}" y="${y+6}" text-anchor="middle">${z[0]} ${z[2]-z[1]}</text>`});return s};
+const lenDim=(L,y)=>`<path class="s-thin" d="M0,${y} H${L} M0,${y-2} V${y+2} M${L},${y-2} V${y+2}"/><text class="s-txtb" x="${L/2}" y="${y-1.8}" text-anchor="middle">${L} mm</text>`;
+// common inner parts for side view
+const comps=(o)=>{const r=o.rug,gE=o.gE;return `
+ <rect class="s-comp" x="1" y="-4" width="7" height="8"/>
+ <rect class="s-comp" x="7" y="-16" width="2" height="32"/>
+ <rect class="s-comp" x="10" y="8" width="26" height="5"/>
+ <rect class="s-comp" x="52" y="${r+2.5}" width="20" height="3"/>
+ <rect class="s-comp" x="47" y="${-r-7}" width="28" height="5"/>
+ <rect class="s-comp" x="80" y="${r+3.5}" width="60" height="9"/>
+ <rect class="s-comp" x="${gE-72}" y="${r+16}" width="69" height="18.4" rx="9.2"/>`};
+const markers=(o)=>{const r=o.rug,gE=o.gE,L=o.L;return [
+ mk(1,-8,0,1,0), mk(2,4,-34,7.5,-16), mk(3,o.g3[0],o.g3[1],o.g3[2],o.g3[3]), mk(4,23,32,23,13),
+ mk(5,62,-31,62,r+3), mk(6,62,31,62,-r-4), mk(7,88,-31,88,r-2), mk(8,133,-31,133,r-1),
+ mk(9,110,r+8), mk(10,gE-38,r+25), mk(11,o.m11[0],o.m11[1]), mk(12,gE+8,33,gE+8,o.bot-1), mk(13,L-2,-33,L-1,-6), mk(14,L+6,24,L+5,4)].join('')};
+const holster=(L)=>`<rect class="s-holster" x="${L-70}" y="-30" width="78" height="60" rx="3"/><text class="s-txt" x="${L-66}" y="-26.5">holster</text>`;
+const keys=(x0,yc,w=15,step=17.5)=>[1,2,3,4].map(i=>`<rect class="s-key" x="${x0+(i-1)*step}" y="${yc-8.5}" width="${w}" height="17" rx="2.5"/><text x="${x0+(i-1)*step+w/2}" y="${yc+1.4}" text-anchor="middle" style="fill:var(--sheet);font-family:var(--f-mono);font-size:6px;font-weight:600">${i}</text>`).join('');
+const sockets=(x0,y,n=10)=>{let s='';for(let i=0;i<n;i++){s+=`<rect x="${x0+i*2.54-.9}" y="${y-.9}" width="1.8" height="1.8" style="fill:var(--ink)"/>`}return s};
+const cablesTop=(x0,y,dir)=>{const sel=[[1,'vuur'],[4,'ijs'],[6,'water'],[8,'wind']];return sel.map(([i,c],k)=>`<path class="cable c-${c}" d="M${x0+i*2.54},${y} q${k-1.5},${dir*5} ${(k-1.5)*3},${dir*8}"/>`).join('')};
+const svg=(vb,inner,label)=>`<svg viewBox="${vb}" role="img" aria-label="${label}">${inner}</svg>`;
+
+const D=[];
+
+/* ---------- E (gekozen richting) ---------- */
+const eTop="M0,-16 Q0,-22 4,-23 L8,-24 L24,-24 C36,-24 40,-18 52,-18 L72,-18 C76,-18 78,-19 82,-19 L183,-19 L185,-20 L201,-20 Q205,-20 205,-15 L205,15 Q205,20 201,20 L185,20 L183,19 L82,19 C78,19 76,18 72,18 L52,18 C40,18 36,24 24,24 L8,24 L4,23 Q0,22 0,16 Z";
+const eFinTop='<path class="s-shell" d="M46,-18 L65,-37 Q67,-39 70,-39 L75,-39 Q78,-39 79,-36 L83,-19 Z"/><path class="s-gpsl" d="M50,-19.5 L65,-34.5"/>';
+const eFinBot='<path class="s-rep" d="M46,18 L65,37 Q67,39 70,39 L75,39 Q78,39 79,36 L83,19 Z" style="fill-opacity:.35"/><rect x="58" y="23" width="20" height="11" rx="2" style="fill:none;stroke:var(--rep);stroke-width:.6;stroke-dasharray:1.4 .8"/>';
+const eEye='';
+D.push({id:'e',name:'E · Wachtersbaken',tag:'gekozen richting · 205 mm · kop Ø48 · taille Ø36 · greep 42 × 38',
+ idea:'De combinatie van A en B: een ronde baken-kop van melkglas die rondom gloeit en als kompas de richting wijst, een verdiepte camera in de punt, een taille, en twee gelijke oren boven en onder: de GPS en de aansluitingen.',
+ side:()=>{const L=205;return `${holster(L)}
+  <path class="s-shell" d="${eTop}"/>
+  <rect class="s-kap" x="8" y="-24" width="16" height="48"/>
+  <path class="s-thin" d="M8,-9.2 H24 M8,9.2 H24 M8,-22.2 H24 M8,22.2 H24" style="stroke:var(--ink);stroke-opacity:.5"/>
+  <rect class="s-shell2" x="0" y="-22" width="8" height="44" rx="2"/>
+  <path d="M0,-13 L10,-4.5 L10,4.5 L0,13 Z" style="fill:var(--sheet);stroke:var(--ink);stroke-width:.5"/>
+  <rect class="s-win" x="9.4" y="-3.5" width="1.6" height="7" rx=".7"/>
+  ${eFinTop}${eFinBot}
+  <path class="s-line" d="M52,-9 V9 M56,-10 V10 M60,-10 V10 M64,-10 V10 M68,-10 V10 M72,-9 V9" style="stroke-width:1.2"/>
+  <rect class="s-moss" x="86" y="-23" width="10" height="4" rx="2"/>
+  <rect class="s-key" x="100" y="-20.6" width="70" height="1.6"/>
+  <path class="s-line" d="M190,-20 V20"/><path class="s-line" d="M194,-20 V20 M197.5,-20 V20 M201,-20 V20" style="stroke-width:.4"/><rect class="s-comp" x="184" y="-5" width="6" height="10"/>
+  <path class="s-line" d="M90,-18.5 V-15.5 M95,-18.5 V-15.5 M100,-18.5 V-15.5 M105,-18.5 V-15.5 M110,-18.5 V-15.5 M115,-18.5 V-15.5 M120,-18.5 V-15.5 M125,-18.5 V-15.5 M130,-18.5 V-15.5" style="stroke-width:1.1"/>
+  ${eEye}
+  <rect class="s-comp" x="8" y="-6" width="16" height="12"/><rect class="s-comp" x="11" y="-4" width="7" height="8"/>
+  <rect class="s-comp" x="24" y="-16" width="2" height="32"/>
+  <rect class="s-comp" x="26" y="9" width="20" height="5"/>
+  <rect class="s-comp" x="52" y="-10" width="20" height="20"/>
+  <rect class="s-comp" x="80" y="-15" width="60" height="9"/>
+  <rect class="s-comp" x="111" y="-3" width="69" height="18.4" rx="9.2"/>
+  <rect class="s-comp" x="84" y="-13" width="52" height="18" style="stroke:var(--key)"/><rect class="s-comp" x="58" y="-4" width="10" height="8" style="stroke:var(--rep)"/>
+  ${mk(1,-8,0,8,0)}${mk(2,30,-33,25,-16)}${mk(3,40,-46,57,-28)}${mk(4,36,34,36,14)}
+  ${mk(5,56,-5)}${mk(6,96,-3)}${mk(7,91,-31,91,-23)}${mk(8,135,-31,135,-21)}
+  ${mk(9,128,-10.5)}${mk(10,146,6)}${mk(11,38,43,64,31)}${mk(12,197,33,197,20)}${mk(13,68,5)}
+  ${lenDim(L,-56)}${ruler([['kop',0,46],['taille',46,82],['greep',82,183],['achter',183,205]],49)}`},
+ front:()=>{let seg='';for(let k=0;k<8;k++){const a=(22.5+k*45)*Math.PI/180;seg+=`<path class="s-thin" d="M${(21*Math.sin(a)).toFixed(2)},${(-21*Math.cos(a)).toFixed(2)} L${(24*Math.sin(a)).toFixed(2)},${(-24*Math.cos(a)).toFixed(2)}" style="stroke:var(--ink)"/>`}
+  const a1=22.5*Math.PI/180,a2=67.5*Math.PI/180,p=(r,a)=>`${(r*Math.sin(a)).toFixed(2)},${(-r*Math.cos(a)).toFixed(2)}`;
+  return `<path class="s-shell" d="M-14,-19 V-36 Q-14,-39 -11,-39 H11 Q14,-39 14,-36 V-19 Z"/><rect class="s-gps" x="-12.5" y="-36" width="25" height="15" rx="1"/>
+  <path class="s-rep" d="M-14,19 V36 Q-14,39 -11,39 H11 Q14,39 14,36 V19 Z" style="fill-opacity:.35"/>
+  <circle class="s-kap" r="24"/><path d="M${p(24,a1)} A24 24 0 0 1 ${p(24,a2)} L${p(21,a2)} A21 21 0 0 0 ${p(21,a1)} Z" style="fill:var(--bright)"/>
+  ${seg}<circle class="s-shell2" r="21"/><circle r="13" style="fill:var(--sheet);stroke:var(--ink);stroke-width:.5"/><circle class="s-thin" r="9"/><circle class="s-win" r="4.5"/><circle r="2" style="fill:var(--ink)"/>
+  <text class="s-txt" x="16" y="-27">richting</text>`},
+ top:()=>`<path class="s-shell" d="M0,-16 Q0,-22 4,-23 L8,-24 L24,-24 C36,-24 40,-18 52,-18 L72,-18 C76,-18 78,-21 82,-21 L183,-21 L185,-20 L201,-20 Q205,-20 205,-15 L205,15 Q205,20 201,20 L185,20 L183,21 L82,21 C78,21 76,18 72,18 L52,18 C40,18 36,24 24,24 L8,24 L4,23 Q0,22 0,16 Z"/>
+  <rect class="s-kap" x="8" y="-24" width="16" height="48"/><rect class="s-shell2" x="0" y="-22" width="8" height="44" rx="2"/>
+  <path d="M0,-13 L10,-4.5 L10,4.5 L0,13 Z" style="fill:var(--sheet);stroke:var(--ink);stroke-width:.5"/>
+  <path class="s-shell" d="M46,-14 H80 Q83,-14 83,-11 V11 Q83,14 80,14 H46 Z"/><rect class="s-gps" x="48" y="-12.5" width="17" height="25" rx="1" style="fill-opacity:.85"/>
+  <path class="s-line" d="M54,15 V18.5 M58,15 V18.5 M62,15 V18.5 M66,15 V18.5 M70,15 V18.5 M54,-18.5 V-15 M58,-18.5 V-15 M62,-18.5 V-15 M66,-18.5 V-15 M70,-18.5 V-15" style="stroke-width:1.1"/>
+  <path class="s-line" d="M102,-14 V-11 M108,-14 V-11 M114,-14 V-11 M120,-14 V-11 M126,-14 V-11 M132,-14 V-11 M102,11 V14 M108,11 V14 M114,11 V14 M120,11 V14 M126,11 V14 M132,11 V14" style="stroke-width:1"/>
+  <circle class="s-moss" cx="91" cy="0" r="5.5"/>${keys(100,0)}
+  <path class="s-line" d="M190,-20 V20" style="stroke-width:1.1"/><path class="s-line" d="M194,-20 V20 M197.5,-20 V20 M201,-20 V20" style="stroke-width:.4"/><text class="s-txt" x="186" y="-23">schroefdop</text>
+  ${eEye}
+  <text class="s-txt" x="52" y="30">mic</text><text class="s-txt" x="44" y="-27">temp/vocht</text><text class="s-txt" x="138" y="-13">speakergleufjes</text>`,
+ secG:()=>`<path class="s-shell" d="M-13,-19 H13 C20,-19 21,-12 21,0 C21,12 20,19 13,19 H-13 C-20,19 -21,12 -21,0 C-21,-12 -20,-19 -13,-19 Z"/>
+  <path class="s-comp" d="M-12,-16.5 H12 C17.8,-16.5 18.5,-10 18.5,0 C18.5,10 17.8,16.5 12,16.5 H-12 C-17.8,16.5 -18.5,10 -18.5,0 C-18.5,-10 -17.8,-16.5 -12,-16.5 Z"/>
+  <rect class="s-key" x="-11" y="-21" width="22" height="2"/>
+  <rect class="s-comp" x="-12.7" y="-14" width="25.4" height="9"/><circle class="s-comp" cx="0" cy="5.5" r="9.2"/><rect class="s-comp" x="13" y="-11" width="5" height="18" style="stroke:var(--key)"/>
+  <path class="s-line" d="M19.5,-8 H22 M19.5,-4 H22.3 M19.5,0 H22.3 M19.5,4 H22" style="stroke-width:1"/>
+  <text class="s-txt" x="-21" y="28">37 × 33 binnen</text><text class="s-txt" x="-21" y="33">speaker op zijn kant</text>`,
+ secK:()=>{let s='';for(let k=0;k<8;k++){const a=(22.5+k*45)*Math.PI/180;s+=`<path class="s-line" d="M${(7*Math.sin(a)).toFixed(2)},${(-7*Math.cos(a)).toFixed(2)} L${(24*Math.sin(a)).toFixed(2)},${(-24*Math.cos(a)).toFixed(2)}" style="stroke-width:.9"/>`;
+   const b=k*45*Math.PI/180;s+=`<rect x="${(15*Math.sin(b)-1.6).toFixed(2)}" y="${(-15*Math.cos(b)-1.6).toFixed(2)}" width="3.2" height="3.2" style="fill:var(--ink)"/>`}
+  const p=(r,a)=>`${(r*Math.sin(a*Math.PI/180)).toFixed(2)},${(-r*Math.cos(a*Math.PI/180)).toFixed(2)}`;
+  return `<circle class="s-kap" r="24"/><path d="M${p(24,22.5)} A24 24 0 0 1 ${p(24,67.5)} L${p(7,67.5)} A7 7 0 0 0 ${p(7,22.5)} Z" style="fill:var(--bright);fill-opacity:.9"/>
+  <circle class="s-thin" r="21"/>${s}<circle class="s-shell2" r="6.5"/><rect x="-4" y="-4" width="8" height="8" style="fill:var(--ink)"/>
+  <text class="s-txt" x="-24" y="32">8 vakken, camera in een dicht buisje</text>`},
+ where:['<b>Kop:</b> een rand van melkglas (wit PETG of PLA) met binnenin 8 vakken, één per led. De kop gloeit rondom in de wachterkleur; één vak licht feller op als kompasnaald.',
+  '<b>Punt:</b> een verdiepte kom van ~10 mm. De lens zit onderin, met een afdichting. Dat beschermt de lens tegen stoten, krassen en zijlicht. De schuine wand van de kom moet buiten de kijkhoek van de camera blijven.',
+  '<b>Camera:</b> zit ~10 mm verder naar binnen, in een dicht buisje zodat het ledlicht hem niet verblindt. Hij zit daardoor ook dichter bij de FireBeetle: ~63 mm flex nodig in plaats van ~72.',
+  '<b>GPS-oor:</b> boven op de taille, direct vóór de duimknop. Het schuine vlak kijkt naar voren-boven. Het oor beschermt ook de duimknop.',
+  '<b>Aansluit-oor:</b> onder, gespiegeld aan het GPS-oor, met een schuifklep op de zijkant. Achter de klep een rij van 10 genummerde gaatjes. In de hand is het een vingersteun.',
+  '<b>Taille:</b> de microfoon aan de ene kant en de temp/vocht-sensor (SHT41) aan de andere kant, elk achter eenzelfde rooster van kieuwen. De taille zit boven de holster en vóór de hand, dus de sensor zit in de buitenlucht. Hij moet wel in een eigen kamertje, weg van de warmte van de FireBeetle.',
+  '<b>Speaker (52 × 18 mm):</b> op zijn kant in de lengte naast de FireBeetle, onder het keypad. Het geluid gaat naar buiten door gleufjes in de zijkanten van het knoppenpaneel. De magneet zit ~60 mm van het kompas.',
+  '<b>Kompas:</b> achter de lichtkamer, onder in de kop, ver van speaker en accu.',
+  '<b>Greep:</b> rond met een platte boven- en onderkant. Keypad bovenop, achter de duimknop.',
+  '<b>Geen koordoog</b> (besluit Sybolt): het apparaat zit in de holster of in de hand.',
+  '<b>Achterkant:</b> een <b>schroefdop</b> (22 mm) die je er met de hand af draait. Daaronder zitten USB-C, aan/uit en microSD in een vaste achterwand. Die achterwand zit met schroeven vast, zodat het batterijvak alleen met gereedschap opengaat. Een O-ring houdt spatwater tegen. Er hoeft niets te ventileren, dus de holster mag onderaan dicht.'],
+ open:['Buitenschaal (taille + greep) is één print, staand geprint; de twee oren zijn mee geprint (45° vlakken).','Chassis schuift er van achteren in.','Kop: melkglas-ring met vakken, plus het geprinte deksel met de kom. Het deksel print je met de kom naar boven, dus zonder support. Hij schroeft vooraan aan het chassis.','Achterwand met USB-C, aan/uit en microSD, met 2 schroeven (gereedschap). Daarover de schroefdop met grove geprinte schroefdraad (bijv. 3 mm spoed) en een O-ring.','Schuifklep van het aansluit-oor in rails, aan een kort koordje zodat hij niet zoekraakt.'],
+ story:'Het apparaat is het baken van de wachters: de kop gloeit in de kleur van de wachter die je roept en wijst je de weg. Boven luistert het GPS-oor naar de lucht, onder zit het "hart" van het apparaat met de aansluitingen die je repareert. Het oog in de punt kijkt diep vanuit de kop. Twee gelijke oren maken het evenwichtig en herkenbaar.',
+ pro:['GPS werkt in de hand én in de holster','Kompas ver van de speaker; mic en speaker aan verschillende kanten','Temp/vocht in de buitenlucht, boven de holster','Verdiepte lens is beschermd, en de cameraflex wordt korter','Eenvoudig te printen: geen venster','Kompasring geeft een nieuwe, zichtbare functie'],
+ con:['Speaker op zijn kant naast de FireBeetle: de dikte van de speaker bepaalt of dat past (37 mm binnen, bord 25,4)','Temp/vocht zit op ~15 mm van de FireBeetle: een eigen kamertje en een scheidingswand zijn nodig','Geprinte schroefdraad slijt: een grove spoed en PETG gebruiken, en de dop niet te strak laten sluiten'],
+});
+
+/* ---------- A ---------- */
+D.push({id:'a',name:'A · Wachterlantaarn',tag:'205 mm · greep D-vorm 40 × 38 · kop Ø48',
+ idea:'Een lantaarn die als baken tussen de werelden werd gebouwd: een gloeiende kop in een kooi, met een vin die naar de lucht luistert.',
+ side:()=>{const L=205,gE=183;return `${holster(L)}
+  <path class="s-shell" d="M0,-10 Q1,-19 9,-21 L45,-21 L47,-19 L183,-19 L185,-20 L201,-20 Q205,-20 205,-15 L205,15 Q205,20 201,20 L185,20 L183,19 L47,19 L45,21 L9,21 Q1,19 0,10 Z"/>
+  <rect class="s-kap" x="10" y="-20" width="27" height="40"/>
+  <rect class="s-win" x="-.5" y="-8" width="2" height="16" rx="1"/>
+  <rect class="s-shell2" x="4" y="-24" width="6" height="48" rx="2.5"/><rect class="s-shell2" x="37" y="-24" width="6" height="48" rx="2.5"/>
+  <path class="s-line" d="M10,-16 H37 M10,16 H37" style="stroke-width:2.4;stroke:var(--shell2)"/>
+  <path class="s-shell" d="M14,-21 L33,-41 Q35,-43 38,-43 L42,-43 Q45,-43 46,-40 L50,-21 Z"/>
+  <path class="s-gpsl" d="M18.5,-24 L33,-38.5"/>
+  <path class="s-line" d="M50,-20 V-12 M55,-20 V-12 M60,-20 V-12 M65,-20 V-12 M70,-20 V-12 M50,12 V20 M55,12 V20 M60,12 V20 M65,12 V20 M70,12 V20" style="stroke-width:1.4"/>
+  <rect class="s-moss" x="82" y="-23" width="12" height="4" rx="2"/>
+  <rect class="s-key" x="98" y="-20.6" width="70" height="1.6"/>
+  <rect class="s-rep" x="78" y="-11" width="44" height="22" rx="3"/><path class="s-thin" d="M81,-8 H119 M81,8 H119" style="stroke:var(--rep)"/>
+  <path class="s-line" d="M186,-20 V20 M201,-6 V6 M203,-6 V6" />
+  <path class="s-line" d="M205,-3 Q213,-3 213,4 Q213,10 207,10" style="stroke-width:1.4"/>
+  ${comps({rug:-19,gE})}${markers({rug:-19,gE,L,bot:20,g3:[56,-44,40,-33],m11:[100,0]})}
+  ${lenDim(L,-52)}${ruler([['kop',0,45],['ring',45,75],['greep',75,183],['achter',183,205]],44)}`},
+ front:()=>`<rect class="s-rep" x="-35" y="-11" width="15" height="22" rx="3"/>
+  <circle class="s-shell2" r="24"/><circle class="s-kap" r="21"/>
+  <circle class="s-comp" r="16"/><circle class="s-comp" r="11"/>
+  <circle class="s-win" r="10"/><rect x="-3" y="-3" width="6" height="6" style="fill:var(--ink)"/>
+  <path class="s-shell" d="M-15,-19 L-15,-40 Q-15,-43 -12,-43 L12,-43 Q15,-43 15,-40 L15,-19 Z"/><rect class="s-gps" x="-12.5" y="-39" width="25" height="15" rx="1"/>
+  <text class="s-txt" x="-35" y="17">rep.</text>`,
+ top:()=>`<path class="s-shell" d="M0,-10 Q1,-19 9,-21 L45,-21 L47,-20 L183,-20 L201,-20 Q205,-20 205,-15 L205,15 Q205,20 201,20 L183,20 L47,20 L45,21 L9,21 Q1,19 0,10 Z"/>
+  <rect class="s-shell2" x="4" y="-24" width="6" height="48" rx="2.5"/><rect class="s-shell2" x="37" y="-24" width="6" height="48" rx="2.5"/>
+  <path class="s-shell" d="M14,-15 H46 Q50,-15 50,-11 V11 Q50,15 46,15 H14 Z"/><rect class="s-gps" x="15" y="-12.5" width="19" height="25" rx="1" style="fill-opacity:.85"/>
+  <circle class="s-moss" cx="88" cy="0" r="6"/>${keys(98,0)}
+  <rect class="s-rep" x="78" y="20" width="44" height="14" rx="3"/>${sockets(88,27)}${cablesTop(88,27,-1)}
+  <path class="s-line" d="M205,-3 Q213,-3 213,4 Q213,10 207,10" style="stroke-width:1.4"/>
+  <text class="s-txt" x="125" y="31">stekkerrij 1–10</text>`,
+ secG:()=>`<path class="s-shell" d="M-20,-19 H20 V0 A20 19 0 0 1 -20 0 Z"/><path class="s-comp" d="M-17.5,-16.5 H17.5 V0 A17.5 16.5 0 0 1 -17.5 0 Z"/>
+  <rect class="s-key" x="-11" y="-21" width="22" height="2"/>
+  <rect class="s-comp" x="-12.7" y="-15" width="25.4" height="9"/><circle class="s-comp" cx="0" cy="5" r="9.2"/>
+  <rect class="s-rep" x="20" y="-11" width="14" height="22" rx="3"/><rect x="26" y="-8" width="2.5" height="16" style="fill:var(--ink)"/><path class="cable c-vuur" d="M27,8 q-2,4 3,6"/>
+  <text class="s-txt" x="-19" y="30">35 × 33 binnen</text>`,
+ secK:()=>`${[45,135,225,315].map(a=>`<rect class="s-shell2" x="-3" y="-25" width="6" height="5" rx="2" transform="rotate(${a})"/>`).join('')}
+  <circle class="s-kap" r="21"/><circle class="s-comp" r="18"/>
+  <rect x="-4" y="-4" width="8" height="8" style="fill:var(--ink)"/><rect class="s-comp" x="-10" y="10" width="20" height="5"/>
+  <path class="s-shell" d="M-15,-19 L-15,-40 Q-15,-43 -12,-43 L12,-43 Q15,-43 15,-40 L15,-19 Z"/><rect class="s-gps" x="-12.5" y="-35" width="25" height="4"/>`,
+ where:['GPS in een stevige vin bovenop de kop, schuin naar voren-boven. Steekt uit boven de stootrand, geen metaal in de buurt.',
+  'Kompas onder de camera in de kop, ver van speaker en accu.',
+  'Mic boven en speaker onder in de ringzone, met vijf kieuwen als rooster.',
+  'Duimknop als verhoogde mosgroene knop vooraan op de rug; daarachter het keypad op de platte rug.',
+  'Reparatie-oor als kastje aan de zijkant van de greep, boven de holsterrand.',
+  'Achterkant: USB-C, microSD en aan/uit in het eindvlak, ventilatie in de rand, koordoog.'],
+ open:['Buitenschaal (ring + greep) is één print, staand geprint.','Chassis schuift er van achteren in.','Kop (kap + kooi) schroeft vooraan aan het chassis, naad bij de stootrand.','Achterdop met 2 schroeven (gereedschap), naad op 183 mm.','Reparatie-oor apart geprint, 2 schroeven aan de schaal, schuifklep in rails.'],
+ story:'De lantaarn is het baken dat de wachters door de Grauwte stuurden. De vin "luistert" naar de lucht; de kop gloeit in de kleur van de wachter die je roept. Dicht bij de oude schets C, maar met minder buitensportgerei en meer kooi en baken.',
+ pro:['Lost alle krappe plekken uit de Fusion-test op','Eenvoudig te printen, de vin is precies 45°','Dicht bij de vorm die we al kozen'],
+ con:['Het minst verrassend van de vier','De vin vraagt een sleuf of uitsparing in de holster als hij erin moet']
+});
+
+/* ---------- B ---------- */
+D.push({id:'b',name:'B · Hoornpeiler',tag:'208 mm · zeskant 40 over de vlakken · kelk 48',
+ idea:'Een meetinstrument met een zeskante schacht en een kelk als kop. Uit de kelk krult een hoorn die naar de andere wereld luistert.',
+ side:()=>{const L=208,gE=186;return `${holster(L)}
+  <path class="s-shell" d="M0,-21 L4,-25 L12,-25 Q30,-22 45,-20 L186,-20 L187,-22 L205,-22 Q208,-22 208,-18 L208,18 Q208,22 205,22 L187,22 L186,20 L45,20 Q30,22 12,25 L4,25 L0,21 Z"/>
+  <path class="s-kap" d="M12,-23 Q28,-21 40,-19.5 L40,19.5 Q28,21 12,23 Z"/>
+  <rect class="s-win" x="-.5" y="-10" width="2" height="20" rx="1"/>
+  <path class="s-line" d="M8,0 L45,0 M8,-12.5 L45,-10 M8,12.5 L45,10" style="stroke:var(--shell2);stroke-width:1.8"/>
+  <path class="s-line" d="M45,0 H186" style="stroke:var(--muted);stroke-width:.4"/>
+  <path class="s-shell" d="M11,-35 L28,-52 Q31,-55 35,-52 C42,-45 47,-34 47,-20 L25,-21 C22,-27 17,-31 11,-35 Z"/>
+  <path class="s-gpsl" d="M15,-35 L29,-49"/>
+  <path class="s-line" d="M49,-18 H71 M49,-14 H71 M49,14 H71 M49,18 H71" style="stroke-width:1.3"/>
+  <path class="s-moss" d="M82,-20 l3,-3.5 h7 l3,3.5 Z"/>
+  <rect class="s-key" x="98" y="-21.6" width="70" height="1.6"/>
+  <rect class="s-rep" x="80" y="-9" width="52" height="18" rx="3"/><path class="s-thin" d="M84,-6 V6 M128,-6 V6" style="stroke:var(--rep)"/>
+  <path class="s-line" d="M205,-3 Q214,-3 214,4 Q214,10 208,10" style="stroke-width:1.4"/>
+  ${comps({rug:-20,gE})}${markers({rug:-20,gE,L,bot:22,g3:[54,-48,38,-40],m11:[106,0]})}
+  ${lenDim(L,-58)}${ruler([['kop',0,45],['ring',45,75],['greep',75,186],['achter',186,208]],44)}`},
+ front:()=>`<rect class="s-rep" x="-34" y="-9" width="11" height="18" rx="3"/>
+  <polygon class="s-shell2" points="27.7,0 13.9,-24 -13.9,-24 -27.7,0 -13.9,24 13.9,24"/>
+  <circle class="s-kap" r="20"/><circle class="s-comp" r="16"/><circle class="s-comp" r="11"/>
+  <circle class="s-win" r="10"/><rect x="-3" y="-3" width="6" height="6" style="fill:var(--ink)"/>
+  <path class="s-shell" d="M-12,-24 L-12,-44 Q-12,-52 0,-52 Q12,-52 12,-44 L12,-24 Z"/><ellipse class="s-gps" cx="0" cy="-41" rx="10" ry="8"/>`,
+ top:()=>`<path class="s-shell" d="M0,-21 L4,-27.7 L12,-27.7 Q30,-25 45,-23 L186,-23 L205,-25 Q208,-25 208,-21 L208,21 Q208,25 205,25 L186,23 L45,23 Q30,25 12,27.7 L4,27.7 L0,21 Z"/>
+  <path class="s-line" d="M45,-11.5 H186 M45,11.5 H186" style="stroke:var(--muted);stroke-width:.4"/>
+  <path class="s-shell" d="M11,-11 H40 Q47,-11 47,-4 V4 Q47,11 40,11 H11 Z"/><ellipse class="s-gps" cx="20" cy="0" rx="8" ry="10"/>
+  <path class="s-moss" d="M84,-5 h8 l3,5 l-3,5 h-8 l-3,-5 Z"/>${keys(98,0,15,17.5)}
+  <rect class="s-rep" x="80" y="23" width="52" height="11" rx="3"/>${sockets(94,28.5)}${cablesTop(94,28.5,-1)}
+  <path class="s-line" d="M205,-3 Q214,-3 214,4 Q214,10 208,10" style="stroke-width:1.4"/>`,
+ secG:()=>`<polygon class="s-shell" points="23.1,0 11.5,-20 -11.5,-20 -23.1,0 -11.5,20 11.5,20"/><polygon class="s-comp" points="20.2,0 10.1,-17.5 -10.1,-17.5 -20.2,0 -10.1,17.5 10.1,17.5"/>
+  <rect class="s-key" x="-11" y="-22" width="22" height="2"/>
+  <rect class="s-comp" x="-12.7" y="-12" width="25.4" height="9"/><circle class="s-comp" cx="0" cy="7" r="9.2"/>
+  <path class="s-rep" d="M23.1,0 L18,-9 L28,-9 Q32,-9 32,-5 V5 Q32,9 28,9 L18,9 Z"/><rect x="25" y="-6" width="2.5" height="12" style="fill:var(--ink)"/>
+  <text class="s-txt" x="-22" y="30">bord moet lager: rug is smal</text>`,
+ secK:()=>`<polygon class="s-shell2" points="27.7,0 13.9,-24 -13.9,-24 -27.7,0 -13.9,24 13.9,24"/><circle class="s-kap" r="20"/>
+  <rect x="-4" y="-4" width="8" height="8" style="fill:var(--ink)"/><rect class="s-comp" x="-10" y="9" width="20" height="5"/>
+  <path class="s-shell" d="M-12,-24 L-12,-44 Q-12,-52 0,-52 Q12,-52 12,-44 L12,-24 Z"/><rect class="s-gps" x="-10" y="-42" width="20" height="4"/>`,
+ where:['GPS in de mond van een korte, dikke hoorn die uit de kelk krult en schuin naar voren-boven kijkt.',
+  'Keypad op het bovenste vlak van de zeskant: dat vlak is 23 mm breed, het keypad 22 mm.',
+  'Duimknop als zeskantig knopje vooraan.',
+  'Rooster als sleuven in de vlakken van de ringzone.',
+  'Reparatie-oor als verhoogd zijpaneel over de zijribbe van de zeskant.',
+  'Zeskante achterdop iets dikker, koordoog.'],
+ open:['Schaal is één zeskante print, liggend op een vlak te printen (weinig support).','Hoorn apart printen en met 2 schroeven en een pen vastzetten.','Kelk met kap schroeft vooraan aan het chassis.','Zeskante achterdop met schroeven.','Zijpaneel met schuifklep in de lengte.'],
+ story:'Een peilinstrument waarmee de wachters onze wereld afluisterden. De hoorn is het oor naar Overzij. De zeskant past bij een uitvinding: gemaakt, niet gegroeid.',
+ pro:['Keypad ligt vanzelf vlak','Zeskant rolt niet en draait niet in een zeskante holster','Prints goed liggend'],
+ con:['Bovenin de greep wordt het smal: de FireBeetle moet lager','De hoorn is het kwetsbaarste uitsteeksel van de vier','Kelk van 48 over de vlakken (55 over de hoeken) is breed'],
+});
+
+/* ---------- C ---------- */
+D.push({id:'c',name:'C · Wortelzender',tag:'200 mm · buik tot 44 · bloemknop Ø48',
+ idea:'Gegroeid in plaats van gebouwd: een zaad met een buik en een kop als bloemknop, waarvan één blad de GPS draagt.',
+ side:()=>{const L=200,gE=176;return `${holster(L)}
+  <path class="s-shell" d="M0,-9 C2,-17 8,-20 16,-20 L46,-20 L48,-19 L176,-19 C186,-19 196,-17 199,-10 L200,10 C196,18 188,20 176,20 C160,21 145,25 132,25 C110,25 92,19 78,19 L48,19 L46,20 L16,20 C8,20 2,17 0,9 Z"/>
+  <path class="s-kap" d="M8,-17 C14,-19.5 30,-19.5 40,-18 L40,18 C30,19.5 14,19.5 8,17 Z"/>
+  <rect class="s-win" x="-.5" y="-7" width="2" height="14" rx="1"/>
+  <path class="s-shell2" d="M46,-5 C34,-20 18,-25 5,-19 C15,-10 30,-3 46,-5 Z"/><path class="s-shell2" d="M46,5 C34,20 18,25 5,19 C15,10 30,3 46,5 Z"/>
+  <path class="s-shell" d="M14,-21 C17,-29 25,-38 36,-45 C44,-39 49,-30 49,-20 Z"/><path class="s-gpsl" d="M19,-24 L33,-38"/>
+  <path class="s-line" d="M50,-17 C58,-12 64,-12 72,-17 M50,17 C58,12 64,12 72,17 M50,-12 C58,-7 64,-7 72,-12 M50,12 C58,7 64,7 72,12" style="stroke-width:1"/>
+  <ellipse class="s-moss" cx="88" cy="-20.5" rx="6.5" ry="2.6"/>
+  <rect class="s-key" x="98" y="-20.6" width="70" height="1.6"/>
+  <path class="s-rep" d="M95,4 C95,-8 104,-12 112,-12 C122,-12 130,-6 130,4 C130,14 122,18 112,18 C102,18 95,14 95,4 Z"/><path class="s-thin" d="M101,-3 C106,-6 118,-6 124,-3" style="stroke:var(--rep)"/>
+  <path class="s-line" d="M200,-3 Q208,-3 208,4 Q208,10 201,10" style="stroke-width:1.4"/>
+  ${comps({rug:-19,gE})}${markers({rug:-19,gE,L,bot:21,g3:[54,-46,36,-34],m11:[112,8]})}
+  ${lenDim(L,-54)}${ruler([['kop',0,46],['ring',46,76],['greep',76,176],['achter',176,200]],46)}`},
+ front:()=>`<ellipse class="s-rep" cx="-30" cy="3" rx="9" ry="14"/>
+  ${[90,180,270].map(a=>`<path class="s-shell2" d="M0,-12 C-10,-18 -9,-24 0,-25 C9,-24 10,-18 0,-12 Z" transform="rotate(${a})"/>`).join('')}
+  <circle class="s-kap" r="20"/><circle class="s-comp" r="16"/><circle class="s-comp" r="11"/>
+  <circle class="s-win" r="9"/><rect x="-3" y="-3" width="6" height="6" style="fill:var(--ink)"/>
+  <path class="s-shell" d="M-15,-17 C-17,-30 -10,-42 0,-46 C10,-42 17,-30 15,-17 Z"/><rect class="s-gps" x="-12.5" y="-37" width="25" height="15" rx="3"/>`,
+ top:()=>`<path class="s-shell" d="M0,-9 C2,-17 8,-20 16,-20 L46,-20 L78,-19 C100,-19 120,-22 132,-22 C150,-22 165,-20 176,-20 C188,-20 198,-17 200,-9 L200,9 C198,17 188,20 176,20 C165,20 150,22 132,22 C120,22 100,19 78,19 L46,20 L16,20 C8,20 2,17 0,9 Z"/>
+  <path class="s-shell2" d="M46,-15 C34,-22 18,-26 6,-22 C16,-16 30,-13 46,-15 Z"/><path class="s-shell2" d="M46,15 C34,22 18,26 6,22 C16,16 30,13 46,15 Z"/>
+  <path class="s-shell" d="M14,-14 C26,-17 42,-15 49,-10 V10 C42,15 26,17 14,14 Z"/><rect class="s-gps" x="16" y="-12.5" width="17" height="25" rx="3" style="fill-opacity:.85"/>
+  <ellipse class="s-moss" cx="88" cy="0" rx="6.5" ry="5.5"/>${keys(98,0)}
+  <path class="s-rep" d="M95,22 C95,30 102,34 112,34 C122,34 130,30 130,22 C122,20 102,20 95,22 Z"/>${sockets(100,27)}${cablesTop(100,27,-1)}
+  <path class="s-line" d="M200,-3 Q208,-3 208,4 Q208,10 201,10" style="stroke-width:1.4"/>`,
+ secG:()=>`<path class="s-shell" d="M-17,-19 L17,-19 Q21,-19 21,-10 C21,12 12,25 0,25 C-12,25 -21,12 -21,-10 Q-21,-19 -17,-19 Z"/>
+  <path class="s-comp" d="M-15,-16.5 L15,-16.5 Q18.5,-16.5 18.5,-9 C18.5,10 10,22.5 0,22.5 C-10,22.5 -18.5,10 -18.5,-9 Q-18.5,-16.5 -15,-16.5 Z"/>
+  <rect class="s-key" x="-11" y="-21" width="22" height="2"/>
+  <rect class="s-comp" x="-12.7" y="-15.5" width="25.4" height="9"/><circle class="s-comp" cx="0" cy="5" r="9.2"/><rect class="s-comp" x="-10" y="15" width="20" height="5"/>
+  <ellipse class="s-rep" cx="27" cy="3" rx="8" ry="13"/><rect x="26" y="-5" width="2.5" height="14" style="fill:var(--ink)"/>
+  <text class="s-txt" x="-21" y="33">buik: ruimte voor batterijmeter</text>`,
+ secK:()=>`${[90,180,270].map(a=>`<path class="s-shell2" d="M0,-12 C-10,-18 -9,-24 0,-25 C9,-24 10,-18 0,-12 Z" transform="rotate(${a})"/>`).join('')}
+  <circle class="s-kap" r="20"/><rect x="-4" y="-4" width="8" height="8" style="fill:var(--ink)"/><rect class="s-comp" x="-10" y="9" width="20" height="5"/>
+  <path class="s-shell" d="M-15,-17 C-17,-30 -10,-42 0,-46 C10,-42 17,-30 15,-17 Z"/><rect class="s-gps" x="-12.5" y="-34" width="25" height="4"/>`,
+ where:['GPS in het bovenste blad van de bloemknop, schuin naar voren-boven; de andere drie bladeren zijn de stootranden.',
+  'Keypad op een "geschaafd" vlak op de rug; de duimknop is een ovale knop.',
+  'Buik onderaan bij de accu: daar is plaats over voor de batterijmeter.',
+  'Rooster als nerven in de ringzone.',
+  'Reparatie-oor als ronde knoest aan de zijkant van de buik, boven de holsterrand.',
+  'Ronde, zaadvormige achterkant met koordoog.'],
+ open:['Schaal (ring + greep met buik) staand printen; de buik vraagt wat support.','Bloemknop met bladeren apart printen, kop naar beneden.','Kop schroeft vooraan aan het chassis.','Zaadvormige achterdop met schroeven.','Knoest met een gebogen schuifklep.'],
+ story:'Het sterkste natuurgevoel van de vier. De wachters "kweekten" het apparaat. Het vierde blad van de knop is het GPS-blad. Bij de onthulling van Elra kan de knop "opengaan" (in licht), wat haar natuurkracht laat zien.',
+ pro:['Meeste binnenruimte','Past het best bij Overzij en bij Elra','De buik valt in de holster en houdt hem op zijn plek'],
+ con:['Lastigst te printen en te tekenen in Fusion','Minst "uitvinder"','Bladeren en knoest vragen extra aandacht tegen haken'],
+});
+
+/* ---------- D ---------- */
+D.push({id:'d',name:'D · Uitvinderskist',tag:'212 mm · vierkant 38 × 38 · kooi Ø48',
+ idea:'Het meest een uitvinding: koelribben, een kooi van spijlen, een periscoop voor de GPS en een instrumentkastje met kijkvenster op de kabels.',
+ side:()=>{const L=212,gE=186;return `${holster(L)}
+  <path class="s-shell" d="M0,-10 Q1,-19 8,-19 L186,-19 L188,-22 L208,-22 Q212,-22 212,-18 L212,18 Q212,22 208,22 L188,22 L186,19 L8,19 Q1,19 0,10 Z"/>
+  <rect class="s-kap" x="8" y="-18" width="34" height="36"/>
+  <rect class="s-win" x="-.5" y="-8" width="2" height="16" rx="1"/>
+  <rect class="s-shell2" x="3" y="-24" width="6" height="48" rx="1.5"/><rect class="s-shell2" x="41" y="-24" width="6" height="48" rx="1.5"/>
+  <path class="s-line" d="M9,-21 H41 M9,7 H41 M9,-7 H41 M9,21 H41" style="stroke:var(--shell2);stroke-width:2.2"/>
+  <path class="s-shell" d="M23,-24 L23,-27 L44,-48 L50,-48 Q52,-48 52,-46 L52,-24 Z"/><path class="s-gpsl" d="M27,-28 L42,-43"/>
+  ${[50,56,62,68].map(x=>`<rect class="s-shell2" x="${x}" y="-23" width="3" height="46" rx="1"/>`).join('')}
+  <rect class="s-moss" x="82" y="-22.5" width="12" height="3.5" rx="1"/>
+  <rect class="s-key" x="98" y="-20.6" width="70" height="1.6"/>
+  <rect class="s-rep" x="80" y="-13" width="48" height="26" rx="2.5"/><rect x="84" y="-9" width="40" height="18" rx="1.5" style="fill:var(--win);fill-opacity:.45;stroke:var(--rep);stroke-width:.5"/>
+  <path class="cable c-vuur" d="M88,6 C90,-2 92,-4 94,-5"/><path class="cable c-ijs" d="M96,6 C98,-2 100,-4 102,-5"/><path class="cable c-water" d="M104,6 C106,-2 108,-4 110,-5"/>
+  ${[190,195,200,205].map(x=>`<path class="s-line" d="M${x},-22 V22"/>`).join('')}
+  <path class="s-line" d="M212,-3 Q220,-3 220,4 Q220,10 213,10" style="stroke-width:1.4"/>
+  ${comps({rug:-19,gE})}${markers({rug:-19,gE,L,bot:22,g3:[60,-50,46,-40],m11:[118,-17]})}
+  ${lenDim(L,-58)}${ruler([['kop',0,47],['ring',47,76],['greep',76,186],['achter',186,212]],44)}`},
+ front:()=>`<rect class="s-rep" x="-35" y="-13" width="16" height="26" rx="2.5"/>
+  <circle class="s-shell2" r="24" style="fill-opacity:.5"/><circle class="s-thin" r="23"/>
+  <circle class="s-kap" r="19"/><circle class="s-comp" r="16"/><circle class="s-comp" r="11"/>
+  ${[36,108,180,252,324].map(a=>`<circle class="s-shell2" cx="0" cy="-21.5" r="2.6" transform="rotate(${a})"/>`).join('')}
+  <circle class="s-win" r="10"/><rect x="-3" y="-3" width="6" height="6" style="fill:var(--ink)"/>
+  <path class="s-shell" d="M-15,-19 V-46 Q-15,-48 -13,-48 H13 Q15,-48 15,-46 V-19 Z"/><rect class="s-gps" x="-12.5" y="-45" width="25" height="17" rx="1"/>`,
+ top:()=>`<path class="s-shell" d="M0,-10 Q1,-19 8,-19 L186,-19 L188,-22 L208,-22 Q212,-22 212,-18 L212,18 Q212,22 208,22 L188,22 L186,19 L8,19 Q1,19 0,10 Z"/>
+  <rect class="s-shell2" x="3" y="-24" width="6" height="48" rx="1.5"/><rect class="s-shell2" x="41" y="-24" width="6" height="48" rx="1.5"/>
+  ${[50,56,62,68].map(x=>`<rect class="s-shell2" x="${x}" y="-23" width="3" height="46" rx="1"/>`).join('')}
+  <path class="s-shell" d="M23,-15 H50 Q52,-15 52,-13 V13 Q52,15 50,15 H23 Z"/><rect class="s-gps" x="25" y="-12.5" width="17" height="25" rx="1" style="fill-opacity:.85"/>
+  <rect class="s-moss" x="82" y="-6" width="12" height="12" rx="2"/>${keys(98,0)}
+  <rect class="s-rep" x="80" y="19" width="48" height="16" rx="2.5"/><rect x="83" y="21.5" width="42" height="11" rx="1.5" style="fill:var(--win);fill-opacity:.45"/>${sockets(90,27)}${cablesTop(90,27,-1)}
+  <path class="s-line" d="M212,-3 Q220,-3 220,4 Q220,10 213,10" style="stroke-width:1.4"/>
+  <text class="s-txt" x="130" y="31">kijkvenster</text>`,
+ secG:()=>`<rect class="s-shell" x="-19" y="-19" width="38" height="38" rx="6"/><rect class="s-comp" x="-16.5" y="-16.5" width="33" height="33" rx="4"/>
+  <rect class="s-key" x="-11" y="-21" width="22" height="2"/>
+  <rect class="s-comp" x="-12.7" y="-14" width="25.4" height="9"/><circle class="s-comp" cx="0" cy="6.5" r="9.2"/>
+  <rect class="s-rep" x="19" y="-13" width="16" height="26" rx="2.5"/><rect x="21" y="-10" width="11" height="20" style="fill:var(--win);fill-opacity:.45"/><rect x="25" y="-8" width="2.5" height="16" style="fill:var(--ink)"/>
+  <text class="s-txt" x="-19" y="30">33 × 33 binnen</text>`,
+ secK:()=>`<circle class="s-thin" r="24"/>${[36,108,180,252,324].map(a=>`<circle class="s-shell2" cx="0" cy="-21.5" r="2.6" transform="rotate(${a})"/>`).join('')}
+  <circle class="s-kap" r="19"/><rect x="-4" y="-4" width="8" height="8" style="fill:var(--ink)"/><rect class="s-comp" x="-10" y="9" width="20" height="5"/>
+  <path class="s-shell" d="M-15,-19 V-46 Q-15,-48 -13,-48 H13 Q15,-48 15,-46 V-19 Z"/><rect class="s-gps" x="-12.5" y="-38" width="25" height="4"/>`,
+ where:['GPS in een hoekige "periscoop" bovenop de kooi, met het schuine vlak naar voren-boven.',
+  'Kop als open kooi van vijf spijlen rond een doorschijnende kap.',
+  'Vier koelribben in de ringzone; de spleten ertussen zijn het rooster.',
+  'Duimknop als vierkante "schakelaar" vooraan; keypad op de platte bovenkant.',
+  'Reparatie-oor als instrumentkastje met doorzichtige schuifklep: je ziet de kabels zitten.',
+  'Grote, geribbelde achterdop (Ø44) met koordoog.'],
+ open:['Schaal (greep) is een vierkante print; de koelribben als losse ring erop.','Kooi en kap vooraan aan het chassis.','Periscoop is deel van de kooi.','Achterdop met schroeven.','Kastje met een doorzichtige schuifklep (helder PETG).'],
+ story:'Zo zag de werkplaats van de wachters eruit. Het kijkvenster maakt het repareren zichtbaar: elke nieuwe kabel is te zien, en de kop licht op als de som klopt.',
+ pro:['Sterkste uitvindersgevoel','Kijkvenster laat de voortgang zien','Ruim in de greep, hoekige vormen zijn makkelijk te tekenen'],
+ con:['Het minst Overzij-magisch, kan richting gadget gaan','Koelribben zijn overhang: apart of schuin printen','Langst (212 mm), op de grens van ±15'],
+});
+
+const host=document.getElementById('sheets');
+host.innerHTML=D.map(d=>`<article class="sheet" id="${d.id}">
+  <div class="sheet-head"><h2>${d.name}</h2><span class="tag">${d.tag}</span></div>
+  <p class="idea">${d.idea}</p>
+  <div class="views">
+    <figure><figcaption>Zijaanzicht</figcaption><div class="scroll">${svg('-16 -64 240 120',d.side(),'Zijaanzicht '+d.name)}</div></figure>
+    <figure><figcaption>Bovenaanzicht (keypad-rug)</figcaption><div class="scroll">${svg('-16 -40 240 80',d.top(),'Bovenaanzicht '+d.name)}</div></figure>
+    <div class="small-views">
+      <figure><figcaption>Vooraanzicht (punt)</figcaption>${svg('-42 -54 84 100',d.front(),'Vooraanzicht')}</figure>
+      <figure><figcaption>Doorsnede greep</figcaption>${svg('-30 -30 70 66',d.secG(),'Doorsnede greep')}</figure>
+      <figure><figcaption>Doorsnede kop</figcaption>${svg('-32 -56 64 80',d.secK(),'Doorsnede kop')}</figure>
+    </div>
+  </div>
+  <div class="cols">
+    <section><h3>Waar zit wat</h3><ul>${d.where.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+    <section><h3>Hoe hij opengaat</h3><ul>${d.open.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+    <section><h3>Verhaal</h3><p>${d.story}</p>
+      <div><span class="pro">Sterk</span><ul>${d.pro.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+      <div><span class="con">Let op</span><ul>${d.con.map(x=>`<li>${x}</li>`).join('')}</ul></div></section>
+  </div>
+</article>`).join('');
+})();
+</script>

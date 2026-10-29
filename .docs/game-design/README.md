@@ -23,7 +23,8 @@ brainstorm/<onderwerp>/besluit.md  →  game-bible.md en/of design-docs/<thema>.
    - Raakt het besluit de **kern** (wereld, toon, vaste regels)? Werk dan `game-bible.md` bij.
    - Moet het onderwerp **uitgewerkt** worden? Maak of werk een document bij in `design-docs/` en verwijs ernaar vanuit de game bible.
    - Zet het besluit altijd in de tabel **"Besluiten"** van de game bible.
-   - Wat nog open is, gaat naar [`../open-vragen/`](../open-vragen/) in het bestaande format.
+   - Raakt het besluit de **hardware** van de communicator? Voeg dan een eis toe aan [`../hardware/hardware-eisen.md`](../hardware/hardware-eisen.md) met status `nieuw`. De hardware-assistent werkt hem uit in [`../hardware/`](../hardware/README.md).
+   - Wat nog open is, gaat naar [`../open-vragen/`](../open-vragen/) in het bestaande format. Vragen met `bron: hardware-assistent` zijn eisen die hardwarematig niet passen en een nieuw game-design-besluit nodig hebben.
 4. **Implementeren.** In Claude Code: "Lees `.docs/game-design/design-docs/<thema>.md` (en het besluit in `brainstorm/<onderwerp>/`) en vertaal het naar het ontwerp en sprintdoelen."
 
 Een **besluit** legt vast *wat* we kozen en *waarom*. Een **design-doc** beschrijft *hoe het spel nu is* voor dat thema, en wordt bijgewerkt bij elk nieuw besluit.
@@ -60,6 +61,9 @@ Opties die we niet kozen, met de reden.
 
 ## Gevolgen voor het ontwerp
 Welke ontwerpdocumenten of quest-typen dit raakt (zonder technische invulling).
+
+## Gevolgen voor de hardware
+Wat de communicator hiervoor moet kunnen (de eisen die naar `.docs/hardware/hardware-eisen.md` gaan), of "geen".
 
 ## Input voor Claude Code
 Wat de implementatie moet kunnen, als functionele eisen. Geen code, geen sprintplan.

@@ -10,5 +10,6 @@ Het uitgewerkte game-design van QuestGame, per thema. Elk document beschrijft ho
 | [`voortgang-en-beloning.md`](voortgang-en-beloning.md) | Titel, kleur, logboek en vrij te spelen functies van de communicator | Vastgelegd |
 | [`elementen.md`](elementen.md) | Vier elementen plus natuur, jaargetijden en de kringloop | Herzien na het grote verhaal |
 | [`communicator.md`](communicator.md) | Het fysieke ontwerp van de communicator: vorm, kop, draairing, knop en holster | Vastgelegd |
+| [`GQ-stijlgids.md`](GQ-stijlgids.md) | Visuele stijl: kleuren, letters, vormen, de vijf wachters en de Grauwte in beeld | Vastgelegd (1.0) |
 
 Verwachte thema's (ontstaan zodra er een besluit over is): `wereld.md`, `personages.md`, `controller-in-het-verhaal.md`, `quests.md`, `verhaalstructuur.md`, `voortgang-en-beloning.md`.

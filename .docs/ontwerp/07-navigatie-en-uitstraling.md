@@ -1,5 +1,7 @@
 # Navigatie en uitstraling
 
+> **Let op (2026-10-28):** de uitstraling, kleuren en lettertypen hieronder (palet "nacht-rood-goud", Cinzel) komen uit sprint 1 en zijn **vervangen** door de [GQ-stijlgids](../game-design/design-docs/GQ-stijlgids.md) (stijl "Runen van Overzij"). Claude Code past de tokens in `frontend/src/assets/brand/tokens.css` en deze pagina daarop aan. Zie het [besluit](../game-design/brainstorm/visuele-stijl/besluit.md). De navigatie hieronder blijft geldig.
+
 - **Navigatie:** een bovenbalk met de speler-onderdelen "Avontuur" (#2) en "Verhaal" (#3). Rechts staat een tandwiel "Beheer", dat een menu opent met Speelveld (#5), Rondjes (#6), Apparaten (#9), Instellingen (#8) en Help. Zo staat het spel centraal en zit beheer uit het zicht, zonder extra slot. Op een telefoon (onder 768 px) klapt de balk in tot een hamburgermenu.
   - **Gebouwd (sprint 1):** het menu toont alleen schermen die al bestaan. Nu is dat "Avontuur" in de bovenbalk (een tijdelijk startscherm) en in **Beheer** Speelveld, Apparaten en Help, plus de themaschakelaar ("Licht thema"/"Donker thema") en "Uitloggen" (alleen als het wachtwoord aan staat). Verhaal, Rondjes en Instellingen komen erbij zodra hun scherm er is. `/inloggen` heeft geen navigatie.
 - **Startpunt:** #2 Avontuur, direct na het openen of inloggen.

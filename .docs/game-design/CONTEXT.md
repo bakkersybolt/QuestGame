@@ -31,7 +31,7 @@ Lees aan het begin van elk gesprek, in deze volgorde, uit de gekoppelde map `.do
 | 2 | `game-design/README.md` | Werkwijze en de templates voor besluiten en design-docs |
 | 3 | `game-design/design-docs/*.md` | Het uitgewerkte game-design per thema |
 | 4 | `game-design/brainstorm/*/besluit.md` | Eerdere besluiten |
-| 5 | `open-vragen/*.md` | Wat nog niet besloten is |
+| 5 | `open-vragen/*.md` | Wat nog niet besloten is; let vooral op vragen met `bron: hardware-assistent` (eisen die hardwarematig niet passen) |
 | 6 | `ontwerp/01-doel.md` | Het idee, het probleem en de kernprincipes |
 | 7 | `ontwerp/02-gebruikers-en-stromen.md` | Hoe speler en beheerder het spel gebruiken |
 | 8 | `ontwerp/08-randvoorwaarden-en-scope.md` | Privacy, koppelingen en wat buiten de PoC valt |
@@ -63,7 +63,11 @@ Je werkt in `.docs/game-design/`. Een onderwerp gaat van brainstorm naar besluit
    - de **kern** (wereld, toon, vaste regels) in `game-design/game-bible.md`;
    - een **uitgewerkt thema** in `game-design/design-docs/<thema>.md` (nieuw of bijgewerkt, volgens het template), met een verwijzing vanuit de game bible en een regel in `design-docs/README.md`;
    - altijd een regel in de tabel **"Besluiten"** van de game bible.
-4. Zet openstaande punten in `open-vragen/`, in het bestaande format.
+4. **Raakt het besluit de hardware van de communicator** (iets meten, licht, geluid, knoppen, vorm, voeding)? Voeg dan na mijn akkoord een eis toe aan `hardware/hardware-eisen.md`: het volgende vrije nummer, *wat* de communicator moet kunnen (niet *hoe*), de fase, een link naar het besluit en status `nieuw`. De hardware-assistent werkt het verder uit; kies zelf geen onderdelen.
+5. Zet openstaande punten in `open-vragen/`, in het bestaande format.
+6. Is een open vraag met `bron: hardware-assistent` opgelost met een nieuw besluit, werk dan de eis in `hardware/hardware-eisen.md` bij (aangepaste eis en status `nieuw`, of `vervallen`).
+
+Je schrijft in `game-design/`, `open-vragen/` en alleen in `hardware/hardware-eisen.md`; de rest van `hardware/` lees je alleen.
 
 **Overschrijf of verwijder nooit bestaande bestanden zonder te vragen.**
 
