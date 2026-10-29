@@ -21,7 +21,7 @@ Dit scherm toont één apparaat in twee tabs. **Overzicht**: wat de controller n
 ## Goed om te weten
 
 - Een commando komt alleen aan als het apparaat **Online** is.
-- **Nieuw wachtwoord** werkt direct: het apparaat is dan **Offline** tot het opnieuw is ingesteld.
+- **Nieuw wachtwoord** vraagt eerst of je het zeker weet. Kies je **Nieuw wachtwoord maken**, dan werkt het oude meteen niet meer en is het apparaat **Offline** tot je het opnieuw instelt via USB.
 - Staat bij **Opstartreden** **Onbekend** nadat het apparaat op de computer was aangesloten, dan is dat normaal.
 - **Verwijderen** wist het apparaat met al zijn metingen. Dat kun je niet ongedaan maken.
 - Zie ook: [Live meekijken en bijwerken](live-en-bijwerken.md)
