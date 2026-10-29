@@ -25,6 +25,28 @@ static void test_telemetry() {
     TEST_ASSERT_EQUAL(0, buildTelemetry(buf, 10, 5000, items, 2));
 }
 
+static void test_live() {
+    char buf[160];
+    Measurement items[] = {{"heap", 250000}, {"psram_free", 8000000}, {"rssi", -60}, {"chip_temp_c", 41.5}};
+    TEST_ASSERT_GREATER_THAN(0, buildLive(buf, sizeof(buf), 1200, items, 4));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"v\":1,\"uptime_ms\":1200,\"data\":{\"heap\":250000,\"psram_free\":8000000,\"rssi\":-60,"
+        "\"chip_temp_c\":41.5}}",
+        buf);
+    TEST_ASSERT_EQUAL(0, buildLive(buf, 10, 1200, items, 4));
+}
+
+static void test_info_optional_fields() {
+    char buf[160];
+    buildInfo(buf, sizeof(buf), "0.1.0", "firebeetle2-esp32s3", "192.168.1.42", RESET_OTA_ROLLBACK);
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"v\":1,\"firmware\":\"0.1.0\",\"board\":\"firebeetle2-esp32s3\",\"ip\":\"192.168.1.42\","
+        "\"reset_reason\":\"ota_rollback\"}",
+        buf);
+    buildInfo(buf, sizeof(buf), "0.1.0", "firebeetle2-esp32s3", "", nullptr);
+    TEST_ASSERT_EQUAL_STRING("{\"v\":1,\"firmware\":\"0.1.0\",\"board\":\"firebeetle2-esp32s3\"}", buf);
+}
+
 static void test_status_info_log_ack() {
     char buf[128];
     buildStatus(buf, sizeof(buf), STATE_ONLINE);
@@ -50,6 +72,39 @@ static void test_parse_blink() {
     TEST_ASSERT_EQUAL(5, cmd.blinkTimes);
     TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"b\",\"name\":\"blink\",\"args\":{}}", cmd));
     TEST_ASSERT_EQUAL(BLINK_TIMES_DEFAULT, cmd.blinkTimes);
+}
+
+static void test_parse_ping() {
+    Command cmd;
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"p\",\"name\":\"ping\",\"args\":{}}", cmd));
+    TEST_ASSERT_EQUAL_STRING("ping", cmd.name);
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"p\",\"name\":\"ping\"}", cmd));
+}
+
+static void test_parse_live() {
+    Command cmd;
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"seconds\":30,\"rate_hz\":10}}", cmd));
+    TEST_ASSERT_EQUAL(30, cmd.liveSeconds);
+    TEST_ASSERT_EQUAL(10, cmd.liveRateHz);
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{}}", cmd));
+    TEST_ASSERT_EQUAL(LIVE_SECONDS_DEFAULT, cmd.liveSeconds);
+    TEST_ASSERT_EQUAL(LIVE_RATE_HZ_DEFAULT, cmd.liveRateHz);
+    // seconds 0 stops a running stream
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"seconds\":0}}", cmd));
+    TEST_ASSERT_EQUAL(0, cmd.liveSeconds);
+    // limits
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"seconds\":300,\"rate_hz\":1}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"seconds\":301}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"seconds\":-1}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"rate_hz\":0}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"l\",\"name\":\"live\",\"args\":{\"rate_hz\":11}}", cmd));
+    TEST_ASSERT_EQUAL_STRING("l", cmd.id);  // still filled for the ack
 }
 
 static void test_parse_errors() {
@@ -83,8 +138,12 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_topic);
     RUN_TEST(test_telemetry);
+    RUN_TEST(test_live);
+    RUN_TEST(test_info_optional_fields);
     RUN_TEST(test_status_info_log_ack);
     RUN_TEST(test_parse_blink);
+    RUN_TEST(test_parse_ping);
+    RUN_TEST(test_parse_live);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);
     return UNITY_END();

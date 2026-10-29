@@ -30,6 +30,11 @@ void handle(const char* json, size_t len) {
     if (strcmp(cmd.name, contract::CMD_BLINK) == 0) {
         status_led::blink(cmd.blinkTimes);
         LOG_INFO("Commando blink: %d keer knipperen", cmd.blinkTimes);
+    } else if (strcmp(cmd.name, contract::CMD_PING) == 0) {
+        // Nothing to do: the ack below is the answer, the backend measures the round trip
+    } else if (strcmp(cmd.name, contract::CMD_LIVE) == 0) {
+        // Placeholder until the live_stream module exists (sprint 4, track A): acknowledged, no data yet
+        LOG_INFO("Commando live (%d s, %d Hz): nog niet gebouwd", cmd.liveSeconds, cmd.liveRateHz);
     }
     ack(cmd.id, true, nullptr);
 }

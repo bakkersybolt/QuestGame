@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.iot import contract
 
@@ -59,6 +60,58 @@ def test_states_levels_errors():
     assert set(contract.STATES) == set(SPEC["states"]) == {FW["STATE_ONLINE"], FW["STATE_OFFLINE"]}
     assert list(contract.LOG_LEVELS) == SPEC["log_levels"] == FW["LOG_LEVEL_NAMES"]
     assert set(contract.ERRORS) == set(SPEC["errors"]) == {v for k, v in FW.items() if k.startswith("ERROR_")}
+
+
+def test_reset_reasons():
+    assert list(contract.RESET_REASONS) == SPEC["reset_reasons"]
+    assert {v for k, v in FW.items() if k.startswith("RESET_")} == set(SPEC["reset_reasons"])
+    assert max(len(reason) for reason in contract.RESET_REASONS) <= 16  # devices.reset_reason is String(16)
+
+
+def test_info_optional_fields():
+    old = contract.Info.model_validate({"v": 1, "firmware": "0.1.0", "board": "esp32dev"})
+    assert old.ip is None and old.reset_reason is None
+    new = contract.Info.model_validate(
+        {
+            "v": 1,
+            "firmware": "0.1.0",
+            "board": "firebeetle2-esp32s3",
+            "ip": "192.168.1.42",
+            "reset_reason": "panic",
+        }
+    )
+    assert (new.ip, new.reset_reason) == ("192.168.1.42", "panic")
+
+
+def test_live_is_not_telemetry():
+    # Live data is never stored; the handler must not mistake it for telemetry
+    live = contract.DEVICE_MESSAGES[contract.KIND_LIVE].model_validate(
+        {"v": 1, "uptime_ms": 5, "data": {"heap": 1}}
+    )
+    assert not isinstance(live, contract.Telemetry)
+
+
+@pytest.mark.parametrize(
+    ("args", "valid"),
+    [
+        ({}, True),
+        ({"seconds": 0}, True),
+        ({"seconds": 300, "rate_hz": 1}, True),
+        ({"rate_hz": 10}, True),
+        ({"seconds": 301}, False),
+        ({"seconds": -1}, False),
+        ({"rate_hz": 0}, False),
+        ({"rate_hz": 11}, False),
+    ],
+)
+def test_live_args_limits(args, valid):
+    if valid:
+        parsed = contract.LiveArgs.model_validate(args)
+        assert parsed.seconds == args.get("seconds", contract.LIVE_SECONDS_DEFAULT)
+        assert parsed.rate_hz == args.get("rate_hz", contract.LIVE_RATE_HZ_DEFAULT)
+    else:
+        with pytest.raises(ValidationError):
+            contract.LiveArgs.model_validate(args)
 
 
 def test_commands_and_arguments():
