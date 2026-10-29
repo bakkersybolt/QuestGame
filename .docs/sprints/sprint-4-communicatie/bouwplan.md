@@ -300,6 +300,46 @@ wijzigingen:
   - de checklist voor de gebruiker (stop 2).
   - Voorstellen voor gedeelde testhulpen in sprint 7: `test/unovisStub.ts`, `makeAckEvent`, chart-tokens.
 
+## Stand na fase 3 (Integratie) – klaar
+
+- **Besluiten** (herzien in fase 3):
+  - Foutcodetabel: bij 404 en 503 ziet de gebruiker **niet** de backend-`detail`, maar een frontendtekst
+    (`useApiError` toont nooit de `detail`). Dat geldt voor 404 (`STATUS_MESSAGES[404]`) en 503 (eigen tekst).
+  - Firmwareversie van deze sprint: **0.2.0** (`99089fb`).
+- **Tools**: `simulate_device.py --clear-retained` wist de retained `status`/`info` (met de test
+  `backend/tests/test_simulator.py`).
+- **Frontend**:
+  - `frontend/src/test/fixtures/device.ts` heeft `EVENT_AT`: socket-events gebruiken `+00:00`, REST gebruikt `Z`;
+  - `LivePanel.vue` heeft `data-rate` op `live-rate`.
+- **E2E**:
+  - `frontend/playwright.config.ts`: de e2e-backend draait met `MQTT_ENABLED` tegen de lokale broker;
+  - `frontend/e2e/support/simulator.ts` start de simulator `e2e-sim`;
+  - `frontend/e2e/devices-live.spec.ts` heeft 6 tests: live 5 Hz (≥ 15 punten, ≥ 3/s), stop, ping, rollback en
+    fouten;
+  - in `afterAll` worden de simulator, de retained berichten en het apparaat opgeruimd.
+- **Docs**:
+  - `docs/beheer.md`: "Firmware bijwerken via OTA";
+  - `docs/configuratie.md`: `OTA_PASSWORD`, `OTA_HOST`, `FIRMWARE_VERSION` en `BOOT_GUARD_SELFTEST_FAIL`;
+  - `docs/testen.md`, `docs/onderdelen/koppeling.md` en `tools/README.md`.
+- **Ontwerp**: `03`, `04`, `06` (#9) en `08` zijn bijgewerkt; `knop-op-controller.md` wijst naar `componenten.md`.
+- **Bugfixes** (leider, tijdens stop 2):
+  - `b964336`: de USB-CDC-ontvangstbuffer van 256 naar 1024 B. Het instelbericht met het OTA-wachtwoord paste er niet
+    in, waardoor `provision_device.py` "geen antwoord" kreeg.
+  - `fb9510b`: `ota_env.py` haalt `--debug` weg bij espota. Anders printte espota het OTA-wachtwoord in de uitvoer.
+- **Hardware geverifieerd** (stop 2, 2026-10-29, door de gebruiker op de FireBeetle):
+  - live 5 Hz met grafieken; ping 27–133 ms;
+  - OTA naar 0.2.0 via `appcreator flash --env ota` (na toestemming voor "Lokaal netwerk" in macOS);
+  - rollback met `BOOT_GUARD_SELFTEST_FAIL` (0.3.0 afgewezen na 120 s, terug naar 0.2.0);
+  - na broker uit en aan verbindt hij vanzelf opnieuw.
+- **Controles** (fase-agent op `247ad80`):
+  - pytest: 464 geslaagd (+ migraties 4/4);
+  - ruff schoon;
+  - lint en build geslaagd; vitest 3× 364;
+  - e2e 3× 10/10.
+- **Todo's**: nieuw `.todos/frontend/e2e/eigen-broker-voor-e2e.md`; opgelost
+  `.todos/firmware/hardware-onderdelen-kiezen.md`.
+- **Nog open**: de documentatie-agent (afsluiten), het sprintverslag.
+
 ## Fase 1 – Fundament: bord en contract (sequentieel)
 
 **Doel**: de huidige firmware draait op de FireBeetle, en het contract voor live, ping en `info` ligt vast op alle
