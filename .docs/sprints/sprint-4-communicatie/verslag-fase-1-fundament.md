@@ -62,3 +62,17 @@ Wat er in deze fase gebeurde. De stand waar de volgende fase op voortbouwt staat
   - Bij het voorbereiden van een hardware-sprint de commando's die de gebruiker gaat typen (`appcreator flash …`)
     naast de tooling leggen: leest het `.env`, welke flags heeft het? → meenemen in het sprintverslag.
   - Een eslint-override voor `components/ui/**` (gegenereerde code) overwegen.
+
+## Stop 1: hardwaretest door de gebruiker
+
+- **Flashen:**
+  - Eerst mislukt: PlatformIO koos `/dev/cu.Bluetooth-Incoming-Port`, omdat de Mac de FireBeetle niet zag.
+  - Een datakabel en BOOT+RST losten het op. Daarna `appcreator flash --port /dev/cu.usbmodem2101`.
+- **Wifi:** ging goed, maar MQTT verbond niet (`E MQTT_CLIENT: Client was not initialized`).
+- **Oorzaak:** een bug in de gegenereerde `mqtt_link.cpp`. Hij gaf het CA-certificaat ook mee bij `mqtt://`, en
+  esp-mqtt (IDF 4.4, `esp_mqtt_check_cfg_conflict`) weigert dan stil de client.
+- **Fix:** door de leider (`1d15065`). Na opnieuw flashen staat hij online, met heap ~280 KB en PSRAM 8,37 MB vrij.
+- **Werkwijze:**
+  - De simulator kon deze bug niet vangen: hij gebruikt esp-mqtt niet.
+  - De rooktest op de hardware vóór de tracks betaalde zich direct terug.
+  - Voorstel: de fix ook in de AppCreator-template zetten.

@@ -213,6 +213,16 @@ wijzigingen:
   - vitest 342 geslaagd;
   - `pio test -e native` 10/10;
   - `pio run -e dev` en `pio run -e prod` geslaagd.
+- **Bugfixes** (leider, tijdens stop 1):
+  - `1d15065`: `mqtt_link.cpp` gaf het CA-certificaat ook mee bij `mqtt://`. esp-mqtt in IDF 4.4 weigert dat als
+    configconflict, waardoor `esp_mqtt_client_init` `NULL` gaf en de controller nooit verbond.
+  - Nu gaat het certificaat alleen mee bij `mqtts://`/`wss://` (`isSecureUri`), en een mislukte init logt
+    `LOG_ERROR`.
+- **Hardware geverifieerd** (stop 1, 2026-10-29):
+  - De FireBeetle flasht via `appcreator flash --port /dev/cu.usbmodem2101`. De eerste keer pakte PlatformIO de
+    Bluetooth-poort; een datakabel en BOOT+RST losten het op.
+  - Hij is ingesteld als `firebeetle`, staat online en stuurt telemetrie: heap ~280 KB, `psram_free` 8,37 MB,
+    rssi −72.
 - **Todo's**: nieuw `.todos/.claude/skills/skills-flash-indeling-firebeetle-bijwerken.md` (de skills noemen nog
   `min_spiffs.csv`).
 - **Nog open**: `docs/onderdelen/firmware.md` noemt nog `min_spiffs.csv` (→ track A). De hardwaretest door de
