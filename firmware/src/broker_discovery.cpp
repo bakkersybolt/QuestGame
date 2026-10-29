@@ -12,6 +12,7 @@
 
 #include "config_store.h"
 #include "mqtt_link.h"
+#include "ota_link.h"
 #include "remote_log.h"
 #include "wifi_link.h"
 #endif
@@ -23,7 +24,6 @@ namespace {
 constexpr unsigned long SEARCH_AFTER_MS = 20000;
 constexpr unsigned long SEARCH_INTERVAL_MS = 60000;
 unsigned long lastSearch = 0;
-bool mdnsStarted = false;
 }  // namespace
 
 void maintain(DeviceConfig& cfg) {
@@ -37,8 +37,9 @@ void maintain(DeviceConfig& cfg) {
         return;
     }
     lastSearch = millis();
-    if (!mdnsStarted) {
-        mdnsStarted = MDNS.begin(cfg.deviceId);
+    if (!ota_link::mdnsReady()) {
+        LOG_WARN("Broker niet bereikbaar en mDNS draait niet: zoeken overgeslagen");
+        return;  // mDNS is started in one place, by ota_link
     }
 
     LOG_INFO("Broker niet bereikbaar, zoeken via mDNS naar app '%s'...", APP_SLUG);

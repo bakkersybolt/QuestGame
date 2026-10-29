@@ -5,6 +5,7 @@
 // Commands over USB, one JSON object per line (115200 baud). Used by tools/provision_device.py:
 //   {"hello":true}                       -> {"hello":{"app":...,"firmware":...,"device_id":...,"configured":...}}
 //   {"provision":{"wifi_ssid":...,...}}  -> {"provisioned":true} and a restart, or {"provisioned":false,"error":...}
+//                                           (optional "ota_password" turns on updates over the network)
 //   {"factory_reset":true}               -> {"factory_reset":true} and a restart without settings
 namespace serial_console {
 

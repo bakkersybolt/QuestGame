@@ -2,8 +2,10 @@
 
 #include <string.h>
 
+#include "live_stream.h"
 #include "messages.h"
 #include "mqtt_link.h"
+#include "ota_link.h"
 #include "remote_log.h"
 #include "status_led.h"
 
@@ -33,8 +35,12 @@ void handle(const char* json, size_t len) {
     } else if (strcmp(cmd.name, contract::CMD_PING) == 0) {
         // Nothing to do: the ack below is the answer, the backend measures the round trip
     } else if (strcmp(cmd.name, contract::CMD_LIVE) == 0) {
-        // Placeholder until the live_stream module exists (sprint 4, track A): acknowledged, no data yet
-        LOG_INFO("Commando live (%d s, %d Hz): nog niet gebouwd", cmd.liveSeconds, cmd.liveRateHz);
+        if (ota_link::updating()) {
+            LOG_WARN("Commando live geweigerd: bezig met bijwerken");
+            ack(cmd.id, false, contract::ERROR_BUSY);
+            return;
+        }
+        live_stream::start(cmd.liveSeconds, cmd.liveRateHz);
     }
     ack(cmd.id, true, nullptr);
 }

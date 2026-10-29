@@ -7,6 +7,8 @@ Needs: the firmware on the ESP32 (`appcreator flash`) and the backend running (`
 The broker address is this laptop in the local network (mqtt://<ip>:<MQTT_PORT>); in development the firmware
 also finds the broker itself via mDNS when the laptop gets another address. For production pass
 --broker-uri wss://<domain>/mqtt (or set MQTT_PUBLIC_URI in the backend).
+OTA_PASSWORD from the root .env (or the environment) is stored too, so `pio run -e ota -t upload` works;
+without it, updates over the network stay off on the device.
 While this runs, `appcreator dev` stops reading the USB port.
 """
 
@@ -16,7 +18,17 @@ import json
 import sys
 import time
 
-from devtools import ApiError, MonitorPaused, api_url, device_credentials, find_serial_port, lan_ip, mqtt_port
+from devtools import (
+    OTA_PASSWORD_MAX_LEN,
+    ApiError,
+    MonitorPaused,
+    api_url,
+    device_credentials,
+    find_serial_port,
+    lan_ip,
+    mqtt_port,
+    ota_password,
+)
 
 BAUD = 115200
 TIMEOUT_S = 15
@@ -74,6 +86,18 @@ def main() -> int:
     if not args.name and not args.device_id:
         parser.error("geef --name (nieuw apparaat) of --device-id (bestaand apparaat)")
 
+    ota = ota_password()
+    if len(ota) > OTA_PASSWORD_MAX_LEN:
+        print(
+            f"✗ OTA_PASSWORD is langer dan {OTA_PASSWORD_MAX_LEN} tekens; kies een korter.", file=sys.stderr
+        )
+        return 1
+    if not ota:
+        print(
+            "! Geen OTA_PASSWORD in .env: bijwerken via wifi (pio run -e ota) staat uit op dit apparaat.",
+            file=sys.stderr,
+        )
+
     ssid = args.wifi_ssid or input("Wifi-netwerk (2,4 GHz): ").strip()
     wifi_password = (
         args.wifi_password if args.wifi_password is not None else getpass.getpass("Wifi-wachtwoord: ")
@@ -103,6 +127,8 @@ def main() -> int:
                     "mqtt_password": creds["mqtt_password"],
                 }
             }
+            if ota:
+                message["provision"]["ota_password"] = ota
             port.write((json.dumps(message, separators=(",", ":")) + "\n").encode())
             reply = read_reply(port, "provisioned", TIMEOUT_S)
     except (ApiError, RuntimeError, serial.SerialException) as error:
@@ -114,6 +140,11 @@ def main() -> int:
         print(f"✗ Instellen mislukt: {detail}", file=sys.stderr)
         return 1
     print(f"✓ '{creds['device_id']}' ingesteld met broker {broker_uri}; het apparaat start opnieuw.")
+    if ota:
+        print(
+            f"  OTA staat aan: zet OTA_HOST={creds['device_id']}.local in .env "
+            "voor `pio run -e ota -t upload`."
+        )
     print("  Kijk in `appcreator dev` of het online komt, of open Apparaten in de app.")
     return 0
 
