@@ -92,6 +92,11 @@ void onEvent(void* /*args*/, esp_event_base_t /*base*/, int32_t eventId, void* e
     }
 }
 
+// esp-mqtt refuses a client with a CA certificate on a plain mqtt:// or ws:// URI (config conflict)
+bool isSecureUri(const char* value) {
+    return strncmp(value, "mqtts://", 8) == 0 || strncmp(value, "wss://", 6) == 0;
+}
+
 void copy(char* dst, size_t size, const char* src) {
     strncpy(dst, src, size - 1);
     dst[size - 1] = '\0';
@@ -119,7 +124,9 @@ void begin(const DeviceConfig& cfg) {
     esp_mqtt_client_config_t config = {};
 #if ESP_IDF_VERSION_MAJOR >= 5
     config.broker.address.uri = uri;
-    config.broker.verification.certificate = ISRG_ROOT_CERTS;
+    if (isSecureUri(uri)) {
+        config.broker.verification.certificate = ISRG_ROOT_CERTS;
+    }
     config.credentials.client_id = clientId;
     config.credentials.username = username;
     config.credentials.authentication.password = password;
@@ -131,7 +138,9 @@ void begin(const DeviceConfig& cfg) {
     config.network.reconnect_timeout_ms = 5000;
 #else
     config.uri = uri;
-    config.cert_pem = ISRG_ROOT_CERTS;
+    if (isSecureUri(uri)) {
+        config.cert_pem = ISRG_ROOT_CERTS;
+    }
     config.client_id = clientId;
     config.username = username;
     config.password = password;
@@ -144,6 +153,10 @@ void begin(const DeviceConfig& cfg) {
 #endif
 
     client = esp_mqtt_client_init(&config);
+    if (!client) {
+        LOG_ERROR("MQTT-client niet aangemaakt: controleer het broker-adres %s", uri);
+        return;
+    }
     esp_mqtt_client_register_event(client, static_cast<esp_mqtt_event_id_t>(ESP_EVENT_ANY_ID), onEvent, nullptr);
     esp_mqtt_client_start(client);
     LOG_INFO("MQTT verbinden met %s als %s...", uri, username);
