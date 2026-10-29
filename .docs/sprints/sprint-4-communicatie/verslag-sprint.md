@@ -85,12 +85,13 @@ vanzelf terug op de vorige versie. Alles is door de gebruiker op de echte hardwa
 
 ## Commits op main
 
-- De merge van `sprint/4-communicatie` volgt bij het afsluiten. Belangrijkste commits:
+- Merge van `sprint/4-communicatie` naar `main`. Belangrijkste commits:
   - `3b36478` (bord), `b5f6fc2` (contract), `7d256de` (migratie);
   - `1d15065` (MQTT-fix);
   - de merges `45ddca3` (B), `d3c72f3` (C) en `5e3ca47` (A);
   - `96aa292` (e2e), `b964336` en `fb9510b` (fixes uit de hardwaretest);
-  - `99089fb` (versie 0.2.0).
+  - `99089fb` (versie 0.2.0);
+  - `862ae85` (verbeteringen werkwijze), `1262611` (bevestiging bij "Nieuw wachtwoord").
 
 ## Cijfers
 
@@ -133,42 +134,42 @@ vanzelf terug op de vorige versie. Alles is door de gebruiker op de echte hardwa
 
 1. **Migratietests overal laten draaien:** `test_migrations.py` leest `TEST_DATABASE_URL` ook uit `backend/.env`, of
    de pre-commit-hook exporteert hem. *Waarom:* de test werd in fase 1 stil overgeslagen. *Effect:* een fout in een
-   migratie valt in dezelfde fase op. — **Status:** _volgt_
+   migratie valt in dezelfde fase op. — **Status:** todo (`.todos/backend/tests/migratietests-zonder-omgevingsvariabele.md`)
 2. **Een buffertest voor het instelbericht:** een native test die het langst mogelijke instelbericht naast de grootte
    van de USB-ontvangstbuffer en de regelbuffer van `serial_console` legt. *Waarom:* het instelbericht met het
    OTA-wachtwoord paste niet in 256 B. *Effect:* dit soort fouten valt op de laptop op in plaats van op de hardware.
-   — **Status:** _volgt_
+   — **Status:** todo (`.todos/firmware/test/buffertest-instelbericht.md`)
 3. **Een bereikbaarheidscheck in `ota_env.py`:** vóór de upload controleren of poort 3232 bereikbaar is, en anders
    een Nederlandse melding over "Lokaal netwerk" en `OTA_HOST`. *Waarom:* "Host Not Found" wees niet naar de echte
-   oorzaak. *Effect:* direct de juiste oplossing. — **Status:** _volgt_
+   oorzaak. *Effect:* direct de juiste oplossing. — **Status:** todo (`.todos/firmware/scripts/ota-bereikbaarheid-controleren.md`)
 4. **Bevestiging bij "Nieuw wachtwoord":** een dialoog met "het apparaat moet daarna opnieuw via USB worden
    ingesteld". *Waarom:* de controller ging per ongeluk offline. *Effect:* geen onbedoelde storing. — **Status:**
-   _volgt_
+   doorgevoerd (`f1af7de`, merge `1262611`)
 5. **Skills bijwerken naar de FireBeetle:** `esp32-development` en `device-koppeling` noemen nog `min_spiffs.csv`
    en 1,9 MB, en kennen de valkuilen van de S3 nog niet (USB-buffer, `--port`, Lokaal netwerk). *Waarom:* volgende
-   agents gaan anders uit van het oude bord. *Effect:* juiste aannames in sprint 5–7. — **Status:** _volgt_
+   agents gaan anders uit van het oude bord. *Effect:* juiste aannames in sprint 5–7. — **Status:** doorgevoerd (`862ae85`)
 6. **Hardware-sprints in de skill `sprint-plan`:**
    - een standaard rooktest na het fundament ("stop 1");
    - bij het voorbereiden de commando's die de gebruiker typt (`appcreator flash …`) naast de tooling leggen: leest
      het `.env`, welke flags heeft het?
 
    *Waarom:* stop 1 vond de MQTT-bug, en de `.env`-kwestie bleek pas laat. *Effect:* minder verrassingen in een
-   hardware-sprint. — **Status:** _volgt_
+   hardware-sprint. — **Status:** doorgevoerd (`862ae85`)
 7. **Werkafspraak "geen zware taken naast elkaar":**
    - e2e niet tegelijk met de pre-commit-hook of firmware-builds;
    - `npx prettier --check src/content/help` in de stap "Controleer" van de skill `documentatie`.
 
    *Waarom:* een flaky e2e-time-out, een trage OTA-build, en prettier die de frontmatter brak. *Effect:*
-   betrouwbaardere controles. — **Status:** _volgt_
+   betrouwbaardere controles. — **Status:** doorgevoerd (`862ae85`)
 8. **Agents mogen via OTA naar het dev-bord uploaden** (regel in `koppeling-rules.md`, de skill `esp32-development`
    en `CLAUDE.md`): na het compileren `appcreator flash --env ota` naar het dev-bord, en zelf de logs controleren. De
    rollback is het vangnet. *Waarom:* bij elke firmwarefix moest de gebruiker flashen en logs plakken. *Effect:*
    agents testen zelf of hun firmware opstart en verbindt; de gebruiker test alleen nog de eindsituatie. —
-   **Status:** _volgt_
+   **Status:** doorgevoerd (`862ae85`)
 9. **Fixes terug naar de AppCreator-template:** het CA-certificaat alleen bij `mqtts://`/`wss://`, de USB-buffer
    van 1024 B, en `--debug` weg bij espota. Ook een poortcontrole in `appcreator flash`. *Waarom:* de bugs zitten in
    elk gegenereerd project. *Effect:* volgende projecten hebben ze niet. Dit valt buiten deze repo. — **Status:**
-   todo
+   todo (`.todos/appcreator-template-fixes-terugzetten.md`)
 10. **Gedeelde grafiek-testhulpen in het fundament van sprint 7:** `test/unovisStub.ts`, `makeAckEvent` en
     chart-tokens. *Waarom:* de unovis-mock staat nu in twee specs. *Effect:* minder dubbel werk bij de kalibratie.
-    — **Status:** todo
+    — **Status:** todo (`.todos/frontend/src/test/grafiek-testhulpen-in-fundament.md`)

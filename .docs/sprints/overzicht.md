@@ -80,7 +80,7 @@ Speelveld 2.0: de manier van kaart maken uit de brainstorm (`.docs/game-design/b
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 4: [`sprint-4-communicatie`](sprint-4-communicatie/bouwplan.md)
+## [x] Sprint 4: [`sprint-4-communicatie`](sprint-4-communicatie/bouwplan.md)
 
 De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ESP32-S3-U (N16R8), zie `.docs/hardware/design-docs/componenten.md`. Nog zonder sensoren.
 
