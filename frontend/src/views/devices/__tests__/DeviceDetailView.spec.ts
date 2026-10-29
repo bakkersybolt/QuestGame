@@ -2,24 +2,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockedApi } from '@/test/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
+import { makeDevice, makeInfoEvent, makeLiveEvent } from '@/test/fixtures/device'
 import { mountView, settle } from '@/test/helpers'
+import type { Device } from '@/types/device'
 import DeviceDetailView from '@/views/devices/DeviceDetailView.vue'
 
 vi.mock('@/services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+// unovis draws with canvas and SVG measuring, which jsdom lacks; LivePanel.spec checks the chart points.
+vi.mock('@unovis/vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  const stub = defineComponent({
+    inheritAttrs: false,
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('div', slots.default?.()),
+  })
+  return { VisXYContainer: stub, VisLine: stub, VisAxis: stub, VisTooltip: stub, VisCrosshair: stub }
+})
 const api = mockedApi()
 
-const DEVICE = {
-  device_id: 'kas',
-  name: 'Kas',
-  online: true,
-  last_seen_at: '2026-01-01T00:00:00Z',
-  firmware: '0.1.0',
-  board: 'esp32dev',
-  created_at: '2026-01-01T00:00:00Z',
-}
+let DEVICE: Device = makeDevice({ device_id: 'kas', name: 'Kas' })
 const CONTRACT = {
   version: 1,
   commands: { blink: { properties: { times: { type: 'integer', minimum: 1, maximum: 20, default: 3 } } } },
@@ -41,6 +47,7 @@ describe('DeviceDetailView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     installFakeWebSocket()
+    DEVICE = makeDevice({ device_id: 'kas', name: 'Kas' })
   })
 
   it('shows the latest measurement and updates it live', async () => {
@@ -112,6 +119,116 @@ describe('DeviceDetailView', () => {
     FakeWebSocket.last.emit({ type: 'status', device_id: 'kas', at: now(), state: 'offline' })
     await settle()
     expect(wrapper.get('[data-testid=device-status]').text()).toBe('Offline')
+    wrapper.unmount()
+  })
+
+  it('shows IP and the reason of the last start on Overzicht', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.get('[data-testid=tab-content-overview]').attributes('hidden')).toBeUndefined()
+    expect(wrapper.get('[data-testid=info-ip]').text()).toBe('192.168.1.42')
+    expect(wrapper.get('[data-testid=info-reset-reason]').text()).toBe('Normaal aangezet')
+    expect(wrapper.find('[data-testid=rollback-warning]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('warns after a rollback', async () => {
+    DEVICE = makeDevice({ device_id: 'kas', reset_reason: 'ota_rollback' })
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.get('[data-testid=info-reset-reason]').text()).toBe('Teruggezet na mislukte update')
+    expect(wrapper.get('[data-testid=rollback-warning]').text()).toContain(
+      'De laatste update startte niet goed op; de vorige versie draait weer',
+    )
+    wrapper.unmount()
+  })
+
+  it('shows an unknown reset reason as "Onbekend" and a missing IP as not known yet', async () => {
+    // Cast: the backend passes the string on as is, so a reason outside the contract list can arrive.
+    DEVICE = makeDevice({ device_id: 'kas', ip: null, reset_reason: 'cosmic_ray' as Device['reset_reason'] })
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.get('[data-testid=info-reset-reason]').text()).toBe('Onbekend')
+    expect(wrapper.get('[data-testid=info-ip]').text()).toBe('Nog niet bekend')
+    wrapper.unmount()
+  })
+
+  it('updates firmware, IP and reset reason live on an info event', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    FakeWebSocket.last.emit(
+      makeInfoEvent({ device_id: 'kas', firmware: '0.2.0', ip: '192.168.1.77', reset_reason: 'ota_rollback' }),
+    )
+    await settle()
+    expect(wrapper.get('[data-testid=info-firmware]').text()).toBe('0.2.0')
+    expect(wrapper.get('[data-testid=info-ip]').text()).toBe('192.168.1.77')
+    expect(wrapper.find('[data-testid=rollback-warning]').exists()).toBe(true)
+
+    // Older firmware sends no ip/reset_reason: keep what is known.
+    const older = makeInfoEvent({ device_id: 'kas' })
+    delete older.ip
+    delete older.reset_reason
+    FakeWebSocket.last.emit(older)
+    await settle()
+    expect(wrapper.get('[data-testid=info-ip]').text()).toBe('192.168.1.77')
+    wrapper.unmount()
+  })
+
+  it('opens the Live tab from the query and follows back and forward', async () => {
+    mockGets()
+    const { wrapper, router } = await mountView(DeviceDetailView, '/apparaten/kas?tab=live')
+    await settle()
+    expect(wrapper.get('[data-testid=tab-content-live]').attributes('hidden')).toBeUndefined()
+    expect(wrapper.get('[data-testid=tab-content-overview]').attributes('hidden')).toBeDefined()
+
+    await wrapper.get('[data-testid=tab-overview]').trigger('mousedown', { button: 0 })
+    await settle()
+    expect(router.currentRoute.value.query.tab).toBeUndefined()
+    expect(wrapper.get('[data-testid=tab-content-overview]').attributes('hidden')).toBeUndefined()
+
+    router.back()
+    await settle()
+    expect(router.currentRoute.value.query.tab).toBe('live')
+    expect(wrapper.get('[data-testid=tab-content-live]').attributes('hidden')).toBeUndefined()
+
+    router.forward()
+    await settle()
+    expect(router.currentRoute.value.query.tab).toBeUndefined()
+    expect(wrapper.get('[data-testid=tab-content-overview]').attributes('hidden')).toBeUndefined()
+
+    await wrapper.get('[data-testid=tab-live]').trigger('mousedown', { button: 0 })
+    await settle()
+    expect(router.currentRoute.value.query.tab).toBe('live')
+    wrapper.unmount()
+  })
+
+  it('passes live events to the Live tab, also while Overzicht is open', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    FakeWebSocket.last.open()
+    await settle()
+    expect(wrapper.get('[data-socket-status]').attributes('data-socket-status')).toBe('open')
+    FakeWebSocket.last.emit(makeLiveEvent({ device_id: 'kas', uptime_ms: 1000 }))
+    FakeWebSocket.last.emit(makeLiveEvent({ device_id: 'kas', uptime_ms: 1200 }))
+    await settle()
+    await wrapper.get('[data-testid=tab-live]').trigger('mousedown', { button: 0 })
+    await settle()
+    expect(wrapper.get('[data-testid=live-chart-heap]').attributes('data-points')).toBe('2')
+    wrapper.unmount()
+  })
+
+  it('disables the Live buttons while the device is offline', async () => {
+    DEVICE = makeDevice({ device_id: 'kas', online: false })
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas?tab=live')
+    await settle()
+    expect(wrapper.get('[data-testid=live-offline]').text()).toBe('De controller is niet verbonden')
+    expect(wrapper.get('[data-testid=live-start]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 })

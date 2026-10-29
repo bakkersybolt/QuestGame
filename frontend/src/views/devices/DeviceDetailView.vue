@@ -1,17 +1,23 @@
 <script setup lang="ts">
-/** Apparaat: live measurements and logs of one device, commands and its broker account. */
+/**
+ * Apparaat: one device in two tabs. Overzicht: what the controller is now, its latest measurement, logs, commands and
+ * broker account. Live: live measurements and ping (`LivePanel`). The active tab is in the query (`?tab=live`).
+ */
 import { ArrowLeft, Info, KeyRound, Send, Trash2 } from '@lucide/vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import FormAlert from '@/components/common/FormAlert.vue'
 import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
+import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
 import DeviceStatusBadge from '@/components/devices/DeviceStatusBadge.vue'
+import LivePanel from '@/components/devices/LivePanel.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { apiErrorMessage, useApiError } from '@/composables/useApiError'
 import { useDeviceStream } from '@/composables/useDeviceStream'
 import { timeAgo } from '@/lib/time'
@@ -41,6 +47,19 @@ const route = useRoute()
 const router = useRouter()
 const { showError } = useApiError()
 const deviceId = computed(() => String(route.params.deviceId))
+
+type Tab = 'overview' | 'live'
+/** Tab from the query; a push per change, so back and forward in the browser switch tabs. */
+const tab = computed<Tab>({
+  get: () => (route.query.tab === 'live' ? 'live' : 'overview'),
+  set: (value) => {
+    if (value === tab.value) return
+    void router.push({ query: { ...route.query, tab: value === 'live' ? 'live' : undefined } })
+  },
+})
+const livePanel = useTemplateRef<InstanceType<typeof LivePanel>>('livePanel')
+/** Commands of the Live tab: their acks show there, not as a toast. */
+const LIVE_COMMANDS = new Set(['live', 'ping'])
 
 const device = ref<Device | null>(null)
 const latest = ref<TelemetryPoint | null>(null)
@@ -99,6 +118,7 @@ function onEvent(event: DeviceEvent): void {
   if (event.type === 'hello' || event.device_id !== deviceId.value) return
   const d = device.value
   if (!d) return
+  livePanel.value?.handleEvent(event)
   switch (event.type) {
     case 'telemetry':
       latest.value = { received_at: event.at, uptime_ms: event.uptime_ms, data: event.data }
@@ -112,6 +132,13 @@ function onEvent(event: DeviceEvent): void {
     case 'info':
       d.firmware = event.firmware
       d.board = event.board
+      // Older firmware leaves them out: keep what we knew.
+      if (event.ip !== undefined) d.ip = event.ip
+      if (event.reset_reason !== undefined) d.reset_reason = event.reset_reason
+      break
+    case 'live':
+      d.online = true
+      d.last_seen_at = event.at
       break
     case 'log':
       logs.value = [{ at: event.at, level: event.level, msg: event.msg }, ...logs.value].slice(0, MAX_LOGS)
@@ -123,6 +150,7 @@ function onEvent(event: DeviceEvent): void {
         command.error = event.error
         command.acked_at = event.at
       }
+      if (LIVE_COMMANDS.has(event.name)) break
       if (event.ok) toast.success(`${d.name} heeft ‘${event.name}’ uitgevoerd.`)
       else toast.error(`${d.name} weigerde ‘${event.name}’ (${event.error ?? 'onbekende fout'}).`)
       break
@@ -212,90 +240,113 @@ onMounted(load)
 
       <CredentialsPanel v-if="credentials" :credentials="credentials" @close="credentials = null" />
 
-      <div class="grid gap-6 md:grid-cols-2">
-        <section class="bg-card flex flex-col gap-3 rounded-xl border p-4" data-testid="telemetry">
-          <h2 class="text-lg font-semibold">Laatste meting</h2>
-          <p v-if="!latest" class="text-muted-foreground text-sm">Nog geen metingen ontvangen.</p>
-          <template v-else>
-            <dl class="grid grid-cols-2 gap-2">
-              <div v-for="(value, key) in latest.data" :key="key" class="bg-muted/50 rounded-lg p-2">
-                <dt class="text-muted-foreground text-xs">{{ key }}</dt>
-                <dd class="text-lg font-semibold" :data-testid="`measurement-${key}`">{{ formatValue(value) }}</dd>
+      <!-- Keep both tabs mounted: live data keeps coming in while Overzicht is open. -->
+      <Tabs v-model="tab" :unmount-on-hide="false" class="gap-4">
+        <TabsList>
+          <TabsTrigger value="overview" data-testid="tab-overview">Overzicht</TabsTrigger>
+          <TabsTrigger value="live" data-testid="tab-live">Live</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" class="flex flex-col gap-6" data-testid="tab-content-overview">
+          <DeviceInfoCard :device="device" />
+
+          <div class="grid gap-6 md:grid-cols-2">
+            <section class="bg-card flex flex-col gap-3 rounded-xl border p-4" data-testid="telemetry">
+              <h2 class="text-lg font-semibold">Laatste meting</h2>
+              <p v-if="!latest" class="text-muted-foreground text-sm">Nog geen metingen ontvangen.</p>
+              <template v-else>
+                <dl class="grid grid-cols-2 gap-2">
+                  <div v-for="(value, key) in latest.data" :key="key" class="bg-muted/50 rounded-lg p-2">
+                    <dt class="text-muted-foreground text-xs">{{ key }}</dt>
+                    <dd class="text-lg font-semibold" :data-testid="`measurement-${key}`">{{ formatValue(value) }}</dd>
+                  </div>
+                </dl>
+                <p class="text-muted-foreground text-xs">Ontvangen om {{ formatTime(latest.received_at) }}</p>
+              </template>
+            </section>
+
+            <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+              <h2 class="text-lg font-semibold">Commando's</h2>
+              <div v-for="(_, name) in contract?.commands ?? {}" :key="name" class="flex flex-wrap items-end gap-2">
+                <div v-for="[arg, spec] in argsOf(String(name))" :key="arg" class="flex w-24 flex-col gap-1">
+                  <Label :for="`arg-${name}-${arg}`">{{ spec.title ?? arg }}</Label>
+                  <Input
+                    :id="`arg-${name}-${arg}`"
+                    v-model.number="commandArgs[String(name)]![arg]"
+                    type="number"
+                    :min="spec.minimum"
+                    :max="spec.maximum"
+                  />
+                </div>
+                <Button :data-testid="`command-${name}`" :disabled="busy !== null" @click="send(String(name))">
+                  <Send aria-hidden="true" />
+                  {{ name }}
+                </Button>
               </div>
-            </dl>
-            <p class="text-muted-foreground text-xs">Ontvangen om {{ formatTime(latest.received_at) }}</p>
-          </template>
-        </section>
-
-        <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
-          <h2 class="text-lg font-semibold">Commando's</h2>
-          <div v-for="(_, name) in contract?.commands ?? {}" :key="name" class="flex flex-wrap items-end gap-2">
-            <div v-for="[arg, spec] in argsOf(String(name))" :key="arg" class="flex w-24 flex-col gap-1">
-              <Label :for="`arg-${name}-${arg}`">{{ spec.title ?? arg }}</Label>
-              <Input
-                :id="`arg-${name}-${arg}`"
-                v-model.number="commandArgs[String(name)]![arg]"
-                type="number"
-                :min="spec.minimum"
-                :max="spec.maximum"
-              />
-            </div>
-            <Button :data-testid="`command-${name}`" :disabled="busy !== null" @click="send(String(name))">
-              <Send aria-hidden="true" />
-              {{ name }}
-            </Button>
+              <ul v-if="commands.length" class="flex flex-col gap-1 text-sm">
+                <li v-for="command in commands.slice(0, 5)" :key="command.id" class="flex justify-between gap-2">
+                  <span>{{ command.name }} · {{ formatTime(command.created_at) }}</span>
+                  <span
+                    :data-testid="`command-status-${command.id}`"
+                    :class="{
+                      'text-success': command.status === 'acked',
+                      'text-destructive': command.status === 'failed',
+                      'text-muted-foreground': command.status === 'sent',
+                    }"
+                  >
+                    {{ COMMAND_STATUS[command.status] }}<template v-if="command.error"> ({{ command.error }})</template>
+                  </span>
+                </li>
+              </ul>
+            </section>
           </div>
-          <ul v-if="commands.length" class="flex flex-col gap-1 text-sm">
-            <li v-for="command in commands.slice(0, 5)" :key="command.id" class="flex justify-between gap-2">
-              <span>{{ command.name }} · {{ formatTime(command.created_at) }}</span>
-              <span
-                :data-testid="`command-status-${command.id}`"
-                :class="{
-                  'text-success': command.status === 'acked',
-                  'text-destructive': command.status === 'failed',
-                  'text-muted-foreground': command.status === 'sent',
-                }"
+
+          <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+            <h2 class="text-lg font-semibold">Live logs</h2>
+            <p v-if="logs.length === 0" class="text-muted-foreground text-sm">
+              Nog geen logs sinds je dit scherm opende.
+            </p>
+            <ol v-else class="flex max-h-80 flex-col gap-0.5 overflow-y-auto font-mono text-xs" data-testid="logs">
+              <li v-for="(log, i) in logs" :key="i" :class="LOG_CLASS[log.level]">
+                <span class="text-muted-foreground">{{ formatTime(log.at) }}</span> {{ log.level.toUpperCase() }}
+                {{ log.msg }}
+              </li>
+            </ol>
+          </section>
+
+          <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+            <h2 class="text-lg font-semibold">Beheer</h2>
+            <div class="flex flex-wrap gap-2">
+              <Button variant="outline" :disabled="busy !== null" @click="newPassword">
+                <KeyRound aria-hidden="true" />
+                Nieuw wachtwoord
+              </Button>
+              <Button
+                v-if="!confirmDelete"
+                variant="destructive"
+                :disabled="busy !== null"
+                @click="confirmDelete = true"
               >
-                {{ COMMAND_STATUS[command.status] }}<template v-if="command.error"> ({{ command.error }})</template>
-              </span>
-            </li>
-          </ul>
-        </section>
-      </div>
+                <Trash2 aria-hidden="true" />
+                Verwijderen
+              </Button>
+              <template v-else>
+                <Button variant="destructive" data-testid="confirm-delete" :disabled="busy !== null" @click="remove">
+                  Ja, verwijder {{ device.name }}
+                </Button>
+                <Button variant="ghost" @click="confirmDelete = false">Annuleren</Button>
+              </template>
+            </div>
+            <p class="text-muted-foreground text-sm">
+              Een nieuw wachtwoord werkt direct; het oude niet meer. Stel het apparaat daarna opnieuw in.
+            </p>
+          </section>
+        </TabsContent>
 
-      <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
-        <h2 class="text-lg font-semibold">Live logs</h2>
-        <p v-if="logs.length === 0" class="text-muted-foreground text-sm">Nog geen logs sinds je dit scherm opende.</p>
-        <ol v-else class="flex max-h-80 flex-col gap-0.5 overflow-y-auto font-mono text-xs" data-testid="logs">
-          <li v-for="(log, i) in logs" :key="i" :class="LOG_CLASS[log.level]">
-            <span class="text-muted-foreground">{{ formatTime(log.at) }}</span> {{ log.level.toUpperCase() }}
-            {{ log.msg }}
-          </li>
-        </ol>
-      </section>
-
-      <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
-        <h2 class="text-lg font-semibold">Beheer</h2>
-        <div class="flex flex-wrap gap-2">
-          <Button variant="outline" :disabled="busy !== null" @click="newPassword">
-            <KeyRound aria-hidden="true" />
-            Nieuw wachtwoord
-          </Button>
-          <Button v-if="!confirmDelete" variant="destructive" :disabled="busy !== null" @click="confirmDelete = true">
-            <Trash2 aria-hidden="true" />
-            Verwijderen
-          </Button>
-          <template v-else>
-            <Button variant="destructive" data-testid="confirm-delete" :disabled="busy !== null" @click="remove">
-              Ja, verwijder {{ device.name }}
-            </Button>
-            <Button variant="ghost" @click="confirmDelete = false">Annuleren</Button>
-          </template>
-        </div>
-        <p class="text-muted-foreground text-sm">
-          Een nieuw wachtwoord werkt direct; het oude niet meer. Stel het apparaat daarna opnieuw in.
-        </p>
-      </section>
+        <TabsContent value="live" data-testid="tab-content-live">
+          <LivePanel ref="livePanel" :device-id="device.device_id" :online="device.online" :active="tab === 'live'" />
+        </TabsContent>
+      </Tabs>
     </template>
   </div>
 </template>
