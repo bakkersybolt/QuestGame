@@ -41,15 +41,25 @@ def add_backend_role(admin_user: str) -> Commands:
     return [{"command": "addClientRole", "username": admin_user, "rolename": BACKEND_ROLE}]
 
 
-def create_device(device_id: str, password: str) -> Commands:
+def device_acls(device_id: str) -> Commands:
+    """The rights of a device: publish on its own topics (every kind in DEVICE_KINDS), read its own cmd.
+
+    Also sent at startup for every existing device, so a role made before a new kind (e.g. `live`) gets it
+    too. Send that with ignore_errors=True: "ACL with this topic already exists" means it was already right.
+    """
     role = device_role(device_id)
     acls = [
         _acl(role, "publishClientSend", contract.topic(device_id, kind)) for kind in contract.DEVICE_KINDS
     ]
     acls.append(_acl(role, "subscribeLiteral", contract.topic(device_id, contract.KIND_CMD)))
+    return acls
+
+
+def create_device(device_id: str, password: str) -> Commands:
+    role = device_role(device_id)
     return [
         {"command": "createRole", "rolename": role},
-        *acls,
+        *device_acls(device_id),
         {
             "command": "createClient",
             "username": device_id,

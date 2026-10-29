@@ -1,6 +1,7 @@
 """Devices API and the processing of device messages (with a fake broker, see conftest.py)."""
 
 import json
+from datetime import datetime, timedelta
 
 import aiomqtt
 import pytest
@@ -8,12 +9,13 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.core.security import SESSION_COOKIE, make_session_token
-from app.iot import contract
+from app.iot import contract, handlers
 from app.iot.broker import Broker, BrokerUnavailable
 from app.iot.handlers import handle_device_message
 from app.iot.service import get_iot
 from app.main import app
 from app.models.device import Command, Device, Telemetry
+from tests.factories import UNSET, info_payload
 
 API = "/api/v1/devices"
 
@@ -194,3 +196,125 @@ async def test_publish_on_a_closing_connection_is_broker_unavailable():
     broker._connected.set()
     with pytest.raises(BrokerUnavailable):
         await broker.publish("devices/x/cmd", {"v": 1})
+
+
+# --- info with ip and reset_reason ----------------------------------------------------------------------
+
+
+async def test_info_stores_ip_and_reset_reason(client, db, iot):
+    await create(client, "Kas")
+    async with iot.hub.subscribe() as events:
+        await handle_device_message(
+            db, iot.hub, "devices/kas/info", info_payload(reset_reason="ota_rollback")
+        )
+        event = events.get_nowait()
+
+    assert {k: v for k, v in event.items() if k != "at"} == {
+        "type": "info",
+        "device_id": "kas",
+        "firmware": "0.1.0",
+        "board": "firebeetle2-esp32s3",
+        "ip": "192.168.1.42",
+        "reset_reason": "ota_rollback",
+    }
+    device = (await client.get(f"{API}/kas")).json()
+    assert (device["ip"], device["reset_reason"]) == ("192.168.1.42", "ota_rollback")
+
+
+async def test_info_without_ip_reflects_the_last_message(client, db, iot):
+    """Older firmware sends no ip/reset_reason: the device shows the last info, not a stale address."""
+    await create(client, "Kas")
+    await handle_device_message(db, iot.hub, "devices/kas/info", info_payload())
+    async with iot.hub.subscribe() as events:
+        await handle_device_message(
+            db, iot.hub, "devices/kas/info", info_payload(ip=UNSET, reset_reason=UNSET, firmware="0.0.9")
+        )
+        event = events.get_nowait()
+
+    assert event["ip"] is None and event["reset_reason"] is None
+    device = (await client.get(f"{API}/kas")).json()
+    assert device["firmware"] == "0.0.9"
+    assert device["ip"] is None and device["reset_reason"] is None
+
+
+async def test_info_with_an_unknown_reset_reason_is_kept(client, db, iot):
+    """Newer firmware may know a reason this backend does not: stored as is (the frontend says "Onbekend")."""
+    await create(client, "Kas")
+    await handle_device_message(db, iot.hub, "devices/kas/info", info_payload(reset_reason="cosmic_ray"))
+    assert (await client.get(f"{API}/kas")).json()["reset_reason"] == "cosmic_ray"
+
+
+# --- ping, live and the error codes of the build plan (phase 1) -----------------------------------------
+
+
+async def test_ping_ack_gives_latency_ms(client, db, iot, monkeypatch: pytest.MonkeyPatch):
+    await create(client, "Kas")
+    response = await client.post(f"{API}/kas/commands", json={"name": "ping"})
+    assert response.status_code == 202, response.text
+    ping = response.json()
+    assert ping["args"] == {} and ping["latency_ms"] is None
+    assert iot.broker.commands[0][1].name == "ping"
+
+    sent_at = datetime.fromisoformat(ping["created_at"])
+    monkeypatch.setattr(handlers, "utcnow", lambda: sent_at + timedelta(milliseconds=87))
+    await handle_device_message(db, iot.hub, "devices/kas/ack", msg(id=ping["id"], ok=True))
+
+    (command,) = (await client.get(f"{API}/kas/commands")).json()
+    assert command["status"] == "acked"
+    assert command["latency_ms"] == 87
+
+
+async def test_failed_ack_also_has_latency_but_no_ack_has_none(client, db, iot):
+    await create(client, "Kas")
+    busy = (await client.post(f"{API}/kas/commands", json={"name": "live"})).json()
+    waiting = (await client.post(f"{API}/kas/commands", json={"name": "ping"})).json()
+    await handle_device_message(db, iot.hub, "devices/kas/ack", msg(id=busy["id"], ok=False, error="busy"))
+
+    commands = {c["id"]: c for c in (await client.get(f"{API}/kas/commands")).json()}
+    assert commands[busy["id"]]["status"] == "failed" and commands[busy["id"]]["error"] == "busy"
+    assert commands[busy["id"]]["latency_ms"] >= 0
+    assert commands[waiting["id"]]["latency_ms"] is None
+
+
+async def test_live_command_gets_its_defaults(client, iot):
+    await create(client, "Kas")
+    response = await client.post(f"{API}/kas/commands", json={"name": "live"})
+    assert response.status_code == 202, response.text
+    assert response.json()["args"] == {"seconds": 60, "rate_hz": 5}
+
+    stop = await client.post(f"{API}/kas/commands", json={"name": "live", "args": {"seconds": 0}})
+    assert stop.status_code == 202 and stop.json()["args"] == {"seconds": 0, "rate_hz": 5}
+    assert [c.args for _, c in iot.broker.commands] == [
+        {"seconds": 60, "rate_hz": 5},
+        {"seconds": 0, "rate_hz": 5},
+    ]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [{"seconds": 301}, {"seconds": -1}, {"rate_hz": 0}, {"rate_hz": 11}, {"seconds": "lang"}],
+)
+async def test_live_out_of_bounds_is_422(client, iot, args):
+    await create(client, "Kas")
+    response = await client.post(f"{API}/kas/commands", json={"name": "live", "args": args})
+    assert response.status_code == 422
+    assert iot.broker.commands == []
+    assert (await client.get(f"{API}/kas/commands")).json() == [], "een geweigerd commando wordt niet bewaard"
+
+
+async def test_command_to_an_unknown_device_is_404(client, iot):
+    response = await client.post(f"{API}/onbekend/commands", json={"name": "ping"})
+    assert response.status_code == 404
+    assert "onbekend" in response.json()["detail"]
+    assert iot.broker.commands == []
+
+
+async def test_command_without_broker_is_503_and_marked_failed(client, iot):
+    await create(client, "Kas")
+    iot.broker.connected = False
+    response = await client.post(f"{API}/kas/commands", json={"name": "live", "args": {"seconds": 30}})
+    assert response.status_code == 503
+    assert "broker" in response.json()["detail"].lower()
+    (command,) = (await client.get(f"{API}/kas/commands")).json()
+    assert command["status"] == "failed" and command["error"] == "broker_unavailable"
+    assert command["latency_ms"] is None
