@@ -3,6 +3,7 @@
     backend/.venv/bin/python tools/simulate_device.py                 # device "simulator"
     backend/.venv/bin/python tools/simulate_device.py --device-id kas-2 --interval 2
     backend/.venv/bin/python tools/simulate_device.py --rollback      # as after a failed OTA update
+    backend/.venv/bin/python tools/simulate_device.py --device-id kas-2 --clear-retained  # before removing it
 
 Creates the device through the API (or gives an existing one a new password), connects to the broker with
 its own account and then sends status, info, telemetry and logs, and answers commands with an ack.
@@ -147,6 +148,17 @@ class Simulator:
             await self.log(client, "info", text)
 
 
+async def clear_retained(host: str, port: int, creds: dict[str, str]) -> None:
+    """Removes the retained status and info of the device from the broker (an empty retained message)."""
+    device_id = creds["device_id"]
+    async with aiomqtt.Client(
+        host, port, username=creds["mqtt_username"], password=creds["mqtt_password"], identifier=device_id
+    ) as client:
+        for kind in (contract.KIND_STATUS, contract.KIND_INFO):
+            await client.publish(contract.topic(device_id, kind), b"", qos=1, retain=True)
+    print(f"Retained status en info van '{device_id}' verwijderd")
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -164,6 +176,11 @@ async def main() -> int:
         action="store_true",
         help="meld reset_reason ota_rollback, alsof een update niet goed opstartte",
     )
+    parser.add_argument(
+        "--clear-retained",
+        action="store_true",
+        help="wis de retained status en info van het apparaat op de broker en stop (vóór verwijderen)",
+    )
     args = parser.parse_args()
 
     try:
@@ -173,6 +190,13 @@ async def main() -> int:
         return 1
 
     device_id = creds["device_id"]
+    if args.clear_retained:
+        try:
+            await clear_retained(args.host, args.port, creds)
+        except aiomqtt.MqttError as error:
+            print(f"✗ Broker niet bereikbaar ({error})", file=sys.stderr)
+            return 1
+        return 0
     simulator = Simulator(device_id, args.interval, rollback=args.rollback)
     will = aiomqtt.Will(
         contract.topic(device_id, contract.KIND_STATUS),

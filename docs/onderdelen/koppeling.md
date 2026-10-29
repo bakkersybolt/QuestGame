@@ -55,7 +55,7 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 ## Beheer en valkuilen
 
 - Het wachtwoord van een apparaat wordt één keer getoond. Kwijt: **Nieuw wachtwoord** in de app en het apparaat opnieuw instellen.
-- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent `blink`, `ping` en `live`; met `--rollback` meldt hij `reset_reason: ota_rollback`.
+- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent `blink`, `ping` en `live`; met `--rollback` meldt hij `reset_reason: ota_rollback`. Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status` en `info` op de broker), dan verwijderen in de app.
 - Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd.
 - Problemen oplossen: zie [beheer.md](../beheer.md#problemen).
 
