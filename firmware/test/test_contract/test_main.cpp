@@ -1,4 +1,5 @@
 // Native tests of the contract code: `pio test -e native` (runs on the laptop, no ESP32 needed).
+#include <math.h>
 #include <string.h>
 #include <unity.h>
 
@@ -107,6 +108,47 @@ static void test_parse_live() {
     TEST_ASSERT_EQUAL_STRING("l", cmd.id);  // still filled for the ack
 }
 
+static void test_components() {
+    char buf[256];
+    ComponentStatus items[] = {
+        {COMPONENT_IMU, COMP_STATE_OK, nullptr},
+        {COMPONENT_CAMERA, COMP_STATE_MISSING, "geen antwoord op 0x30"},
+        {COMPONENT_SPEAKER, COMP_STATE_UNCHECKED, ""},
+    };
+    TEST_ASSERT_GREATER_THAN(0, buildComponents(buf, sizeof(buf), items, 3));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"v\":1,\"components\":{\"imu\":{\"state\":\"ok\"},"
+        "\"camera\":{\"state\":\"missing\",\"detail\":\"geen antwoord op 0x30\"},"
+        "\"speaker\":{\"state\":\"unchecked\"}}}",
+        buf);
+    TEST_ASSERT_EQUAL(0, buildComponents(buf, 20, items, 3));
+}
+
+static void test_telemetry_flags_and_nan() {
+    char buf[256];
+    Measurement items[] = {{MEASURE_TEMP_C, 21.5}, {MEASURE_HUMIDITY, NAN}};
+    Flag flags[] = {{MEASURE_BUTTON_PRESSED, true}};
+    TEST_ASSERT_GREATER_THAN(0, buildTelemetryWithFlags(buf, sizeof(buf), 10, items, 2, flags, 1));
+    TEST_ASSERT_EQUAL_STRING("{\"v\":1,\"uptime_ms\":10,\"data\":{\"temp_c\":21.5,\"button_pressed\":true}}", buf);
+}
+
+static void test_parse_test_commands() {
+    Command cmd;
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"r\",\"name\":\"test_led_ring\",\"args\":{\"seconds\":10}}", cmd));
+    TEST_ASSERT_EQUAL(10, cmd.testSeconds);
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"r\",\"name\":\"test_led_ring\",\"args\":{}}", cmd));
+    TEST_ASSERT_EQUAL(TEST_LED_RING_SECONDS_DEFAULT, cmd.testSeconds);
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"r\",\"name\":\"test_led_ring\",\"args\":{\"seconds\":11}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"s\",\"name\":\"test_speaker\"}", cmd));
+    TEST_ASSERT_EQUAL(TEST_SPEAKER_SECONDS_DEFAULT, cmd.testSeconds);
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"s\",\"name\":\"test_speaker\",\"args\":{\"seconds\":4}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"s\",\"name\":\"test_speaker\",\"args\":{\"seconds\":0}}", cmd));
+}
+
 static void test_parse_errors() {
     Command cmd;
     TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parse("{kapot", cmd));
@@ -144,6 +186,9 @@ int main() {
     RUN_TEST(test_parse_blink);
     RUN_TEST(test_parse_ping);
     RUN_TEST(test_parse_live);
+    RUN_TEST(test_components);
+    RUN_TEST(test_telemetry_flags_and_nan);
+    RUN_TEST(test_parse_test_commands);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);
     return UNITY_END();

@@ -67,7 +67,7 @@ async def test_upgrade_from_empty_matches_the_models(engine):
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0004_device_ip_reset_reason"
+    assert version == "0005_device_components"
 
 
 @needs_postgres

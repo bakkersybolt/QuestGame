@@ -10,20 +10,43 @@
     "log": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Logregels van het apparaat" },
     "ack": { "direction": "device_to_backend", "qos": 1, "retain": false, "description": "Antwoord op een commando" },
     "cmd": { "direction": "backend_to_device", "qos": 1, "retain": false, "description": "Commando voor het apparaat" },
-    "live": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Live metingen tijdens `live`, niet opgeslagen" }
+    "live": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Live metingen tijdens `live`, niet opgeslagen" },
+    "components": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Status per onderdeel (sensoren, led-ring, speaker, …), bij elke verbinding en bij elke verandering" }
   },
   "messages": {
-    "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans)" },
+    "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans); de sleutels van de onderdelen staan in measurements" },
     "status": { "v": "int", "state": "online | offline" },
     "info": { "v": "int", "firmware": "string", "board": "string", "ip": "string, optioneel", "reset_reason": "string, optioneel (een van reset_reasons)" },
     "log": { "v": "int", "level": "debug | info | warn | error", "msg": "string" },
     "ack": { "v": "int", "id": "string (id van het commando)", "ok": "bool", "error": "string, alleen bij ok=false" },
     "cmd": { "v": "int", "id": "string (uniek per commando)", "name": "string (een van commands)", "args": "object" },
-    "live": { "v": "int", "uptime_ms": "int", "data": "object met metingen (zelfde vorm als telemetry)" }
+    "live": { "v": "int", "uptime_ms": "int", "data": "object met metingen (zelfde vorm als telemetry)" },
+    "components": { "v": "int", "components": "object: per onderdeel (sleutel uit component_ids) {\"state\": een van component_states, \"detail\": string, optioneel: toelichting, bij missing of error de oorzaak}" }
   },
   "states": ["online", "offline"],
   "log_levels": ["debug", "info", "warn", "error"],
   "reset_reasons": ["power_on", "software", "panic", "watchdog", "brownout", "deep_sleep", "ota_rollback", "unknown"],
+  "component_ids": ["imu", "compass", "climate", "gps", "battery", "camera", "storage", "microphone", "speaker", "led_ring", "keypad", "button"],
+  "component_states": {
+    "ok": "gevonden en werkt",
+    "missing": "niet gevonden: niet aangesloten of geen antwoord",
+    "error": "gevonden, maar starten of meten mislukt",
+    "unchecked": "kan zichzelf niet controleren (uitvoer of knop); test met een commando of door te drukken"
+  },
+  "measurements": {
+    "temp_c": "°C, climate (SHT41)",
+    "humidity": "% relatieve vochtigheid, climate",
+    "battery_pct": "%, battery (MAX17048)",
+    "battery_v": "V, battery",
+    "gps_sats": "aantal gebruikte satellieten, gps (nooit de positie: privacy)",
+    "steps": "stappen sinds het opstarten, imu (stappenteller in de chip)",
+    "accel_g": "grootte van de versnelling in g, imu",
+    "heading_deg": "kompasrichting 0–360, compass (nog niet gekalibreerd)",
+    "mic_db": "geluidsniveau in dBFS (0 = maximaal), microphone",
+    "keypad_key": "0 = geen, 1–4 = ingedrukte knop, keypad",
+    "keypad_mv": "spanning op de keypad-pin in mV, keypad",
+    "button_pressed": "bool, button"
+  },
   "commands": {
     "blink": {
       "description": "Laat de led knipperen",
@@ -39,7 +62,15 @@
         "seconds": { "type": "int", "min": 0, "max": 300, "default": 60 },
         "rate_hz": { "type": "int", "min": 1, "max": 10, "default": 5 }
       }
+    },
+    "test_led_ring": {
+      "description": "Laat een kleur rond de led-ring draaien, op hooguit 20 % helderheid",
+      "args": { "seconds": { "type": "int", "min": 1, "max": 10, "default": 3 } }
+    },
+    "test_speaker": {
+      "description": "Speelt een zachte toon over de speaker",
+      "args": { "seconds": { "type": "int", "min": 1, "max": 3, "default": 1 } }
     }
   },
-  "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy"]
+  "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable"]
 }

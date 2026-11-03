@@ -34,13 +34,39 @@ bool buildTopic(char* buf, size_t size, const char* deviceId, const char* kind) 
     return n > 0 && static_cast<size_t>(n) < size;
 }
 
-static size_t buildMeasurements(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count) {
+static size_t buildMeasurements(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count,
+                                const Flag* flags = nullptr, size_t flagCount = 0) {
     JsonDocument doc;
     doc["v"] = VERSION;
     doc["uptime_ms"] = uptimeMs;
     JsonObject data = doc["data"].to<JsonObject>();
     for (size_t i = 0; i < count; i++) {
+        if (items[i].value != items[i].value) {
+            continue;  // NaN: a sensor without a value; JSON has no NaN
+        }
         data[items[i].key] = items[i].value;
+    }
+    for (size_t i = 0; i < flagCount; i++) {
+        data[flags[i].key] = flags[i].value;
+    }
+    return finish(doc, buf, size);
+}
+
+size_t buildTelemetryWithFlags(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count,
+                               const Flag* flags, size_t flagCount) {
+    return buildMeasurements(buf, size, uptimeMs, items, count, flags, flagCount);
+}
+
+size_t buildComponents(char* buf, size_t size, const ComponentStatus* items, size_t count) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    JsonObject components = doc["components"].to<JsonObject>();
+    for (size_t i = 0; i < count; i++) {
+        JsonObject item = components[items[i].id].to<JsonObject>();
+        item["state"] = items[i].state;
+        if (items[i].detail && items[i].detail[0]) {
+            item["detail"] = items[i].detail;
+        }
     }
     return finish(doc, buf, size);
 }
@@ -131,6 +157,17 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
         }
         out.liveSeconds = seconds;
         out.liveRateHz = rateHz;
+        return ParseResult::Ok;
+    }
+    if (strcmp(out.name, CMD_TEST_LED_RING) == 0 || strcmp(out.name, CMD_TEST_SPEAKER) == 0) {
+        bool ring = strcmp(out.name, CMD_TEST_LED_RING) == 0;
+        int low = ring ? TEST_LED_RING_SECONDS_MIN : TEST_SPEAKER_SECONDS_MIN;
+        int high = ring ? TEST_LED_RING_SECONDS_MAX : TEST_SPEAKER_SECONDS_MAX;
+        int seconds = args["seconds"] | (ring ? TEST_LED_RING_SECONDS_DEFAULT : TEST_SPEAKER_SECONDS_DEFAULT);
+        if (seconds < low || seconds > high) {
+            return ParseResult::InvalidArgs;
+        }
+        out.testSeconds = seconds;
         return ParseResult::Ok;
     }
     return ParseResult::UnknownCommand;

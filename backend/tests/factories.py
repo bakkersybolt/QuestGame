@@ -250,6 +250,19 @@ def info_payload(**overrides: Any) -> bytes:
     return json.dumps({k: v for k, v in fields.items() if v is not UNSET}).encode()
 
 
+def components_payload(**components: Any) -> bytes:
+    """A `components` message (retained topic `components`); without arguments the test set of 2026-11-03:
+    everything works except the camera, and there is no SD card."""
+    if not components:
+        components = {
+            "imu": {"state": "ok", "detail": "LSM6DS3TR-C"},
+            "camera": {"state": "missing", "detail": "geen antwoord op 0x30 (flex-kabel?)"},
+            "storage": {"state": "missing", "detail": "geen kaart (of breakout niet gevonden)"},
+            "speaker": {"state": "unchecked"},
+        }
+    return json.dumps({"v": 1, "components": components}).encode()
+
+
 def live_payload(**overrides: Any) -> bytes:
     """A `live` message (topic `live`, never stored) with the measurements of the live stream."""
     fields: dict[str, Any] = {

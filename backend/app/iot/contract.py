@@ -18,9 +18,18 @@ KIND_LOG = "log"
 KIND_ACK = "ack"
 KIND_CMD = "cmd"
 KIND_LIVE = "live"
+KIND_COMPONENTS = "components"
 
 # Published by the devices (the backend subscribes to these), with their QoS
-DEVICE_KINDS = {KIND_TELEMETRY: 0, KIND_STATUS: 1, KIND_INFO: 1, KIND_LOG: 0, KIND_ACK: 1, KIND_LIVE: 0}
+DEVICE_KINDS = {
+    KIND_TELEMETRY: 0,
+    KIND_STATUS: 1,
+    KIND_INFO: 1,
+    KIND_LOG: 0,
+    KIND_ACK: 1,
+    KIND_LIVE: 0,
+    KIND_COMPONENTS: 1,
+}
 CMD_QOS = 1
 
 STATE_ONLINE = "online"
@@ -40,6 +49,45 @@ RESET_REASONS = (
     "unknown",
 )
 
+# The parts of the controller (components message), in the order the app shows them
+COMPONENT_IDS = (
+    "imu",
+    "compass",
+    "climate",
+    "gps",
+    "battery",
+    "camera",
+    "storage",
+    "microphone",
+    "speaker",
+    "led_ring",
+    "keypad",
+    "button",
+)
+COMPONENT_OK = "ok"  # found and working
+COMPONENT_MISSING = "missing"  # not found: not connected or no answer
+COMPONENT_ERROR = "error"  # found, but starting or measuring failed
+COMPONENT_UNCHECKED = (
+    "unchecked"  # cannot check itself (output or button): test it with a command or by pressing
+)
+COMPONENT_STATES = (COMPONENT_OK, COMPONENT_MISSING, COMPONENT_ERROR, COMPONENT_UNCHECKED)
+
+# Telemetry keys of the parts (measurements in contract/messages.json); telemetry may hold other keys too
+MEASUREMENTS = (
+    "temp_c",
+    "humidity",
+    "battery_pct",
+    "battery_v",
+    "gps_sats",
+    "steps",
+    "accel_g",
+    "heading_deg",
+    "mic_db",
+    "keypad_key",
+    "keypad_mv",
+    "button_pressed",
+)
+
 CMD_BLINK = "blink"
 BLINK_TIMES_MIN = 1
 BLINK_TIMES_MAX = 20
@@ -55,11 +103,28 @@ LIVE_RATE_HZ_MIN = 1
 LIVE_RATE_HZ_MAX = 10
 LIVE_RATE_HZ_DEFAULT = 5
 
+CMD_TEST_LED_RING = "test_led_ring"
+TEST_LED_RING_SECONDS_MIN = 1
+TEST_LED_RING_SECONDS_MAX = 10
+TEST_LED_RING_SECONDS_DEFAULT = 3
+
+CMD_TEST_SPEAKER = "test_speaker"
+TEST_SPEAKER_SECONDS_MIN = 1
+TEST_SPEAKER_SECONDS_MAX = 3
+TEST_SPEAKER_SECONDS_DEFAULT = 1
+
 ERROR_UNKNOWN_COMMAND = "unknown_command"
 ERROR_INVALID_ARGS = "invalid_args"
 ERROR_UNSUPPORTED_VERSION = "unsupported_version"
 ERROR_BUSY = "busy"  # e.g. live while an OTA update runs
-ERRORS = (ERROR_UNKNOWN_COMMAND, ERROR_INVALID_ARGS, ERROR_UNSUPPORTED_VERSION, ERROR_BUSY)
+ERROR_SENSOR_UNAVAILABLE = "sensor_unavailable"  # the part of a test command did not start
+ERRORS = (
+    ERROR_UNKNOWN_COMMAND,
+    ERROR_INVALID_ARGS,
+    ERROR_UNSUPPORTED_VERSION,
+    ERROR_BUSY,
+    ERROR_SENSOR_UNAVAILABLE,
+)
 
 DEVICE_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{1,31}$"
 
@@ -123,6 +188,20 @@ class Live(Message):
     data: dict[str, float | int | str | bool]
 
 
+class ComponentState(BaseModel):
+    # A plain string (one of COMPONENT_STATES), so a new state from newer firmware keeps the message valid
+    state: str = Field(max_length=16)
+    # Optional explanation, e.g. the cause with missing or error, or "OV2640 antwoordt" with unchecked
+    detail: str | None = Field(default=None, max_length=100)
+
+
+class Components(Message):
+    """The state of every part, as the device sees it now; a part it leaves out is unknown to it."""
+
+    # Keys are COMPONENT_IDS; an unknown key from newer firmware is kept and passed on
+    components: dict[str, ComponentState] = Field(max_length=32)
+
+
 class Command(Message):
     id: str
     name: str
@@ -136,6 +215,7 @@ DEVICE_MESSAGES: dict[str, type[Message]] = {
     KIND_LOG: Log,
     KIND_ACK: Ack,
     KIND_LIVE: Live,
+    KIND_COMPONENTS: Components,
 }
 
 
@@ -152,9 +232,23 @@ class LiveArgs(BaseModel):
     rate_hz: int = Field(default=LIVE_RATE_HZ_DEFAULT, ge=LIVE_RATE_HZ_MIN, le=LIVE_RATE_HZ_MAX)
 
 
+class TestLedRingArgs(BaseModel):
+    seconds: int = Field(
+        default=TEST_LED_RING_SECONDS_DEFAULT, ge=TEST_LED_RING_SECONDS_MIN, le=TEST_LED_RING_SECONDS_MAX
+    )
+
+
+class TestSpeakerArgs(BaseModel):
+    seconds: int = Field(
+        default=TEST_SPEAKER_SECONDS_DEFAULT, ge=TEST_SPEAKER_SECONDS_MIN, le=TEST_SPEAKER_SECONDS_MAX
+    )
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
     CMD_PING: PingArgs,
     CMD_LIVE: LiveArgs,
+    CMD_TEST_LED_RING: TestLedRingArgs,
+    CMD_TEST_SPEAKER: TestSpeakerArgs,
 }
