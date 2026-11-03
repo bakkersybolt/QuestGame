@@ -27,7 +27,7 @@ Maten in mm, lengte × breedte × hoogte. **Bron** = datasheet of winkelpagina; 
 | Keypad 1x4 (Tinytronics 001341) | ~69 × 20 × ~1, lint ~10 breed | schatting, na levering meten | bovenkant schacht | Vlak plateau ~22 mm breed, sleuf ~12 × 2 mm voor het lint |
 | Microfoon M5Stack PDM Unit | 24 × 24 × 13 (met behuizing) | bron | ringzone boven, achter het rooster | Kanaaltje naar het rooster, niet naast de speaker |
 | Versterker MAX98357 (DFR0954) | 18 × 18 × ~3 | L×B bron | ringzone onder, bij de speaker | Speakeraansluiting PH2.0 |
-| Speaker 8 Ω 2 W | **37 × 18 × 10** (gemeten 2026-10-29) | gemeten | **V4: rechterwand van het Onderstuk** (zie onder) | Kabel 45 cm; geluid door gaatjes in de schaal |
+| Speaker 8 Ω 2 W | **37 × 18 × 9**, met lipjes 55 lang (gemeten 2026-11-01) | gemeten | **V4: rechterwand van het Onderstuk** (zie onder) | Kabel 45 cm; geluid door gaatjes in de schaal |
 | GPS L76K (Gravity) | 37 × 27 × ~8 | L×B bron | bordje in de schacht | Antenne via IPEX-kabel: maat na levering meten. **~45° schuin in de kop naast de camera**, niet achter de led-ring; nog buiten testen |
 | Led-ring SK6812, 8 leds | Ø 32 buiten, Ø 16 binnen, ~3,5 dik | Ø bron | in de kop | Camera door het gat in het midden; koperlagen schermen de GPS af |
 | 18650 XTAR 3500 mAh | Ø 18,4 × 69 | bron | onderste schacht, naast het bord | Langer dan standaard 18650 |
@@ -76,7 +76,7 @@ Maten in mm, lengte × breedte × hoogte. **Bron** = datasheet of winkelpagina; 
 ## Speaker (V4, 29-10-2026)
 
 Besluit Sybolt, uitgewerkt in Fusion-document "Communicator V4" (plaatshouder "PH Speaker R"):
-- **Eén speaker** 37 × 18 × 10 mm, 8 Ω (past bij de MAX98357A, gemaakt voor 4–8 Ω). Twee speakers vond Sybolt overbodig.
+- **Eén speaker** 37 × 18 × 9 mm (55 met lipjes, vast met 2× M2-insert), 8 Ω (past bij de MAX98357A, gemaakt voor 4–8 Ω). Twee speakers vond Sybolt overbodig.
 - **Plek:** in de **rechterwand (+X) van het Onderstuk**, naast de batterijhouder, **zo laag mogelijk** (Y −11 tot 7; daaronder begint de afgeronde hoek van de greep), Z 23,5–60,5 (voorbij de ronde achterzone). Kort bij de versterker (ook rechts), ver van het kompas (> 100 mm).
 - **Batterijhouder 3 mm uit het midden naar links** (−X): rechts 11,0 mm vrij, links 5,0 mm.
 - **Greep blijft 42 mm** breed; de vorm van E verandert niet.

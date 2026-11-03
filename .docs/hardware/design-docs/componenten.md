@@ -26,7 +26,7 @@ Het hart is een **ESP32-S3 met 16 MB flash en 8 MB PSRAM**. Alle sensoren hangen
 | Keypad | 1x4-membraankeypad (Tinytronics SKU 001341) | weerstandsladder op 1 ADC-pin (alternatief 4 GPIO + GND) | ~0 | ~69 × 20 × 1 mm (schatting, nameten) | ~€1,50 | Tinytronics |
 | Microfoon | M5Stack PDM Unit (SPM1423) | PDM (2 pinnen), Grove | ~1 mA | 24 × 24 mm | €5,45 | Tinytronics |
 | Versterker | DFRobot MAX98357 I2S 2,5 W | I2S (3 pinnen) | ~2 mA stand-by / piek ~0,8 A | klein | €9,08 | Tinytronics |
-| Speaker | 8 Ω 2 W met JST-PH | analoog | – | 37 × 18 × 10 (gemeten 2026-10-29) | €3,63 | Tinytronics |
+| Speaker | 8 Ω 2 W met JST-PH | analoog | – | 37 × 18 × 9, met lipjes 55 lang (gemeten 2026-11-01) | €3,63 | Tinytronics |
 | Opslag | Adafruit microSD-breakout (ADA-254) + SanDisk 32 GB | SPI (4 pinnen) | ~1 / ~80 mA bij schrijven | – | ~€8 + ~€10 | Kiwi / elders |
 | Led-kop | SK6812-ring, 8 leds | 1-draads (1 pin) | ~40 mA op 20 % | ~32 mm | €4,84 | Tinytronics |
 | ~~Symboolstrook~~ | ~~losse pixel-leds~~ **vervallen 2026-10-27** (besluit Sybolt) | – | – | – | – | – |

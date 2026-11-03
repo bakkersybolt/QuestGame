@@ -18,7 +18,7 @@ De testset is **besteld op 27-10-2026** bij Tinytronics en Kiwi Electronics, aan
 | 1 | Controller | DFRobot FireBeetle 2 ESP32-S3-U (005099) | – | ~45 mA | 60 × 25,4 mm | €23,60 | Tinytronics |
 | 2 | GPS | DFRobot Gravity GNSS L76K (005105) | I2C | ~30–40 mA | – | €20,27 | Tinytronics |
 | 3 | Versterker | DFRobot MAX98357 I2S 2,5 W (004604) | I2S | piek ~0,8 A | – | €9,08 | Tinytronics |
-| 4 | Speaker | Speakerset 8 Ω 2 W JST-PH (003415) | JST-PH | – | 37 × 18 × 10 (gemeten 2026-10-29) | €3,63 | Tinytronics |
+| 4 | Speaker | Speakerset 8 Ω 2 W JST-PH (003415) | JST-PH | – | 37 × 18 × 9, met lipjes 55 lang (gemeten 2026-11-01) | €3,63 | Tinytronics |
 | 5 | Microfoon | M5Stack PDM Unit SPM1423 (002997) | PDM, Grove | ~1 mA | 24 × 24 mm | €5,45 | Tinytronics |
 | 6 | ~~Draairing~~ | ~~Arduino Modulino Knob (007139)~~ **vervallen 2026-10-27**: past niet in Ø34; indien al besteld als reserve | I2C, Qwiic | – | 41 × 26 mm | €13,92 | Tinytronics |
 | 7 | Led-kop | SK6812-ring 8 leds zwart (002400) | 1-draads | ~40 mA | – | €4,84 | Tinytronics |
