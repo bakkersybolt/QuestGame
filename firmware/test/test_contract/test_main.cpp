@@ -149,6 +149,21 @@ static void test_parse_test_commands() {
                       parse("{\"v\":1,\"id\":\"s\",\"name\":\"test_speaker\",\"args\":{\"seconds\":0}}", cmd));
 }
 
+static void test_parse_test_gps() {
+    Command cmd;
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parse("{\"v\":1,\"id\":\"g\",\"name\":\"test_gps\"}", cmd));
+    TEST_ASSERT_EQUAL(TEST_GPS_MINUTES_DEFAULT, cmd.testMinutes);
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"g\",\"name\":\"test_gps\",\"args\":{\"minutes\":0}}", cmd));
+    TEST_ASSERT_EQUAL(0, cmd.testMinutes);
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"g\",\"name\":\"test_gps\",\"args\":{\"minutes\":60}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"g\",\"name\":\"test_gps\",\"args\":{\"minutes\":61}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"g\",\"name\":\"test_gps\",\"args\":{\"minutes\":-1}}", cmd));
+}
+
 static void test_parse_errors() {
     Command cmd;
     TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parse("{kapot", cmd));
@@ -189,6 +204,7 @@ int main() {
     RUN_TEST(test_components);
     RUN_TEST(test_telemetry_flags_and_nan);
     RUN_TEST(test_parse_test_commands);
+    RUN_TEST(test_parse_test_gps);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);
     return UNITY_END();

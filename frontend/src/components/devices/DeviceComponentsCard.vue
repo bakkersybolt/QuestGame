@@ -2,14 +2,26 @@
 /**
  * Onderdelen: every part of the controller with its state (from the `components` message) and its latest
  * measurement (telemetry, or live while Live runs). The led ring and the speaker cannot check themselves: they get a
- * test button that sends `test_led_ring` / `test_speaker`.
+ * test button that sends `test_led_ring` / `test_speaker`. The GPS has a satellite test for outside (`test_gps`,
+ * shown on the led ring); its result comes back as the detail of the part.
  */
-import { CircleCheck, CircleHelp, CircleMinus, CircleX, Lightbulb, TriangleAlert, Volume2 } from '@lucide/vue'
+import {
+  CircleCheck,
+  CircleHelp,
+  CircleMinus,
+  CircleX,
+  Lightbulb,
+  Satellite,
+  TriangleAlert,
+  Volume2,
+} from '@lucide/vue'
 import { computed } from 'vue'
 
 import { Button } from '@/components/ui/button'
 import { timeAgo } from '@/lib/time'
 import { COMPONENT_IDS, type ComponentId, type Components, type Measurement } from '@/types/device'
+
+type TestCommand = 'test_led_ring' | 'test_speaker' | 'test_gps'
 
 const props = defineProps<{
   components: Components | null | undefined
@@ -21,7 +33,7 @@ const props = defineProps<{
   busy: boolean
 }>()
 
-const emit = defineEmits<{ test: [command: 'test_led_ring' | 'test_speaker'] }>()
+const emit = defineEmits<{ test: [command: TestCommand] }>()
 
 interface Value {
   key: string
@@ -33,7 +45,7 @@ const number = (digits: number, unit: string) => (value: Measurement) =>
     ? `${value.toLocaleString('nl-NL', { maximumFractionDigits: digits, minimumFractionDigits: digits })} ${unit}`.trim()
     : String(value)
 
-const PARTS: Record<ComponentId, { label: string; values: Value[]; test?: 'test_led_ring' | 'test_speaker' }> = {
+const PARTS: Record<ComponentId, { label: string; values: Value[]; test?: TestCommand }> = {
   imu: {
     label: 'Beweging',
     values: [
@@ -49,7 +61,7 @@ const PARTS: Record<ComponentId, { label: string; values: Value[]; test?: 'test_
       { key: 'humidity', format: number(0, '%') },
     ],
   },
-  gps: { label: 'GPS', values: [{ key: 'gps_sats', format: number(0, 'satellieten') }] },
+  gps: { label: 'GPS', values: [{ key: 'gps_sats', format: number(0, 'satellieten') }], test: 'test_gps' },
   battery: {
     label: 'Batterij',
     values: [
@@ -73,7 +85,15 @@ const PARTS: Record<ComponentId, { label: string; values: Value[]; test?: 'test_
   button: { label: 'Duimknop', values: [{ key: 'button_pressed', format: (v) => (v ? 'ingedrukt' : 'los') }] },
 }
 
-const TEST_LABEL = { test_led_ring: 'Laten draaien', test_speaker: 'Toon afspelen' } as const
+const TEST_LABEL: Record<TestCommand, string> = {
+  test_led_ring: 'Laten draaien',
+  test_speaker: 'Toon afspelen',
+  test_gps: 'Satelliettest',
+}
+const TEST_ICON = { test_led_ring: Lightbulb, test_speaker: Volume2, test_gps: Satellite } as const
+const TEST_TITLE: Partial<Record<TestCommand, string>> = {
+  test_gps: 'Ga 15 minuten naar buiten: led 1 rood, een groene led per satelliet. De duimknop stopt de test.',
+}
 
 const STATES = {
   ok: { label: 'Werkt', icon: CircleCheck, class: 'bg-success/10 text-success' },
@@ -145,11 +165,7 @@ const counted = computed(() => COMPONENT_IDS.filter((id) => stateOf(id) !== 'dis
               {{ row.state.label }}
             </span>
           </div>
-          <p
-            v-if="row.values.length && !row.disabled"
-            class="text-sm"
-            :data-testid="`component-values-${row.id}`"
-          >
+          <p v-if="row.values.length && !row.disabled" class="text-sm" :data-testid="`component-values-${row.id}`">
             {{ row.values.join(' · ') }}
           </p>
           <p v-if="row.detail" class="text-muted-foreground text-xs">{{ row.detail }}</p>
@@ -159,11 +175,11 @@ const counted = computed(() => COMPONENT_IDS.filter((id) => stateOf(id) !== 'dis
             size="sm"
             class="self-start"
             :disabled="busy || !online"
-            :title="online ? undefined : 'De controller is niet verbonden'"
+            :title="online ? TEST_TITLE[row.test] : 'De controller is niet verbonden'"
             :data-testid="`component-test-${row.id}`"
             @click="emit('test', row.test)"
           >
-            <component :is="row.test === 'test_speaker' ? Volume2 : Lightbulb" aria-hidden="true" />
+            <component :is="TEST_ICON[row.test]" aria-hidden="true" />
             {{ TEST_LABEL[row.test] }}
           </Button>
         </li>

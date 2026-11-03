@@ -57,11 +57,12 @@ describe('DeviceComponentsCard', () => {
     expect(wrapper.find('[data-testid=component-values-gps]').exists()).toBe(false)
   })
 
-  it('emits the test commands of the led ring and the speaker', async () => {
+  it('emits the test commands of the led ring, the speaker and the GPS', async () => {
     const wrapper = render(makeComponents())
     await wrapper.get('[data-testid=component-test-led_ring]').trigger('click')
     await wrapper.get('[data-testid=component-test-speaker]').trigger('click')
-    expect(wrapper.emitted('test')).toEqual([['test_led_ring'], ['test_speaker']])
+    await wrapper.get('[data-testid=component-test-gps]').trigger('click')
+    expect(wrapper.emitted('test')).toEqual([['test_led_ring'], ['test_speaker'], ['test_gps']])
     expect(wrapper.find('[data-testid=component-test-imu]').exists()).toBe(false)
   })
 

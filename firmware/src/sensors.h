@@ -14,6 +14,9 @@ void begin();
 void maintain();
 /** Adds the last values (NaN when unknown) to `out`; returns the number added (at most `max`). */
 size_t measurements(contract::Measurement* out, size_t max);
+/** Used satellites of the last reading; 0 while searching or when the GPS does not work. */
+int gpsSatellites();
+bool gpsWorking();
 /** The values that change quickly (accel_g, heading_deg), for the live stream. */
 size_t liveMeasurements(contract::Measurement* out, size_t max);
 

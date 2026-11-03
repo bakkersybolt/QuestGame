@@ -11,13 +11,15 @@ namespace led_ring {
 
 namespace {
 
-constexpr uint8_t BRIGHTNESS = 51;  // 20 % of 255
+constexpr uint8_t BRIGHTNESS = 51;      // 20 % of 255
+constexpr uint8_t GPS_BRIGHTNESS = 102;  // 40 %: visible outside in daylight, below the cap of ~50 %
 constexpr int MAX_TEST_S = 10;
 constexpr unsigned long STEP_MS = 80;
 
 // Colour order GRB; if the colours come out wrong, the ring is GRBW (aansluitschema.md §7: check at first test)
 Adafruit_NeoPixel ring(pins::LED_RING_COUNT, pins::LED_RING, NEO_GRB + NEO_KHZ800);
 unsigned long testUntil = 0;
+bool gpsTest = false;
 unsigned long lastStep = 0;
 uint16_t step = 0;
 
@@ -45,6 +47,31 @@ void runTest(int seconds) {
     LOG_INFO("Led-ring test %d s", seconds);
 }
 
+void beginGpsTest() {
+    gpsTest = true;
+    ring.setBrightness(GPS_BRIGHTNESS);
+}
+
+void showGps(const gps_ring::Color* leds) {
+    if (!gpsTest || testUntil != 0) {
+        return;
+    }
+    ring.clear();
+    for (int i = 0; i < gps_ring::LEDS && i < pins::LED_RING_COUNT; i++) {
+        if (leds[i] == gps_ring::Color::Red) ring.setPixelColor(i, ring.Color(255, 0, 0));
+        if (leds[i] == gps_ring::Color::Green) ring.setPixelColor(i, ring.Color(0, 255, 0));
+    }
+    ring.show();
+}
+
+void endGpsTest() {
+    gpsTest = false;
+    ring.setBrightness(BRIGHTNESS);
+    if (testUntil == 0) {
+        off();
+    }
+}
+
 void maintain() {
     if (testUntil == 0) {
         return;
@@ -52,7 +79,7 @@ void maintain() {
     unsigned long now = millis();
     if (static_cast<long>(now - testUntil) >= 0) {
         testUntil = 0;
-        off();
+        off();  // a running satellite test paints again within half a second
         return;
     }
     if (now - lastStep < STEP_MS) {

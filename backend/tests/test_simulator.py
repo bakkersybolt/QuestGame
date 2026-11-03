@@ -62,6 +62,9 @@ async def test_simulator_acks_the_test_commands():
         ("test_led_ring", {"seconds": 5}, True),
         ("test_speaker", {}, True),
         ("test_speaker", {"seconds": 9}, False),
+        ("test_gps", {"minutes": 30}, True),
+        ("test_gps", {"minutes": 0}, True),
+        ("test_gps", {"minutes": 61}, False),
     ):
         raw = json.dumps({"v": 1, "id": name + str(ok), "name": name, "args": args}).encode()
         await simulator.handle_command(client, raw)

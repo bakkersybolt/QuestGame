@@ -8,7 +8,7 @@
 Creates the device through the API (or gives an existing one a new password), connects to the broker with
 its own account and then sends status, info, telemetry and logs, and answers commands with an ack.
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
-`test_led_ring` and `test_speaker` (a log line; the state of the part stays `unchecked`).
+`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change).
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
 there is no SD card; the keypad is turned off (KEYPAD_ENABLED=0).
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
@@ -180,6 +180,13 @@ class Simulator:
                     await self.log(client, "info", f"Led-ring test {args.seconds} s")
                 elif command.name == contract.CMD_TEST_SPEAKER:
                     await self.log(client, "info", f"Testtoon {args.seconds} s")
+                elif command.name == contract.CMD_TEST_GPS:
+                    text = (
+                        f"Satelliettest gestart: {args.minutes} min"
+                        if args.minutes
+                        else "Satelliettest gestopt"
+                    )
+                    await self.log(client, "info", text)
         if not ok:
             await self.log(client, "warn", f"Commando '{command.name}' geweigerd: {error}")
         # The ack goes out at once (a ping is only this ack); live starts right after it

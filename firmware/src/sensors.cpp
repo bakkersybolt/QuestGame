@@ -10,6 +10,7 @@
 #include <math.h>
 
 #include "components.h"
+#include "gps_test.h"
 #include "pins.h"
 #include "remote_log.h"
 
@@ -23,6 +24,7 @@ using components::State;
 constexpr unsigned long READ_MS = 2000;     // temperature, battery, steps
 constexpr unsigned long FAST_MS = 200;      // acceleration and heading (live)
 constexpr unsigned long GPS_MS = 5000;      // satellites
+constexpr unsigned long GPS_TEST_MS = 1000;  // satellites during the satellite test
 constexpr unsigned long RETRY_MS = 10000;   // look for missing parts again
 
 Adafruit_LSM6DS3TRC imu;
@@ -222,7 +224,8 @@ void maintain() {
     if (now - lastRetry >= RETRY_MS) {
         lastRetry = now;
         startMissing();
-        if (components::state(Id::Camera) != State::Unchecked) {
+        // The camera clock (20 MHz) disturbs the GPS: no camera check during the satellite test
+        if (components::state(Id::Camera) != State::Unchecked && !gps_test::active()) {
             checkCamera();
         }
     }
@@ -234,7 +237,7 @@ void maintain() {
         lastRead = now;
         readSlow();
     }
-    if (now - lastGps >= GPS_MS) {
+    if (now - lastGps >= (gps_test::active() ? GPS_TEST_MS : GPS_MS)) {
         lastGps = now;
         readGps();
     }
@@ -252,6 +255,14 @@ size_t measurements(contract::Measurement* out, size_t max) {
         if (n < max) out[n++] = item;
     }
     return n;
+}
+
+int gpsSatellites() {
+    return gpsOk && !isnan(gpsSats) ? static_cast<int>(gpsSats) : 0;
+}
+
+bool gpsWorking() {
+    return gpsOk;
 }
 
 size_t liveMeasurements(contract::Measurement* out, size_t max) {

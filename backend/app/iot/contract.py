@@ -114,6 +114,11 @@ TEST_SPEAKER_SECONDS_MIN = 1
 TEST_SPEAKER_SECONDS_MAX = 3
 TEST_SPEAKER_SECONDS_DEFAULT = 1
 
+CMD_TEST_GPS = "test_gps"
+TEST_GPS_MINUTES_MIN = 0  # 0 stops a running test
+TEST_GPS_MINUTES_MAX = 60
+TEST_GPS_MINUTES_DEFAULT = 15
+
 ERROR_UNKNOWN_COMMAND = "unknown_command"
 ERROR_INVALID_ARGS = "invalid_args"
 ERROR_UNSUPPORTED_VERSION = "unsupported_version"
@@ -245,6 +250,10 @@ class TestSpeakerArgs(BaseModel):
     )
 
 
+class TestGpsArgs(BaseModel):
+    minutes: int = Field(default=TEST_GPS_MINUTES_DEFAULT, ge=TEST_GPS_MINUTES_MIN, le=TEST_GPS_MINUTES_MAX)
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
@@ -252,4 +261,5 @@ COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_LIVE: LiveArgs,
     CMD_TEST_LED_RING: TestLedRingArgs,
     CMD_TEST_SPEAKER: TestSpeakerArgs,
+    CMD_TEST_GPS: TestGpsArgs,
 }
