@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockedApi } from '@/test/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
-import { makeDevice, makeInfoEvent, makeLiveEvent } from '@/test/fixtures/device'
+import { makeComponents, makeDevice, makeInfoEvent, makeLiveEvent } from '@/test/fixtures/device'
 import { mountView, settle } from '@/test/helpers'
 import type { Device } from '@/types/device'
 import DeviceDetailView from '@/views/devices/DeviceDetailView.vue'
@@ -26,10 +26,10 @@ vi.mock('@unovis/vue', async () => {
 const api = mockedApi()
 
 let DEVICE: Device = makeDevice({ device_id: 'kas', name: 'Kas' })
-const CONTRACT = {
-  version: 1,
-  commands: { blink: { properties: { times: { type: 'integer', minimum: 1, maximum: 20, default: 3 } } } },
+const CONTRACT_COMMANDS: Record<string, { properties: Record<string, unknown> }> = {
+  blink: { properties: { times: { type: 'integer', minimum: 1, maximum: 20, default: 3 } } },
 }
+const CONTRACT = { version: 1, commands: CONTRACT_COMMANDS }
 
 function mockGets(telemetry: unknown[] = []) {
   api.get.mockImplementation(async (url: string) => {
@@ -60,6 +60,39 @@ describe('DeviceDetailView', () => {
     FakeWebSocket.last.emit({ type: 'telemetry', device_id: 'ander', at: now(), uptime_ms: 2, data: { rssi: -10 } })
     await settle()
     expect(wrapper.get('[data-testid=measurement-rssi]').text()).toBe('-50')
+    wrapper.unmount()
+  })
+
+  it('shows the parts, updates them on a components event and fills them with live data', async () => {
+    mockGets([{ received_at: now(), uptime_ms: 1, data: { temp_c: 20.5 } }])
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.find('[data-testid=components-empty]').exists()).toBe(true)
+
+    FakeWebSocket.last.emit({ type: 'components', device_id: 'kas', at: now(), components: makeComponents() })
+    FakeWebSocket.last.emit(makeLiveEvent({ device_id: 'kas', data: { button_pressed: 1 } }))
+    await settle()
+    expect(wrapper.get('[data-testid=component-state-camera]').text()).toBe('Niet gevonden')
+    expect(wrapper.get('[data-testid=component-values-climate]').text()).toBe('20,5 °C')
+    expect(wrapper.get('[data-testid=component-values-button]').text()).toBe('ingedrukt')
+    wrapper.unmount()
+  })
+
+  it('sends test_speaker from the parts with the contract default', async () => {
+    DEVICE = makeDevice({ device_id: 'kas', name: 'Kas', components: makeComponents() })
+    CONTRACT_COMMANDS.test_speaker = {
+      properties: { seconds: { type: 'integer', minimum: 1, maximum: 3, default: 1 } },
+    }
+    mockGets()
+    api.post.mockResolvedValue({
+      data: { id: 's1', name: 'test_speaker', args: { seconds: 1 }, status: 'sent', error: null, created_at: now() },
+    })
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    await wrapper.get('[data-testid=component-test-speaker]').trigger('click')
+    await settle()
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/commands', { name: 'test_speaker', args: { seconds: 1 } })
+    delete CONTRACT_COMMANDS.test_speaker
     wrapper.unmount()
   })
 

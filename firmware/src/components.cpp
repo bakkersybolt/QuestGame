@@ -50,7 +50,7 @@ bool publish() {
     for (size_t i = 0; i < COUNT; i++) {
         items[i] = {IDS[i], stateName(entries[i].state), entries[i].detail};
     }
-    char payload[1024];
+    static char payload[1536];  // ~700 bytes normally, ~1.3 KB with 12 long explanations
     if (!contract::buildComponents(payload, sizeof(payload), items, COUNT)) {
         LOG_ERROR("components-bericht past niet in de buffer");
         return true;  // retrying does not help

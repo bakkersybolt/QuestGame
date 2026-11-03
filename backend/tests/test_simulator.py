@@ -1,11 +1,14 @@
-"""tools/simulate_device.py --clear-retained: empty retained status and info, with the own account."""
+"""tools/simulate_device.py: --clear-retained (own account), the parts and the test commands."""
 
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import simulate_device  # noqa: E402 - lives in tools/, found through the path above
+
+from app.iot import contract  # noqa: E402
 
 
 class FakeClient:
@@ -28,7 +31,7 @@ class FakeClient:
         self.published.append((topic, payload, qos, retain))
 
 
-async def test_clear_retained_publishes_empty_retained_status_and_info(monkeypatch):
+async def test_clear_retained_publishes_empty_retained_status_info_and_components(monkeypatch):
     FakeClient.instances.clear()
     monkeypatch.setattr(simulate_device.aiomqtt, "Client", FakeClient)
     creds = {"device_id": "sim-x", "mqtt_username": "sim-x", "mqtt_password": "pw"}
@@ -40,4 +43,29 @@ async def test_clear_retained_publishes_empty_retained_status_and_info(monkeypat
     assert client.published == [
         ("devices/sim-x/status", b"", 1, True),
         ("devices/sim-x/info", b"", 1, True),
+        ("devices/sim-x/components", b"", 1, True),
     ]
+
+
+def test_simulated_components_are_valid_and_complete():
+    message = contract.Components.model_validate_json(
+        simulate_device.payload(components=simulate_device.COMPONENTS)
+    )
+    assert list(message.components) == list(contract.COMPONENT_IDS)
+    assert {c.state for c in message.components.values()} <= set(contract.COMPONENT_STATES)
+
+
+async def test_simulator_acks_the_test_commands():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    for name, args, ok in (
+        ("test_led_ring", {"seconds": 5}, True),
+        ("test_speaker", {}, True),
+        ("test_speaker", {"seconds": 9}, False),
+    ):
+        raw = json.dumps({"v": 1, "id": name + str(ok), "name": name, "args": args}).encode()
+        await simulator.handle_command(client, raw)
+        ack = json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+        assert ack["ok"] is ok, name
+        if not ok:
+            assert ack["error"] == contract.ERROR_INVALID_ARGS

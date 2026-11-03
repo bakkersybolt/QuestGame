@@ -149,6 +149,13 @@ De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ES
 
 Begint pas als de hardware gekozen en binnen is.
 
+- [x] **22. Onderdelen zien** (gebouwd buiten de sprint, 2026-11-03, branch `feature/onderdelen-overzicht`): de beheerder ziet per onderdeel van de testset of het werkt, met de laatste meting, en test de led-ring en de speaker.
+  - Entiteiten: `devices.components`, `devices.components_at` (migratie 0005)
+  - Endpoints: `GET /devices/{id}` met `components`; het WebSocket-bericht `components`
+  - Schermen: #9 Apparaten, tab Overzicht (blok Onderdelen)
+  - Berichten: retained topic `components` (`ok`/`missing`/`error`/`unchecked` met `detail`), de sensorsleutels onder `measurements` in de telemetrie, commando's `test_led_ring` en `test_speaker`, foutcode `sensor_unavailable`
+  - Firmware 0.3.0: `pins.h` volgens `aansluitschema.md`; drivers voor IMU (met stappenteller), kompas, SHT41, GPS (satellieten), MAX17048 (eigen I2C-bus), microfoonniveau, speaker, led-ring, microSD (alleen detectie), knop en keypad; de camera wordt alleen aangesproken. Plak 19–21 bouwen hierop verder: de drivers staan er, wat ontbreekt is de opname op 50 Hz, de indeling van de activiteit en het log van een rondje.
+
 - [ ] **19. Kalibratie:** de beheerder neemt ruwe beweging op met een label en downloadt die als CSV, om de drempels voor rennen af te stellen.
   - Entiteiten: `raw_recordings`
   - Endpoints: `POST`/`GET /devices/{device_id}/recordings` (met `?format=csv`)

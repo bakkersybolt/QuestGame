@@ -3,7 +3,7 @@
  * (`backend/app/schemas/device.py`, `backend/app/iot/handlers.py`) and `info_payload`/`live_payload` in
  * `backend/tests/factories.py`: a FireBeetle that started normally and streams heap, PSRAM, RSSI and chip temperature.
  */
-import type { Device, DeviceCommand, InfoEvent, LiveEvent } from '@/types'
+import type { Components, Device, DeviceCommand, InfoEvent, LiveEvent } from '@/types'
 
 /** A time in a REST response (Pydantic writes UTC with `Z`). */
 export const AT = '2026-10-29T12:00:00Z'
@@ -20,7 +20,28 @@ export function makeDevice(overrides: Partial<Device> = {}): Device {
     board: 'firebeetle2-esp32s3',
     ip: '192.168.1.42',
     reset_reason: 'power_on',
+    components: null,
+    components_at: null,
     created_at: AT,
+    ...overrides,
+  }
+}
+
+/** The parts as the test set reported them on 2026-11-03 (`components_payload` in `backend/tests/factories.py`). */
+export function makeComponents(overrides: Components = {}): Components {
+  return {
+    imu: { state: 'ok', detail: 'LSM6DS3TR-C' },
+    compass: { state: 'ok', detail: 'LIS3MDL' },
+    climate: { state: 'ok', detail: 'SHT41' },
+    gps: { state: 'ok', detail: 'L76K' },
+    battery: { state: 'ok', detail: 'MAX17048' },
+    camera: { state: 'missing', detail: 'geen antwoord op 0x30 (flex-kabel?)' },
+    storage: { state: 'missing', detail: 'geen kaart (of breakout niet gevonden)' },
+    microphone: { state: 'ok', detail: 'SPM1423' },
+    speaker: { state: 'unchecked', detail: 'test met test_speaker' },
+    led_ring: { state: 'unchecked', detail: 'test met test_led_ring' },
+    keypad: { state: 'unchecked', detail: null },
+    button: { state: 'ok', detail: null },
     ...overrides,
   }
 }

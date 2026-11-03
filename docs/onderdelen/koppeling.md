@@ -1,14 +1,14 @@
 ---
 onderwerp: Koppeling met de hardware
 categorie: onderdeel
-trefwoorden: [hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket]
+trefwoorden: [hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
 code:
   - contract/messages.json
   - backend/app/iot/
   - backend/app/api/v1/endpoints/devices.py
   - mosquitto/
   - tools/
-bijgewerkt: sprint-4
+bijgewerkt: onderdelen-overzicht
 ---
 
 # Koppeling met de hardware
@@ -25,7 +25,7 @@ De ESP32's en de backend praten alleen via de MQTT-broker Mosquitto, volgens het
 | 4 | De backend leest alle apparaattopics, slaat metingen, `info` en acks op en stuurt elk bericht live naar de frontend | `app/iot/handlers.py`, WebSocket `/api/v1/devices/stream` |
 | 5 | Een commando gaat via `POST /api/v1/devices/<id>/commands` naar `devices/<id>/cmd`; het apparaat antwoordt met een ack | `endpoints/devices.py`, `firmware/src/commands.cpp` |
 
-Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|cmd>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
+Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
 
 ## Commando's en wat de backend bewaart
 
@@ -37,6 +37,10 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|cmd>`. Elk beri
 | `ping` (geen args) | het apparaat acked meteen; `latency_ms` in `GET /devices/<id>/commands` = `acked_at - created_at` |
 | `live` (`seconds` 0–300, standaard 60, `0` stopt; `rate_hz` 1–10, standaard 5) | buiten de grenzen: 422; het apparaat stopt zelf na `seconds` |
 | `blink` (`times` 1–20) | doorsturen naar het apparaat |
+| `components` (retained) | `components` en `components_at` van het apparaat vervangen door het laatste bericht, doorsturen als event `{type: "components", components}` |
+| `test_led_ring` (`seconds` 1–10), `test_speaker` (`seconds` 1–3) | doorsturen; start de speaker niet, dan `sensor_unavailable` |
+
+De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 
 Na elke (her)verbinding met de broker vult de backend de rol van elk bestaand apparaat aan met de rechten voor alle topics uit het contract (`sync_device_roles` in `app/iot/service.py`). Zo mag een apparaat dat vóór een nieuw topic is aangemaakt, er ook op publiceren.
 
@@ -55,7 +59,7 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 ## Beheer en valkuilen
 
 - Het wachtwoord van een apparaat wordt één keer getoond. Kwijt: **Nieuw wachtwoord** in de app en het apparaat opnieuw instellen. Het oude wachtwoord werkt meteen niet meer: tot het nieuwe instellen blijft het apparaat offline.
-- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent `blink`, `ping` en `live`; met `--rollback` meldt hij `reset_reason: ota_rollback`. Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status` en `info` op de broker), dan verwijderen in de app.
+- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent `blink`, `ping`, `live` en de twee testcommando's, en meldt de onderdelen zoals de testset op 2026-11-03 (camera en microSD niet gevonden); met `--rollback` meldt hij `reset_reason: ota_rollback`. Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status`, `info` en `components` op de broker), dan verwijderen in de app.
 - Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd.
 - Problemen oplossen: zie [beheer.md](../beheer.md#problemen).
 

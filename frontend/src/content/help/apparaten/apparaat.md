@@ -9,7 +9,7 @@ updated: sprint-4
 
 ## Wat is het
 
-Dit scherm toont één apparaat in twee tabs. **Overzicht**: wat de controller nu is, de laatste meting, de logs die hij nu stuurt en de commando's die je hem kunt geven. **Live**: metingen van een paar keer per seconde en een ping.
+Dit scherm toont één apparaat in twee tabs. **Overzicht**: wat de controller nu is, zijn onderdelen, de laatste meting, de logs die hij nu stuurt en de commando's die je hem kunt geven. **Live**: metingen van een paar keer per seconde en een ping.
 
 ## Zo doe je het
 
@@ -24,4 +24,4 @@ Dit scherm toont één apparaat in twee tabs. **Overzicht**: wat de controller n
 - **Nieuw wachtwoord** vraagt eerst of je het zeker weet. Kies je **Nieuw wachtwoord maken**, dan werkt het oude meteen niet meer en is het apparaat **Offline** tot je het opnieuw instelt via USB.
 - Staat bij **Opstartreden** **Onbekend** nadat het apparaat op de computer was aangesloten, dan is dat normaal.
 - **Verwijderen** wist het apparaat met al zijn metingen. Dat kun je niet ongedaan maken.
-- Zie ook: [Live meekijken en bijwerken](live-en-bijwerken.md)
+- Zie ook: [Onderdelen van de controller](onderdelen.md), [Live meekijken en bijwerken](live-en-bijwerken.md)

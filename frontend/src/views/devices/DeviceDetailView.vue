@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Apparaat: one device in two tabs. Overzicht: what the controller is now, its latest measurement, logs, commands and
- * broker account. Live: live measurements and ping (`LivePanel`). The active tab is in the query (`?tab=live`).
+ * Apparaat: one device in two tabs. Overzicht: what the controller is now, its parts (Onderdelen), its latest
+ * measurement, logs, commands and broker account. Live: live measurements and ping (`LivePanel`). The active tab is in the query (`?tab=live`).
  */
 import { ArrowLeft, Info, KeyRound, Send, Trash2 } from '@lucide/vue'
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
@@ -10,6 +10,7 @@ import { toast } from 'vue-sonner'
 
 import FormAlert from '@/components/common/FormAlert.vue'
 import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
+import DeviceComponentsCard from '@/components/devices/DeviceComponentsCard.vue'
 import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
 import DeviceStatusBadge from '@/components/devices/DeviceStatusBadge.vue'
 import LivePanel from '@/components/devices/LivePanel.vue'
@@ -48,6 +49,7 @@ import type {
   DeviceCredentials,
   DeviceEvent,
   LogLevel,
+  Measurement,
   TelemetryPoint,
 } from '@/types/device'
 
@@ -73,6 +75,8 @@ const LIVE_COMMANDS = new Set(['live', 'ping'])
 
 const device = ref<Device | null>(null)
 const latest = ref<TelemetryPoint | null>(null)
+/** Latest value per key for Onderdelen: telemetry, overwritten by live data (a few times per second during Live). */
+const partData = ref<Record<string, Measurement>>({})
 const commands = ref<DeviceCommand[]>([])
 const contract = ref<Contract | null>(null)
 const logs = ref<{ at: string; level: LogLevel; msg: string }[]>([])
@@ -114,6 +118,7 @@ async function load(): Promise<void> {
     ])
     device.value = d
     latest.value = telemetry[0] ?? null
+    partData.value = { ...(telemetry[0]?.data ?? {}) }
     commands.value = cmds
     contract.value = c
     for (const name of Object.keys(c.commands)) {
@@ -134,6 +139,7 @@ function onEvent(event: DeviceEvent): void {
   switch (event.type) {
     case 'telemetry':
       latest.value = { received_at: event.at, uptime_ms: event.uptime_ms, data: event.data }
+      partData.value = { ...partData.value, ...event.data }
       d.online = true
       d.last_seen_at = event.at
       break
@@ -148,7 +154,12 @@ function onEvent(event: DeviceEvent): void {
       if (event.ip !== undefined) d.ip = event.ip
       if (event.reset_reason !== undefined) d.reset_reason = event.reset_reason
       break
+    case 'components':
+      d.components = event.components
+      d.components_at = event.at
+      break
     case 'live':
+      partData.value = { ...partData.value, ...event.data }
       d.online = true
       d.last_seen_at = event.at
       break
@@ -262,6 +273,15 @@ onMounted(load)
 
         <TabsContent value="overview" class="flex flex-col gap-6" data-testid="tab-content-overview">
           <DeviceInfoCard :device="device" />
+
+          <DeviceComponentsCard
+            :components="device.components"
+            :components-at="device.components_at"
+            :data="partData"
+            :online="device.online"
+            :busy="busy !== null"
+            @test="send"
+          />
 
           <div class="grid gap-6 md:grid-cols-2">
             <section class="bg-card flex flex-col gap-3 rounded-xl border p-4" data-testid="telemetry">
