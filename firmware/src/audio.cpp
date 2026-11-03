@@ -1,6 +1,7 @@
 #include "audio.h"
 
 #include <Arduino.h>
+#include <driver/gpio.h>
 #include <driver/i2s.h>
 #include <math.h>
 
@@ -80,16 +81,30 @@ struct Channel {
  * Grove wires are easy to swap, so the caller tries both pin orders and picks the channel that moves.
  * With the pins swapped the microphone gets no clock and keeps its output off: trying is harmless.
  */
-bool probeMic(int clk, int data, Channel& left, Channel& right) {
+/** Counts level changes on a pin over ~2 ms: a running clock or a talking microphone changes thousands of times. */
+int countToggles(int pin) {
+    int toggles = 0;
+    int last = gpio_get_level(static_cast<gpio_num_t>(pin));
+    for (int i = 0; i < 4000; i++) {
+        int level = gpio_get_level(static_cast<gpio_num_t>(pin));
+        if (level != last) toggles++;
+        last = level;
+    }
+    return toggles;
+}
+
+bool probeMic(int clk, int data, Channel& left, Channel& right, int& clkToggles, int& dataToggles) {
     if (!installMic(clk, data, I2S_CHANNEL_FMT_RIGHT_LEFT)) {
         return false;
     }
     int16_t buf[512];
     size_t bytes = 0;
     unsigned long start = millis();
-    while (millis() - start < 200) {
+    while (millis() - start < 300) {
         if (i2s_read(MIC_PORT, buf, sizeof(buf), &bytes, pdMS_TO_TICKS(50)) != ESP_OK) break;
-        if (millis() - start < 50) continue;  // the microphone wakes up after the clock starts
+        // Skip the start: the microphone wakes up after the clock starts, and the PDM filter settles meanwhile
+        // (its settling looks like sound and made a dead microphone look alive)
+        if (millis() - start < 100) continue;
         for (size_t i = 0; i + 1 < bytes / sizeof(int16_t); i += 2) {
             // Which slot is "left" differs per chip; only the pair matters here
             Channel* ch[2] = {&left, &right};
@@ -100,6 +115,10 @@ bool probeMic(int clk, int data, Channel& left, Channel& right) {
             }
         }
     }
+    // Read the pins themselves while the clock runs: tells "no clock" apart from "microphone does not answer"
+    gpio_set_direction(static_cast<gpio_num_t>(clk), GPIO_MODE_INPUT_OUTPUT);  // keeps the I2S signal on the pin
+    clkToggles = countToggles(clk);
+    dataToggles = countToggles(data);
     i2s_driver_uninstall(MIC_PORT);
     return true;
 }
@@ -110,18 +129,22 @@ bool startMic() {
         int data;
     };
     const Try tries[] = {{pins::PDM_CLK, pins::PDM_DATA}, {pins::PDM_DATA, pins::PDM_CLK}};
-    char seen[2][24] = {"", ""};
+    char seen[2][32] = {"", ""};
     for (size_t t = 0; t < 2; t++) {
         Channel left, right;
-        if (!probeMic(tries[t].clk, tries[t].data, left, right)) {
+        int clkToggles = 0, dataToggles = 0;
+        if (!probeMic(tries[t].clk, tries[t].data, left, right, clkToggles, dataToggles)) {
             components::set(Id::Microphone, State::Error, "I2S0 (PDM) start niet");
             return false;
         }
         char l[12], r[12];
         left.describe(l, sizeof(l), 'L');
         right.describe(r, sizeof(r), 'R');
-        snprintf(seen[t], sizeof(seen[t]), "%d/%d %s %s", tries[t].clk, tries[t].data, l, r);
-        LOG_INFO("Microfoon proef CLK %d DATA %d: %s %s", tries[t].clk, tries[t].data, l, r);
+        // k = changes on the clock pin, d = on the data pin (over ~2 ms)
+        snprintf(seen[t], sizeof(seen[t]), "%d/%d %s k%d d%d", tries[t].clk, tries[t].data,
+                 left.min == right.min && left.max == right.max ? l + 1 : l, clkToggles, dataToggles);
+        LOG_INFO("Microfoon proef CLK %d DATA %d: %s %s, klok %d, data %d wisselingen", tries[t].clk, tries[t].data,
+                 l, r, clkToggles, dataToggles);
         if (!left.moves() && !right.moves()) {
             continue;
         }
