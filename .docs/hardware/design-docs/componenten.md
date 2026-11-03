@@ -1,5 +1,5 @@
 ---
-bijgewerkt: 2026-10-27
+bijgewerkt: 2026-11-03
 eisen: [HW-01, HW-02, HW-03, HW-04, HW-05, HW-06, HW-07, HW-08, HW-09, HW-10, HW-11, HW-12, HW-14]
 besluiten:
   - .docs/hardware/brainstorm/hardware-stack/besluit.md
@@ -18,10 +18,10 @@ Het hart is een **ESP32-S3 met 16 MB flash en 8 MB PSRAM**. Alle sensoren hangen
 | Controller | DFRobot FireBeetle 2 ESP32-S3-U (N16R8, camera-FPC, lader 1 A) | – | ~45 mA (wifi uit), ~110 mA wifi | 60 × 25,4 mm | €23,60 | Tinytronics |
 | Camera | OV2640, 24-pin, 75 mm-flex; **ook lichtmeter** (sinds 2026-10-27) | DVP (FPC) + SCCB 0x30 | 0 / ~60–100 mA als lichtmeter / ~100–300 mA bij foto | lens ~8 mm | al in huis | – |
 | Beweging + kompas | Adafruit LSM6DS3TR-C + LIS3MDL (ADA-5543), met stappenteller | I2C 0x6A + 0x1C, Qwiic | ~1 mA | ~25 × 25 mm | €21,77 | Kiwi |
-| GPS | DFRobot Gravity GNSS L76K, antenne aan kabel | I2C 0x10 (Gravity) | ~30–40 mA | bordje + patch-antenne | €20,27 | Tinytronics |
+| GPS | DFRobot Gravity GNSS L76K, antenne aan kabel | I2C 0x20 (Gravity) | ~30–40 mA | bordje + patch-antenne | €20,27 | Tinytronics |
 | ~~Licht/UV~~ | ~~Adafruit LTR390 (ADA-4831)~~ **vervallen 2026-10-27**: de camera meet het licht | ~~I2C 0x53~~ | – | – | – | – |
 | Temp/vocht | Adafruit SHT41 (ADA-5776) | I2C 0x44, Qwiic | <0,1 mA | 25 × 18 mm | €6,40 | Kiwi |
-| Batterijmeter | Adafruit MAX17048 (ADA-5580) | I2C 0x36, Qwiic; JST-PH in/uit | <0,1 mA | 25 × 18 mm | €6,88 | Kiwi |
+| Batterijmeter | Adafruit MAX17048 (ADA-5580) | I2C 0x36 op eigen bus B, Qwiic; JST-PH in/uit | <0,1 mA | 25 × 18 mm | €6,88 | Kiwi |
 | ~~Draairing~~ | ~~Arduino Modulino Knob~~ **vervallen 2026-10-27**: past niet in Ø34 | ~~I2C 0x76~~ | – | – | – | – |
 | Keypad | 1x4-membraankeypad (Tinytronics SKU 001341) | weerstandsladder op 1 ADC-pin (alternatief 4 GPIO + GND) | ~0 | ~69 × 20 × 1 mm (schatting, nameten) | ~€1,50 | Tinytronics |
 | Microfoon | M5Stack PDM Unit (SPM1423) | PDM (2 pinnen), Grove | ~1 mA | 24 × 24 mm | €5,45 | Tinytronics |
@@ -54,8 +54,8 @@ Het hart is een **ESP32-S3 met 16 MB flash en 8 MB PSRAM**. Alle sensoren hangen
   - GPS-antenne niet achter de led-ring of onder de camera-flex; geen batterij of metaal erboven; beugels om de kop zonder metaal.
 
 ## Voor de implementatie
-- **Pinnen FireBeetle (testset):** camera 14 (incl. I2C), PDM-mic 2, I2S-versterker 3, microSD 4, leds 1, duimknop 1, keypad 1 (ADC, weerstandsladder) = 12 van ~12 vrij. Geen reserve meer; 4 losse GPIO's voor het keypad passen niet.
-- **I2C-adressen:** 0x10 GPS · 0x1C kompas · 0x30 camera · 0x36 batterijmeter · 0x44 temp/vocht · 0x6A beweging. (0x53 en 0x76 vrij sinds 2026-10-27.)
+- **Pinnen en adressen:** leidend is [`aansluitschema.md`](aansluitschema.md) (2026-11-03). Reserve: GPIO 38 en 21.
+- **I2C-adressen:** bus A (GPIO 1/2): 0x1C kompas · 0x20 GPS · 0x30 camera · 0x36 AXP313A (alleen bord V1.1) · 0x44 temp/vocht · 0x6A beweging. Bus B (GPIO 43/44): 0x36 batterijmeter. Zie [`aansluitschema.md`](aansluitschema.md).
 - **Stroombudget:** ~160 mA gemiddeld → ~18 uur op 3500 mAh; laden ~4 uur. Zie de berekening in [`behuizing-basis`](../brainstorm/behuizing-basis/besluit.md).
 - **Camera als lichtmeter:** helderheid uit de automatische belichting (sluitertijd + versterking); kort aan (~1 s per 10 s), niet tegelijk met een GPS-meting. Zie [`buiten-score-zonder-uv`](../../open-vragen/buiten-score-zonder-uv.md).
 - **Keypad:** weerstandsladder op 1 ADC-pin; de firmware herkent één knop tegelijk.

@@ -1,5 +1,5 @@
 ---
-bijgewerkt: 2026-10-27
+bijgewerkt: 2026-11-03
 eisen: [HW-01, HW-03, HW-05, HW-08, HW-09, HW-10, HW-11, HW-12, HW-14]
 besluiten:
   - .docs/hardware/brainstorm/hardware-stack/besluit.md
@@ -36,7 +36,7 @@ Elke kabel vanaf de controller begint met een **female Dupont-stekker** op de pi
 - Eenmalig solderen: pinheaders op FireBeetle en microSD, draadjes aan de led-ring, weerstandsladder voor het keypad, schakelaar en stekker aan de batterijhouder.
 
 ## Voor de implementatie
-- Pinnummers worden gekozen bij het opbouwen en daarna hier ingevuld (functies: PDM 2, I2S 3, SPI 4, leds 1, knop 1, keypad 1 ADC).
+- Pinnummers, bussen en adressen staan in [`aansluitschema.md`](aansluitschema.md) (2026-11-03). De MAX17048 hangt niet aan het eind van de Qwiic-keten maar op een eigen I2C-bus (GPIO 43/44); de GPS zit aan het eind van de keten op bus A.
 
 ## Nog open
 - **Polariteit:** JST-PH-stekkers verschillen per merk; controleren voor het inpluggen.
