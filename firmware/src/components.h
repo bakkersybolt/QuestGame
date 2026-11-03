@@ -8,7 +8,7 @@ namespace components {
 // Same order as component_ids in contract/messages.json
 enum class Id { Imu, Compass, Climate, Gps, Battery, Camera, Storage, Microphone, Speaker, LedRing, Keypad, Button, Count };
 
-enum class State { Ok, Missing, Error, Unchecked };
+enum class State { Ok, Missing, Error, Unchecked, Disabled };
 
 /** Sets the state with an optional explanation (copied, max 63 chars); a real change is published soon. */
 void set(Id id, State state, const char* detail = nullptr);

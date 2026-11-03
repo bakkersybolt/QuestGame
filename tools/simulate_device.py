@@ -10,7 +10,7 @@ its own account and then sends status, info, telemetry and logs, and answers com
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
 `test_led_ring` and `test_speaker` (a log line; the state of the part stays `unchecked`).
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
-there is no SD card.
+there is no SD card; the keypad is turned off (KEYPAD_ENABLED=0).
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
 """
 
@@ -40,7 +40,7 @@ COMPONENTS: dict[str, dict[str, str]] = {
     "microphone": {"state": "ok", "detail": "SPM1423"},
     "speaker": {"state": "unchecked", "detail": "test met test_speaker"},
     "led_ring": {"state": "unchecked", "detail": "test met test_led_ring"},
-    "keypad": {"state": "unchecked", "detail": "druk een keer op een toets"},
+    "keypad": {"state": "disabled", "detail": "uitgezet (KEYPAD_ENABLED=0)"},
     "button": {"state": "unchecked", "detail": "druk een keer op de knop"},
 }
 assert list(COMPONENTS) == list(contract.COMPONENT_IDS)
@@ -109,8 +109,6 @@ class Simulator:
                 "accel_g": round(random.uniform(0.97, 1.05), 3),
                 "heading_deg": round(random.uniform(0, 360), 1),
                 "mic_db": round(random.uniform(-70, -45), 1),
-                "keypad_key": 0,
-                "keypad_mv": random.randint(3250, 3300),
                 "button_pressed": False,
             }
             await client.publish(
@@ -143,7 +141,6 @@ class Simulator:
                 "accel_g": round(random.uniform(0.95, 1.1), 3),
                 "heading_deg": round(random.uniform(0, 360), 1),
                 "mic_db": round(random.uniform(-70, -45), 1),
-                "keypad_key": 0,
                 "button_pressed": 0,
             }
             await client.publish(

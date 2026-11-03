@@ -13,7 +13,7 @@ Onder **Onderdelen** op het tabblad **Overzicht** van een apparaat zie je elk on
 
 ## Zo doe je het
 
-1. Kijk naar het label bij elk onderdeel: **Werkt**, **Niet gevonden**, **Fout** of **Nog testen**.
+1. Kijk naar het label bij elk onderdeel: **Werkt**, **Niet gevonden**, **Fout**, **Nog testen** of **Uitgezet**. Een onderdeel dat **Uitgezet** is, staat uit in de firmware en telt niet mee.
 2. Bij **Niet gevonden** of **Fout** staat eronder wat de controller zag, bijvoorbeeld "geen antwoord op 0x30". Controleer dan de kabel van dat onderdeel.
 3. De speaker en de led-ring kunnen zichzelf niet controleren. Kies **Toon afspelen** of **Laten draaien** en luister of kijk of ze het doen.
 4. Druk een keer op de duimknop en op een toets van het keypad. Daarna staan ze op **Werkt**.

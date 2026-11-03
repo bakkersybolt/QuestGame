@@ -31,7 +31,8 @@
     "ok": "gevonden en werkt",
     "missing": "niet gevonden: niet aangesloten of geen antwoord",
     "error": "gevonden, maar starten of meten mislukt",
-    "unchecked": "kan zichzelf niet controleren (uitvoer of knop); test met een commando of door te drukken"
+    "unchecked": "kan zichzelf niet controleren (uitvoer of knop); test met een commando of door te drukken",
+    "disabled": "uitgezet in de firmware (bouwvlag); wordt niet gemeten"
   },
   "measurements": {
     "temp_c": "°C, climate (SHT41)",

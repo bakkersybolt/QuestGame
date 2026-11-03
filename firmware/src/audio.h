@@ -6,7 +6,8 @@
 
 // Microphone (PDM on I2S0, the only port with PDM RX on the S3) and speaker (MAX98357 on I2S1, 16 bit).
 // The microphone gives a sound level per second (mic_db, dBFS); a signal that never changes means no
-// microphone (or CLK and DATA swapped). The speaker cannot check itself: test it with `test_speaker`.
+// microphone. At start (and every 30 s while silent) it tries both wire orders and both channels, and reports
+// what it saw. The speaker cannot check itself: test it with `test_speaker`.
 // Without new samples the I2S driver sends zeros: silence (the amplifier has no shutdown pin connected).
 namespace audio {
 

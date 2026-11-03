@@ -41,6 +41,7 @@ constexpr const char* COMP_STATE_OK = "ok";                // found and working
 constexpr const char* COMP_STATE_MISSING = "missing";      // not found
 constexpr const char* COMP_STATE_ERROR = "error";          // found, but starting or measuring failed
 constexpr const char* COMP_STATE_UNCHECKED = "unchecked";  // cannot check itself (output or button)
+constexpr const char* COMP_STATE_DISABLED = "disabled";    // turned off in the firmware (build flag)
 
 // Telemetry keys of the parts, in the order of measurements
 constexpr const char* MEASURE_TEMP_C = "temp_c";
