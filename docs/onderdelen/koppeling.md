@@ -39,6 +39,7 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd>
 | `blink` (`times` 1–20) | doorsturen naar het apparaat |
 | `components` (retained) | `components` en `components_at` van het apparaat vervangen door het laatste bericht, doorsturen als event `{type: "components", components}` |
 | `test_led_ring` (`seconds` 1–10), `test_speaker` (`seconds` 1–3) | doorsturen; start de speaker niet, dan `sensor_unavailable` |
+| `test_gps` (`minutes` 0–60, standaard 15, `0` stopt) | doorsturen; de uitslag komt later in `components` (`detail` van `gps`) |
 
 De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 

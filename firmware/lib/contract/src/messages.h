@@ -53,6 +53,7 @@ struct Command {
     int liveSeconds;  // 0 = stop
     int liveRateHz;
     int testSeconds;  // test_led_ring, test_speaker
+    int testMinutes;  // test_gps (0 = stop)
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };

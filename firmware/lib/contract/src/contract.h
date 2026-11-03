@@ -78,6 +78,10 @@ constexpr const char* CMD_TEST_SPEAKER = "test_speaker";
 constexpr int TEST_SPEAKER_SECONDS_MIN = 1;
 constexpr int TEST_SPEAKER_SECONDS_MAX = 3;
 constexpr int TEST_SPEAKER_SECONDS_DEFAULT = 1;
+constexpr const char* CMD_TEST_GPS = "test_gps";
+constexpr int TEST_GPS_MINUTES_MIN = 0;  // 0 stops a running test
+constexpr int TEST_GPS_MINUTES_MAX = 60;
+constexpr int TEST_GPS_MINUTES_DEFAULT = 15;
 
 // Error codes in an ack
 constexpr const char* ERROR_UNKNOWN_COMMAND = "unknown_command";

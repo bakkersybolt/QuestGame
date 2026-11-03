@@ -10,7 +10,7 @@
 //   components        state of every part    pins.h            pins and I2C addresses (aansluitschema.md)
 //   sensors           I2C sensors + camera   inputs            thumb button and keypad
 //   audio             microphone + speaker   led_ring          SK6812 ring
-//   storage           microSD
+//   storage           microSD                gps_test          satellite test on the led ring
 #include <Arduino.h>
 
 #include "audio.h"
@@ -20,6 +20,7 @@
 #include "commands.h"
 #include "components.h"
 #include "config_store.h"
+#include "gps_test.h"
 #include "inputs.h"
 #include "led_ring.h"
 #include "live_stream.h"
@@ -109,7 +110,14 @@ void loop() {
     serial_console::maintain(config);
     status_led::update();
     sensors::maintain();
-    inputChanged |= inputs::maintain();
+    bool pressedBefore = inputs::buttonPressed();
+    if (inputs::maintain()) {
+        inputChanged = true;
+        if (!pressedBefore && inputs::buttonPressed() && gps_test::active()) {
+            gps_test::stop("duimknop");
+        }
+    }
+    gps_test::maintain();
     audio::maintain();
     led_ring::maintain();
     storage::maintain();

@@ -23,7 +23,7 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `wifi_link` | Wifi, opnieuw verbinden met oplopende pauze |
 | `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
-| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
+| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
 | `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |
 | `time_sync` | Klok via NTP (`pool.ntp.org`, Nederlandse tijd) |
 | `ota_link` | Bijwerken via wifi (ArduinoOTA) en de enige plek die mDNS start |
@@ -36,8 +36,9 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10; staat uit tot `KEYPAD_ENABLED=1` in `platformio.ini`); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
 | `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`: probeert bij het starten beide draadvolgordes en beide kanalen, en elke 30 s opnieuw zolang hij stil is; speaker (I2S1) met testtoon, hooguit 3 s en zacht |
 | `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; uit behalve tijdens een test |
+| `gps_test` | Satelliettest voor buiten (`test_gps`, 1–60 min, ook zonder wifi): led 1 rood, een groene led per satelliet (hooguit 7, 40 % helderheid), knippert rood zonder GPS; stopt na de tijd of met de duimknop. Geen camera-controle tijdens de test (de klok stoort de GPS). Uitslag in `detail` van `gps`; patroon en tekst in `lib/gps_test` (native getest) |
 | `storage` | microSD (SPI): alleen of er een kaart is; zonder kaart elke 30 s opnieuw |
-| `lib/contract`, `lib/provisioning`, `lib/inputs` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
+| `lib/contract`, `lib/provisioning`, `lib/inputs`, `lib/gps_test` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
 
 ## Bouwen en flashen
 

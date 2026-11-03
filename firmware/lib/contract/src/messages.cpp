@@ -170,6 +170,14 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
         out.testSeconds = seconds;
         return ParseResult::Ok;
     }
+    if (strcmp(out.name, CMD_TEST_GPS) == 0) {
+        int minutes = args["minutes"] | TEST_GPS_MINUTES_DEFAULT;
+        if (minutes < TEST_GPS_MINUTES_MIN || minutes > TEST_GPS_MINUTES_MAX) {
+            return ParseResult::InvalidArgs;
+        }
+        out.testMinutes = minutes;
+        return ParseResult::Ok;
+    }
     return ParseResult::UnknownCommand;
 }
 

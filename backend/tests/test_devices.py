@@ -307,6 +307,10 @@ async def test_invalid_components_are_ignored(client, db, iot):
         ("test_speaker", {"seconds": 3}, 202),
         ("test_speaker", {"seconds": 4}, 422),
         ("test_speaker", {"seconds": 0}, 422),
+        ("test_gps", {}, 202),
+        ("test_gps", {"minutes": 0}, 202),
+        ("test_gps", {"minutes": 60}, 202),
+        ("test_gps", {"minutes": 61}, 422),
     ],
 )
 async def test_component_test_commands(client, iot, name, args, status):
