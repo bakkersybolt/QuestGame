@@ -1,0 +1,20 @@
+#pragma once
+
+#include <stddef.h>
+
+#include "messages.h"
+
+// The I2C sensors (aansluitschema.md §2): IMU with step counter, compass, temperature/humidity, GPS (bus A) and
+// the battery meter (bus B), plus a check whether the camera answers on SCCB. Each part sets its state in
+// `components`; a part that is missing is looked for again every 10 s, so plugging it in later works.
+// Reading is short (a few ms per sensor) and paced in maintain(): no blocking waits.
+namespace sensors {
+
+void begin();
+void maintain();
+/** Adds the last values (NaN when unknown) to `out`; returns the number added (at most `max`). */
+size_t measurements(contract::Measurement* out, size_t max);
+/** The values that change quickly (accel_g, heading_deg), for the live stream. */
+size_t liveMeasurements(contract::Measurement* out, size_t max);
+
+}  // namespace sensors

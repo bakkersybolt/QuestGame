@@ -11,6 +11,38 @@
 export type ResetReason =
   'power_on' | 'software' | 'panic' | 'watchdog' | 'brownout' | 'deep_sleep' | 'ota_rollback' | 'unknown'
 
+/** The parts of the controller (`component_ids` in `contract/messages.json`), in the order the app shows them. */
+export const COMPONENT_IDS = [
+  'imu',
+  'compass',
+  'climate',
+  'gps',
+  'battery',
+  'camera',
+  'storage',
+  'microphone',
+  'speaker',
+  'led_ring',
+  'keypad',
+  'button',
+] as const
+export type ComponentId = (typeof COMPONENT_IDS)[number]
+
+/**
+ * State of a part (`component_states`): `unchecked` = it cannot check itself (output or button). The backend passes
+ * the string on as is: treat a value outside this list as unknown.
+ */
+export type ComponentStateName = 'ok' | 'missing' | 'error' | 'unchecked'
+
+export interface ComponentState {
+  state: ComponentStateName | string
+  /** Explanation, e.g. the cause with `missing`/`error`. */
+  detail?: string | null
+}
+
+/** From the last `components` message; keys are `ComponentId`s (newer firmware may send more). */
+export type Components = Record<string, ComponentState>
+
 export interface Device {
   device_id: string
   name: string
@@ -21,6 +53,9 @@ export interface Device {
   /** From the last `info` message; null until a device with newer firmware has connected. */
   ip: string | null
   reset_reason: ResetReason | null
+  /** Null until a controller with firmware 0.3.0 or newer has connected. */
+  components?: Components | null
+  components_at?: string | null
   created_at: string
 }
 
@@ -95,6 +130,7 @@ export type DeviceEvent =
   | (EventBase & { type: 'live'; uptime_ms: number; data: Record<string, Measurement> })
   | (EventBase & { type: 'log'; level: LogLevel; msg: string })
   | (EventBase & { type: 'ack'; command_id: string; name: string; ok: boolean; error: string | null })
+  | (EventBase & { type: 'components'; components: Components })
 
 export type LiveEvent = Extract<DeviceEvent, { type: 'live' }>
 export type InfoEvent = Extract<DeviceEvent, { type: 'info' }>

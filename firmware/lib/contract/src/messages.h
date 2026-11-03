@@ -24,6 +24,21 @@ size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measureme
 size_t buildStatus(char* buf, size_t size, const char* state);
 /** Live measurements during `live` (same shape as telemetry, other topic; never stored by the backend). */
 size_t buildLive(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
+/** The state of one part in a components message, e.g. {"camera", "error", "geen antwoord"}. */
+struct ComponentStatus {
+    const char* id;     // one of the COMPONENT_* ids
+    const char* state;  // one of the COMP_STATE_* states
+    const char* detail;  // optional explanation (the cause with missing/error): nullptr or "" leaves it out
+};
+
+size_t buildComponents(char* buf, size_t size, const ComponentStatus* items, size_t count);
+/** Telemetry with measurements and booleans (button_pressed); a NaN value is left out. */
+struct Flag {
+    const char* key;
+    bool value;
+};
+size_t buildTelemetryWithFlags(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count,
+                               const Flag* flags, size_t flagCount);
 /** `ip` and `resetReason` (one of the RESET_* codes) are optional: nullptr or "" leaves them out. */
 size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board, const char* ip = nullptr,
                  const char* resetReason = nullptr);
@@ -37,6 +52,7 @@ struct Command {
     int blinkTimes;
     int liveSeconds;  // 0 = stop
     int liveRateHz;
+    int testSeconds;  // test_led_ring, test_speaker
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };

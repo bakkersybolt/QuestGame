@@ -1,10 +1,10 @@
 ---
 onderwerp: Firmware
 categorie: onderdeel
-trefwoorden: [firmware, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden]
+trefwoorden: [firmware, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden, sensor, onderdelen, pinnen, i2c, i2s, keypad, led-ring, speaker, microfoon, sd]
 code:
   - firmware/
-bijgewerkt: sprint-4
+bijgewerkt: onderdelen-overzicht
 ---
 
 # Firmware
@@ -23,14 +23,21 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `wifi_link` | Wifi, opnieuw verbinden met oplopende pauze |
 | `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
-| `commands` | Commando uitvoeren (`blink`, `ping`, `live`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
+| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
 | `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |
 | `time_sync` | Klok via NTP (`pool.ntp.org`, Nederlandse tijd) |
 | `ota_link` | Bijwerken via wifi (ArduinoOTA) en de enige plek die mDNS start |
 | `boot_guard` | Rollback na een mislukte update; opstartreden (een reset via USB wordt `unknown`, de resetknop `power_on`) |
 | `remote_log` | Logs naar USB en naar `devices/<id>/log` |
 | `status_led` | Led: snel = niet ingesteld, langzaam = verbinden, korte puls = verbonden, dubbel = bijwerken |
-| `lib/contract`, `lib/provisioning` | Berichten en instellen lezen, zonder Arduino-code (native getest) |
+| `pins.h` | Pinnen en I2C-adressen, overgenomen uit `.docs/hardware/design-docs/aansluitschema.md` |
+| `components` | Status per onderdeel; retained op `components` na elke verbinding en na een verandering (hooguit 1× per s) |
+| `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw |
+| `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
+| `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`; speaker (I2S1) met testtoon, hooguit 3 s en zacht |
+| `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; uit behalve tijdens een test |
+| `storage` | microSD (SPI): alleen of er een kaart is; zonder kaart elke 30 s opnieuw |
+| `lib/contract`, `lib/provisioning`, `lib/inputs` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
 
 ## Bouwen en flashen
 
@@ -49,6 +56,10 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 `env:ota` bouwt hetzelfde als `dev` en uploadt met espota. `scripts/ota_env.py` leest `OTA_HOST` (bijv. `<device_id>.local`) en `OTA_PASSWORD` uit de `.env` in de projectroot; een shellvariabele gaat voor, `--upload-port` gaat voor `OTA_HOST`. Het wachtwoord komt op de controller via `provision_device.py`; zonder wachtwoord staat OTA uit.
 
 Een nieuwe versie is pas goedgekeurd als MQTT verbonden is. Lukt dat niet binnen 120 s met wifi, of herstart hij tijdens die controle, dan start de vorige versie weer en meldt `info` `reset_reason: ota_rollback`. Testen kan met een build met `-D BOOT_GUARD_SELFTEST_FAIL=1`.
+
+## Onderdelen
+
+Elk onderdeel meldt `ok`, `missing`, `error` of `unchecked` met een toelichting. Uitvoer (speaker, led-ring) en knoppen kunnen zichzelf niet controleren: die staan op `unchecked` tot een test of een druk. De camera wordt alleen aangesproken (XCLK kort aan, product-id lezen); een foto maken komt later. De bibliotheken staan op een vaste versie in `platformio.ini`.
 
 ## Beheer en valkuilen
 

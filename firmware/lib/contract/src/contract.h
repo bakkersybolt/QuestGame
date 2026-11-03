@@ -17,9 +17,44 @@ constexpr const char* KIND_LOG = "log";
 constexpr const char* KIND_ACK = "ack";
 constexpr const char* KIND_CMD = "cmd";
 constexpr const char* KIND_LIVE = "live";
+constexpr const char* KIND_COMPONENTS = "components";
 
 constexpr const char* STATE_ONLINE = "online";
 constexpr const char* STATE_OFFLINE = "offline";
+
+// Parts of the controller (components message), in the order of component_ids
+constexpr const char* COMPONENT_IMU = "imu";
+constexpr const char* COMPONENT_COMPASS = "compass";
+constexpr const char* COMPONENT_CLIMATE = "climate";
+constexpr const char* COMPONENT_GPS = "gps";
+constexpr const char* COMPONENT_BATTERY = "battery";
+constexpr const char* COMPONENT_CAMERA = "camera";
+constexpr const char* COMPONENT_STORAGE = "storage";
+constexpr const char* COMPONENT_MICROPHONE = "microphone";
+constexpr const char* COMPONENT_SPEAKER = "speaker";
+constexpr const char* COMPONENT_LED_RING = "led_ring";
+constexpr const char* COMPONENT_KEYPAD = "keypad";
+constexpr const char* COMPONENT_BUTTON = "button";
+
+// State of a part
+constexpr const char* COMP_STATE_OK = "ok";                // found and working
+constexpr const char* COMP_STATE_MISSING = "missing";      // not found
+constexpr const char* COMP_STATE_ERROR = "error";          // found, but starting or measuring failed
+constexpr const char* COMP_STATE_UNCHECKED = "unchecked";  // cannot check itself (output or button)
+
+// Telemetry keys of the parts, in the order of measurements
+constexpr const char* MEASURE_TEMP_C = "temp_c";
+constexpr const char* MEASURE_HUMIDITY = "humidity";
+constexpr const char* MEASURE_BATTERY_PCT = "battery_pct";
+constexpr const char* MEASURE_BATTERY_V = "battery_v";
+constexpr const char* MEASURE_GPS_SATS = "gps_sats";
+constexpr const char* MEASURE_STEPS = "steps";
+constexpr const char* MEASURE_ACCEL_G = "accel_g";
+constexpr const char* MEASURE_HEADING_DEG = "heading_deg";
+constexpr const char* MEASURE_MIC_DB = "mic_db";
+constexpr const char* MEASURE_KEYPAD_KEY = "keypad_key";
+constexpr const char* MEASURE_KEYPAD_MV = "keypad_mv";
+constexpr const char* MEASURE_BUTTON_PRESSED = "button_pressed";
 
 // Commands
 constexpr const char* CMD_BLINK = "blink";
@@ -34,12 +69,21 @@ constexpr int LIVE_SECONDS_DEFAULT = 60;
 constexpr int LIVE_RATE_HZ_MIN = 1;
 constexpr int LIVE_RATE_HZ_MAX = 10;
 constexpr int LIVE_RATE_HZ_DEFAULT = 5;
+constexpr const char* CMD_TEST_LED_RING = "test_led_ring";
+constexpr int TEST_LED_RING_SECONDS_MIN = 1;
+constexpr int TEST_LED_RING_SECONDS_MAX = 10;
+constexpr int TEST_LED_RING_SECONDS_DEFAULT = 3;
+constexpr const char* CMD_TEST_SPEAKER = "test_speaker";
+constexpr int TEST_SPEAKER_SECONDS_MIN = 1;
+constexpr int TEST_SPEAKER_SECONDS_MAX = 3;
+constexpr int TEST_SPEAKER_SECONDS_DEFAULT = 1;
 
 // Error codes in an ack
 constexpr const char* ERROR_UNKNOWN_COMMAND = "unknown_command";
 constexpr const char* ERROR_INVALID_ARGS = "invalid_args";
 constexpr const char* ERROR_UNSUPPORTED_VERSION = "unsupported_version";
 constexpr const char* ERROR_BUSY = "busy";  // e.g. live while an OTA update runs
+constexpr const char* ERROR_SENSOR_UNAVAILABLE = "sensor_unavailable";  // the part of a test command did not start
 
 // Reason of the previous start, in info.reset_reason (optional field)
 constexpr const char* RESET_POWER_ON = "power_on";

@@ -23,6 +23,10 @@ class Device(Base):
     # From the last info message (optional in the contract): local address, reason of the last start
     ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     reset_reason: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # From the last components message: {<component id>: {"state": ..., "detail": ...}}; None until a device
+    # with firmware 0.3.0 or newer has connected
+    components: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    components_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     telemetry: Mapped[list["Telemetry"]] = relationship(

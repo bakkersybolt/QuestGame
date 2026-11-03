@@ -62,6 +62,30 @@ def test_states_levels_errors():
     assert set(contract.ERRORS) == set(SPEC["errors"]) == {v for k, v in FW.items() if k.startswith("ERROR_")}
 
 
+def test_components():
+    assert list(contract.COMPONENT_IDS) == SPEC["component_ids"]
+    firmware_ids = [v for k, v in FW.items() if k.startswith("COMPONENT_")]
+    assert firmware_ids == SPEC["component_ids"], "firmware COMPONENT_* (zelfde volgorde)"
+    assert list(contract.COMPONENT_STATES) == list(SPEC["component_states"])
+    assert [v for k, v in FW.items() if k.startswith("COMP_STATE_")] == list(SPEC["component_states"])
+    assert max(len(state) for state in contract.COMPONENT_STATES) <= 16
+
+
+def test_measurements():
+    assert list(contract.MEASUREMENTS) == list(SPEC["measurements"])
+    assert [v for k, v in FW.items() if k.startswith("MEASURE_")] == list(SPEC["measurements"])
+
+
+def test_components_message():
+    message = contract.Components.model_validate(
+        {"v": 1, "components": {"imu": {"state": "ok"}, "camera": {"state": "error", "detail": "geen beeld"}}}
+    )
+    assert message.components["imu"].detail is None
+    assert message.components["camera"].detail == "geen beeld"
+    with pytest.raises(ValidationError):
+        contract.Components.model_validate({"v": 1, "components": {"imu": {}}})
+
+
 def test_reset_reasons():
     assert list(contract.RESET_REASONS) == SPEC["reset_reasons"]
     assert {v for k, v in FW.items() if k.startswith("RESET_")} == set(SPEC["reset_reasons"])

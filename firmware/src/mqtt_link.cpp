@@ -131,6 +131,8 @@ void begin(const DeviceConfig& cfg) {
     commandQueue = xQueueCreate(4, sizeof(IncomingCommand));
     disconnectedAt = millis();
 
+    // The components message can grow to ~1.3 KB with long explanations; the default buffer is 1 KB
+    constexpr int OUT_BUFFER_SIZE = 2048;
     esp_mqtt_client_config_t config = {};
 #if ESP_IDF_VERSION_MAJOR >= 5
     config.broker.address.uri = uri;
@@ -146,6 +148,7 @@ void begin(const DeviceConfig& cfg) {
     config.session.last_will.retain = 1;
     config.session.keepalive = 30;
     config.network.reconnect_timeout_ms = 5000;
+    config.buffer.out_size = OUT_BUFFER_SIZE;
 #else
     config.uri = uri;
     if (isSecureUri(uri)) {
@@ -160,6 +163,7 @@ void begin(const DeviceConfig& cfg) {
     config.lwt_retain = 1;
     config.keepalive = 30;
     config.reconnect_timeout_ms = 5000;
+    config.out_buffer_size = OUT_BUFFER_SIZE;
 #endif
 
     client = esp_mqtt_client_init(&config);

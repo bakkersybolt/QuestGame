@@ -14,6 +14,11 @@ def _as_utc(value: datetime) -> datetime:
 UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
+class ComponentRead(BaseModel):
+    state: str = Field(description="ok | missing | error | unchecked (component_states in het contract)")
+    detail: str | None = None
+
+
 class DeviceCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Naam voor mensen, bijv. 'Kas links'")
     device_id: str | None = Field(
@@ -35,6 +40,10 @@ class DeviceRead(BaseModel):
     # From the last info message; None until a device with newer firmware has connected
     ip: str | None
     reset_reason: str | None
+    # State per part (components message, keys from component_ids in the contract); None until a device with
+    # newer firmware has connected. A state or part this backend does not know is passed on as is.
+    components: dict[str, ComponentRead] | None = None
+    components_at: UtcDatetime | None = None
     created_at: UtcDatetime
 
 

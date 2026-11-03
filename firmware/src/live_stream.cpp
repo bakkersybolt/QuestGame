@@ -5,7 +5,10 @@
 
 #include "messages.h"
 #include "mqtt_link.h"
+#include "audio.h"
+#include "inputs.h"
 #include "remote_log.h"
+#include "sensors.h"
 #include "wifi_link.h"
 
 namespace live_stream {
@@ -24,18 +27,23 @@ int clamp(int value, int low, int high) {
 }
 
 void publishMeasurements() {
-    float temp = temperatureRead();
-    contract::Measurement items[] = {
+    // NaN (a sensor without a value) is left out by buildLive
+    contract::Measurement items[10] = {
         {"heap", static_cast<double>(ESP.getFreeHeap())},
         {"psram_free", static_cast<double>(ESP.getFreePsram())},
         {"rssi", static_cast<double>(wifi_link::rssi())},
-        {"chip_temp_c", static_cast<double>(temp)},
+        {"chip_temp_c", static_cast<double>(temperatureRead())},
     };
-    size_t count = sizeof(items) / sizeof(items[0]);
-    if (isnan(temp)) {
-        count--;  // the sensor did not answer: leave the temperature out instead of sending NaN
+    size_t count = 4;
+    count += sensors::liveMeasurements(items + count, 10 - count);
+    count += audio::measurements(items + count, 10 - count);
+    if (count < 10) {
+        items[count++] = {contract::MEASURE_KEYPAD_KEY, static_cast<double>(inputs::keypadKey())};
     }
-    char payload[256];
+    if (count < 10) {
+        items[count++] = {contract::MEASURE_BUTTON_PRESSED, inputs::buttonPressed() ? 1.0 : 0.0};
+    }
+    char payload[384];
     if (contract::buildLive(payload, sizeof(payload), millis(), items, count) &&
         mqtt_link::publish(contract::KIND_LIVE, payload, 0, false)) {
         sent++;

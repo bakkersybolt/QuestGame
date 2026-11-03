@@ -15,7 +15,7 @@ from app.iot.handlers import handle_device_message
 from app.iot.service import get_iot
 from app.main import app
 from app.models.device import Command, Device, Telemetry
-from tests.factories import UNSET, info_payload
+from tests.factories import UNSET, components_payload, info_payload
 
 API = "/api/v1/devices"
 
@@ -242,6 +242,87 @@ async def test_info_with_an_unknown_reset_reason_is_kept(client, db, iot):
     await create(client, "Kas")
     await handle_device_message(db, iot.hub, "devices/kas/info", info_payload(reset_reason="cosmic_ray"))
     assert (await client.get(f"{API}/kas")).json()["reset_reason"] == "cosmic_ray"
+
+
+# --- components ----------------------------------------------------------------------------------------
+
+
+async def test_components_are_stored_and_passed_on(client, db, iot):
+    await create(client, "Kas")
+    assert (await client.get(f"{API}/kas")).json()["components"] is None
+    async with iot.hub.subscribe() as events:
+        await handle_device_message(db, iot.hub, "devices/kas/components", components_payload())
+        event = events.get_nowait()
+
+    assert event["type"] == "components" and event["device_id"] == "kas"
+    assert event["components"]["speaker"] == {"state": "unchecked"}
+    device = (await client.get(f"{API}/kas")).json()
+    assert device["components"]["camera"] == {
+        "state": "missing",
+        "detail": "geen antwoord op 0x30 (flex-kabel?)",
+    }
+    assert device["components"]["speaker"] == {"state": "unchecked", "detail": None}
+    assert device["components_at"] is not None
+
+
+async def test_components_replace_the_previous_message(client, db, iot):
+    """A part the device leaves out is gone: the last message is the whole picture."""
+    await create(client, "Kas")
+    await handle_device_message(db, iot.hub, "devices/kas/components", components_payload())
+    await handle_device_message(
+        db,
+        iot.hub,
+        "devices/kas/components",
+        components_payload(imu={"state": "error", "detail": "meten mislukt"}),
+    )
+    components = (await client.get(f"{API}/kas")).json()["components"]
+    assert components == {"imu": {"state": "error", "detail": "meten mislukt"}}
+
+
+async def test_components_with_an_unknown_state_or_part_are_kept(client, db, iot):
+    """Newer firmware may know more: passed on as is, the frontend shows it as unknown."""
+    await create(client, "Kas")
+    await handle_device_message(
+        db, iot.hub, "devices/kas/components", components_payload(lidar={"state": "warming_up"})
+    )
+    assert (await client.get(f"{API}/kas")).json()["components"] == {
+        "lidar": {"state": "warming_up", "detail": None}
+    }
+
+
+async def test_invalid_components_are_ignored(client, db, iot):
+    await create(client, "Kas")
+    await handle_device_message(
+        db, iot.hub, "devices/kas/components", msg(components={"imu": {"detail": "x"}})
+    )
+    assert (await client.get(f"{API}/kas")).json()["components"] is None
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "status"),
+    [
+        ("test_led_ring", {}, 202),
+        ("test_led_ring", {"seconds": 10}, 202),
+        ("test_led_ring", {"seconds": 11}, 422),
+        ("test_speaker", {"seconds": 3}, 202),
+        ("test_speaker", {"seconds": 4}, 422),
+        ("test_speaker", {"seconds": 0}, 422),
+    ],
+)
+async def test_component_test_commands(client, iot, name, args, status):
+    await create(client, "Kas")
+    response = await client.post(f"{API}/kas/commands", json={"name": name, "args": args})
+    assert response.status_code == status, response.text
+
+
+async def test_sensor_unavailable_marks_the_command_failed(client, db, iot):
+    await create(client, "Kas")
+    command = (await client.post(f"{API}/kas/commands", json={"name": "test_speaker"})).json()
+    await handle_device_message(
+        db, iot.hub, "devices/kas/ack", msg(id=command["id"], ok=False, error="sensor_unavailable")
+    )
+    stored = (await client.get(f"{API}/kas/commands")).json()[0]
+    assert (stored["status"], stored["error"]) == ("failed", "sensor_unavailable")
 
 
 # --- ping, live and the error codes of the build plan (phase 1) -----------------------------------------

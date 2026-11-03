@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "audio.h"
+#include "led_ring.h"
 #include "live_stream.h"
 #include "messages.h"
 #include "mqtt_link.h"
@@ -41,6 +43,14 @@ void handle(const char* json, size_t len) {
             return;
         }
         live_stream::start(cmd.liveSeconds, cmd.liveRateHz);
+    } else if (strcmp(cmd.name, contract::CMD_TEST_LED_RING) == 0) {
+        led_ring::runTest(cmd.testSeconds);
+    } else if (strcmp(cmd.name, contract::CMD_TEST_SPEAKER) == 0) {
+        if (!audio::playTestTone(cmd.testSeconds)) {
+            LOG_WARN("Commando test_speaker geweigerd: de speaker is niet gestart");
+            ack(cmd.id, false, contract::ERROR_SENSOR_UNAVAILABLE);
+            return;
+        }
     }
     ack(cmd.id, true, nullptr);
 }

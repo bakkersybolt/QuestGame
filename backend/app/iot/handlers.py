@@ -69,6 +69,12 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
             "ip": message.ip,
             "reset_reason": message.reset_reason,
         }
+    elif isinstance(message, contract.Components):
+        # Every components message describes all parts as they are now: it replaces the previous one
+        components = {key: item.model_dump(exclude_none=True) for key, item in message.components.items()}
+        device.components = components
+        device.components_at = now
+        event |= {"components": components}
     elif isinstance(message, contract.Log):
         # Logs are not stored: they are for watching live (frontend, `appcreator dev`)
         event |= {"level": message.level, "msg": message.msg}

@@ -7,20 +7,30 @@
 //   remote_log        logs to USB and MQTT   lib/contract      messages (tested natively)
 //   live_stream       live measurements      time_sync         clock via NTP
 //   ota_link          OTA + mDNS             boot_guard        rollback of a bad update, reset reason
+//   components        state of every part    pins.h            pins and I2C addresses (aansluitschema.md)
+//   sensors           I2C sensors + camera   inputs            thumb button and keypad
+//   audio             microphone + speaker   led_ring          SK6812 ring
+//   storage           microSD
 #include <Arduino.h>
 
+#include "audio.h"
 #include "ble_provisioning.h"
 #include "boot_guard.h"
 #include "broker_discovery.h"
 #include "commands.h"
+#include "components.h"
 #include "config_store.h"
+#include "inputs.h"
+#include "led_ring.h"
 #include "live_stream.h"
 #include "messages.h"
 #include "mqtt_link.h"
 #include "ota_link.h"
 #include "remote_log.h"
+#include "sensors.h"
 #include "serial_console.h"
 #include "status_led.h"
+#include "storage.h"
 #include "time_sync.h"
 #include "wifi_link.h"
 
@@ -37,17 +47,25 @@ DeviceConfig config;
 bool configured = false;
 bool mqttStarted = false;
 unsigned long lastTelemetry = 0;
+bool inputChanged = false;
+// A press is sent at once, but at most this often (a held key or bouncing must not flood the broker)
+constexpr unsigned long INPUT_TELEMETRY_GAP_MS = 250;
 
 void sendTelemetry() {
-    // Example measurements; replace them with the sensors from the design (.docs/ontwerp/)
-    contract::Measurement items[] = {
-        {"heap", static_cast<double>(ESP.getFreeHeap())},
-        {"rssi", static_cast<double>(wifi_link::rssi())},
-        {"psram_free", static_cast<double>(ESP.getFreePsram())},
-    };
-    char payload[256];
-    if (contract::buildTelemetry(payload, sizeof(payload), millis(), items, sizeof(items) / sizeof(items[0]))) {
+    contract::Measurement items[20];
+    size_t n = 0;
+    items[n++] = {"heap", static_cast<double>(ESP.getFreeHeap())};
+    items[n++] = {"rssi", static_cast<double>(wifi_link::rssi())};
+    items[n++] = {"psram_free", static_cast<double>(ESP.getFreePsram())};
+    n += sensors::measurements(items + n, 20 - n);
+    n += audio::measurements(items + n, 20 - n);
+    n += inputs::measurements(items + n, 20 - n);
+    contract::Flag flags[] = {{contract::MEASURE_BUTTON_PRESSED, inputs::buttonPressed()}};
+    char payload[640];
+    if (contract::buildTelemetryWithFlags(payload, sizeof(payload), millis(), items, n, flags, 1)) {
         mqtt_link::publish(contract::KIND_TELEMETRY, payload, 0, false);
+    } else {
+        LOG_ERROR("telemetrie past niet in de buffer");
     }
 }
 
@@ -64,6 +82,13 @@ void setup() {
     Serial.printf("=== %s firmware %s (%s) ===\n", APP_NAME, FIRMWARE_VERSION, BOARD_NAME);
     boot_guard::begin();
     Serial.printf("Opstartreden: %s\n", boot_guard::resetReason());
+
+    // The parts work without wifi too (a round outside); their state goes out once connected
+    sensors::begin();
+    inputs::begin();
+    audio::begin();
+    led_ring::begin();
+    storage::begin();
 
     configured = config_store::load(config);
     if (!configured) {
@@ -83,6 +108,11 @@ void setup() {
 void loop() {
     serial_console::maintain(config);
     status_led::update();
+    sensors::maintain();
+    inputChanged |= inputs::maintain();
+    audio::maintain();
+    led_ring::maintain();
+    storage::maintain();
 
     if (!configured) {
         ble_provisioning::maintain();
@@ -107,9 +137,13 @@ void loop() {
         commands::handle(command, len);
     }
     live_stream::maintain();
+    components::maintain();
 
-    if (mqtt_link::connected() && millis() - lastTelemetry >= TELEMETRY_INTERVAL_MS) {
+    unsigned long sinceTelemetry = millis() - lastTelemetry;
+    if (mqtt_link::connected() && (sinceTelemetry >= TELEMETRY_INTERVAL_MS ||
+                                   (inputChanged && sinceTelemetry >= INPUT_TELEMETRY_GAP_MS))) {
         lastTelemetry = millis();
+        inputChanged = false;
         sendTelemetry();
     }
 

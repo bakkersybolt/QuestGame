@@ -116,7 +116,8 @@ De precieze vorm (topic, velden) bepaalt de skill `device-koppeling` per plak. H
 | `psram_free` in de telemetrie; `ip` en `reset_reason` in `info` | meting + velden | 10 en 12 (gebouwd, sprint 4) |
 | Stuk van een rondje-log (`session_id`, `seq`, regels met tijdstempel, `activity` en buiten-signalen) | nieuw bericht/topic, apparaat naar backend | volgt |
 | Bevestiging van een logstuk door de backend | bericht, backend naar apparaat | volgt |
-| `battery_pct` in de telemetrie | meting | volgt |
+| Topic `components` (stand per onderdeel); sensorsleutels in de telemetrie (`temp_c`, `humidity`, `battery_pct`, `battery_v`, `gps_sats`, `steps`, `accel_g`, `heading_deg`, `mic_db`, `keypad_key`, `keypad_mv`, `button_pressed`); `test_led_ring`, `test_speaker`; `sensor_unavailable` | topic + metingen + commando's | 22 (gebouwd, 2026-11-03) |
+| `battery_pct` in het log van een rondje | meting | volgt |
 | `start_quest` | commando | volgt |
 | `record_raw` met ruwe IMU-data | commando + bericht | volgt |
-| `storage_full`, `sensor_unavailable` | foutcodes | volgt |
+| `storage_full` | foutcode | volgt |

@@ -7,7 +7,10 @@
 
 Creates the device through the API (or gives an existing one a new password), connects to the broker with
 its own account and then sends status, info, telemetry and logs, and answers commands with an ack.
-Commands: `blink`, `ping` (only the ack) and `live` (live measurements on `rate_hz` for `seconds`).
+Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
+`test_led_ring` and `test_speaker` (a log line; the state of the part stays `unchecked`).
+The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
+there is no SD card.
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
 """
 
@@ -25,6 +28,23 @@ from devtools import ApiError, api_url, contract, device_credentials, lan_ip, mq
 FIRMWARE = "sim-0.1.0"
 BOARD = "simulator"
 
+# Like the firmware (firmware/src/sensors.cpp, audio.cpp, ...): the state per part, published retained
+COMPONENTS: dict[str, dict[str, str]] = {
+    "imu": {"state": "ok", "detail": "LSM6DS3TR-C"},
+    "compass": {"state": "ok", "detail": "LIS3MDL"},
+    "climate": {"state": "ok", "detail": "SHT41"},
+    "gps": {"state": "ok", "detail": "L76K"},
+    "battery": {"state": "ok", "detail": "MAX17048"},
+    "camera": {"state": "missing", "detail": "geen antwoord op 0x30 (flex-kabel?)"},
+    "storage": {"state": "missing", "detail": "geen kaart (of breakout niet gevonden)"},
+    "microphone": {"state": "ok", "detail": "SPM1423"},
+    "speaker": {"state": "unchecked", "detail": "test met test_speaker"},
+    "led_ring": {"state": "unchecked", "detail": "test met test_led_ring"},
+    "keypad": {"state": "unchecked", "detail": "druk een keer op een toets"},
+    "button": {"state": "unchecked", "detail": "druk een keer op de knop"},
+}
+assert list(COMPONENTS) == list(contract.COMPONENT_IDS)
+
 
 def payload(**fields: object) -> str:
     return json.dumps({"v": contract.VERSION, **fields}, separators=(",", ":"))
@@ -38,6 +58,8 @@ class Simulator:
         self.reset_reason = "ota_rollback" if rollback else "power_on"
         self.started = time.monotonic()
         self.temperature = 20.0
+        self.battery_pct = 87.0
+        self.steps = 0
         self.live: asyncio.Task[None] | None = None
 
     def topic(self, kind: str) -> str:
@@ -56,6 +78,9 @@ class Simulator:
         )
         info = payload(firmware=FIRMWARE, board=BOARD, ip=lan_ip(), reset_reason=self.reset_reason)
         await client.publish(self.topic(contract.KIND_INFO), info, 1, retain=True)
+        await client.publish(
+            self.topic(contract.KIND_COMPONENTS), payload(components=COMPONENTS), 1, retain=True
+        )
         await client.subscribe(self.topic(contract.KIND_CMD), qos=contract.CMD_QOS)
         await self.log(client, "info", f"Simulator '{self.device_id}' verbonden")
         telemetry = asyncio.create_task(self.telemetry_loop(client))
@@ -68,15 +93,30 @@ class Simulator:
     async def telemetry_loop(self, client: aiomqtt.Client) -> None:
         while True:
             self.temperature += random.uniform(-0.3, 0.3)
+            self.battery_pct = max(5.0, self.battery_pct - 0.05)
+            self.steps += random.randint(0, 12)
             data = {
-                "temperature": round(self.temperature, 2),
                 "heap": random.randint(170_000, 190_000),
                 "rssi": -60,
+                "psram_free": random.randint(8_250_000, 8_350_000),
+                # The parts, with the same keys as the firmware (measurements in the contract)
+                "temp_c": round(self.temperature, 2),
+                "humidity": round(random.uniform(48, 56), 1),
+                "battery_pct": round(self.battery_pct, 1),
+                "battery_v": round(3.3 + self.battery_pct / 100 * 0.9, 3),
+                "gps_sats": random.randint(0, 9),
+                "steps": self.steps,
+                "accel_g": round(random.uniform(0.97, 1.05), 3),
+                "heading_deg": round(random.uniform(0, 360), 1),
+                "mic_db": round(random.uniform(-70, -45), 1),
+                "keypad_key": 0,
+                "keypad_mv": random.randint(3250, 3300),
+                "button_pressed": False,
             }
             await client.publish(
                 self.topic(contract.KIND_TELEMETRY), payload(uptime_ms=self.uptime_ms(), data=data)
             )
-            await self.log(client, "debug", f"telemetrie verstuurd ({data['temperature']} °C)")
+            await self.log(client, "debug", f"telemetrie verstuurd ({data['temp_c']} °C)")
             await asyncio.sleep(self.interval)
 
     def stop_live(self) -> None:
@@ -100,6 +140,11 @@ class Simulator:
                 "psram_free": random.randint(8_250_000, 8_350_000),
                 "rssi": random.randint(-64, -56),
                 "chip_temp_c": round(random.uniform(39.0, 41.0), 1),
+                "accel_g": round(random.uniform(0.95, 1.1), 3),
+                "heading_deg": round(random.uniform(0, 360), 1),
+                "mic_db": round(random.uniform(-70, -45), 1),
+                "keypad_key": 0,
+                "button_pressed": 0,
             }
             await client.publish(
                 self.topic(contract.KIND_LIVE), payload(uptime_ms=self.uptime_ms(), data=data), qos=0
@@ -134,6 +179,10 @@ class Simulator:
                     await self.log(client, "info", f"Commando blink: {args.times} keer knipperen")
                 elif command.name == contract.CMD_LIVE:
                     live_args = args
+                elif command.name == contract.CMD_TEST_LED_RING:
+                    await self.log(client, "info", f"Led-ring test {args.seconds} s")
+                elif command.name == contract.CMD_TEST_SPEAKER:
+                    await self.log(client, "info", f"Testtoon {args.seconds} s")
         if not ok:
             await self.log(client, "warn", f"Commando '{command.name}' geweigerd: {error}")
         # The ack goes out at once (a ping is only this ack); live starts right after it
@@ -149,14 +198,14 @@ class Simulator:
 
 
 async def clear_retained(host: str, port: int, creds: dict[str, str]) -> None:
-    """Removes the retained status and info of the device from the broker (an empty retained message)."""
+    """Removes the retained status, info and components of the device from the broker (empty retained)."""
     device_id = creds["device_id"]
     async with aiomqtt.Client(
         host, port, username=creds["mqtt_username"], password=creds["mqtt_password"], identifier=device_id
     ) as client:
-        for kind in (contract.KIND_STATUS, contract.KIND_INFO):
+        for kind in (contract.KIND_STATUS, contract.KIND_INFO, contract.KIND_COMPONENTS):
             await client.publish(contract.topic(device_id, kind), b"", qos=1, retain=True)
-    print(f"Retained status en info van '{device_id}' verwijderd")
+    print(f"Retained status, info en onderdelen van '{device_id}' verwijderd")
 
 
 async def main() -> int:
