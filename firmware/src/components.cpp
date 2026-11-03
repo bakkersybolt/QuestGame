@@ -31,6 +31,8 @@ const char* stateName(State state) {
             return contract::COMP_STATE_ERROR;
         case State::Unchecked:
             return contract::COMP_STATE_UNCHECKED;
+        case State::Disabled:
+            return contract::COMP_STATE_DISABLED;
     }
     return contract::COMP_STATE_ERROR;
 }

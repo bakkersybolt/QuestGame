@@ -33,8 +33,8 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `pins.h` | Pinnen en I2C-adressen, overgenomen uit `.docs/hardware/design-docs/aansluitschema.md` |
 | `components` | Status per onderdeel; retained op `components` na elke verbinding en na een verandering (hooguit 1× per s) |
 | `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw |
-| `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
-| `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`; speaker (I2S1) met testtoon, hooguit 3 s en zacht |
+| `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10; staat uit tot `KEYPAD_ENABLED=1` in `platformio.ini`); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
+| `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`: probeert bij het starten beide draadvolgordes en beide kanalen, en elke 30 s opnieuw zolang hij stil is; speaker (I2S1) met testtoon, hooguit 3 s en zacht |
 | `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; uit behalve tijdens een test |
 | `storage` | microSD (SPI): alleen of er een kaart is; zonder kaart elke 30 s opnieuw |
 | `lib/contract`, `lib/provisioning`, `lib/inputs` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
@@ -59,7 +59,7 @@ Een nieuwe versie is pas goedgekeurd als MQTT verbonden is. Lukt dat niet binnen
 
 ## Onderdelen
 
-Elk onderdeel meldt `ok`, `missing`, `error` of `unchecked` met een toelichting. Uitvoer (speaker, led-ring) en knoppen kunnen zichzelf niet controleren: die staan op `unchecked` tot een test of een druk. De camera wordt alleen aangesproken (XCLK kort aan, product-id lezen); een foto maken komt later. De bibliotheken staan op een vaste versie in `platformio.ini`.
+Elk onderdeel meldt `ok`, `missing`, `error`, `unchecked` of `disabled` (uitgezet met een bouwvlag) met een toelichting. Een stille microfoon meldt per proef wat hij zag, bijv. `47/11 L=0 R=0` (`=`: de lijn blijft op die waarde, `~`: spreiding). Uitvoer (speaker, led-ring) en knoppen kunnen zichzelf niet controleren: die staan op `unchecked` tot een test of een druk. De camera wordt alleen aangesproken (XCLK kort aan, product-id lezen); een foto maken komt later. De bibliotheken staan op een vaste versie in `platformio.ini`.
 
 ## Beheer en valkuilen
 

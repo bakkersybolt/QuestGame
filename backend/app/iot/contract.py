@@ -70,7 +70,8 @@ COMPONENT_ERROR = "error"  # found, but starting or measuring failed
 COMPONENT_UNCHECKED = (
     "unchecked"  # cannot check itself (output or button): test it with a command or by pressing
 )
-COMPONENT_STATES = (COMPONENT_OK, COMPONENT_MISSING, COMPONENT_ERROR, COMPONENT_UNCHECKED)
+COMPONENT_DISABLED = "disabled"  # turned off in the firmware (build flag): not measured
+COMPONENT_STATES = (COMPONENT_OK, COMPONENT_MISSING, COMPONENT_ERROR, COMPONENT_UNCHECKED, COMPONENT_DISABLED)
 
 # Telemetry keys of the parts (measurements in contract/messages.json); telemetry may hold other keys too
 MEASUREMENTS = (

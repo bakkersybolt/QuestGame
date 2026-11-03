@@ -7,6 +7,10 @@
 #include "pins.h"
 #include "remote_log.h"
 
+#ifndef KEYPAD_ENABLED
+#define KEYPAD_ENABLED 0
+#endif
+
 namespace inputs {
 
 namespace {
@@ -26,9 +30,13 @@ unsigned long lastSample = 0;
 
 void begin() {
     pinMode(pins::BUTTON, INPUT_PULLUP);
-    analogSetPinAttenuation(pins::KEYPAD_ADC, ADC_11db);
     components::set(Id::Button, State::Unchecked, "druk een keer op de knop");
+#if KEYPAD_ENABLED
+    analogSetPinAttenuation(pins::KEYPAD_ADC, ADC_11db);
     components::set(Id::Keypad, State::Unchecked, "druk een keer op een toets");
+#else
+    components::set(Id::Keypad, State::Disabled, "uitgezet (KEYPAD_ENABLED=0)");
+#endif
 }
 
 bool maintain() {
@@ -48,6 +56,7 @@ bool maintain() {
         }
     }
 
+#if KEYPAD_ENABLED
     keypadMv = analogReadMilliVolts(pins::KEYPAD_ADC);
     if (keypad.update(keypad_ladder::decode(keypadMv), now)) {
         changed = true;
@@ -57,11 +66,16 @@ bool maintain() {
             components::set(Id::Keypad, State::Ok, nullptr);
         }
     }
+#endif
     return changed;
 }
 
 bool buttonPressed() {
     return button.key() != 0;
+}
+
+bool keypadEnabled() {
+    return KEYPAD_ENABLED;
 }
 
 int keypadKey() {
@@ -70,6 +84,9 @@ int keypadKey() {
 
 size_t measurements(contract::Measurement* out, size_t max) {
     size_t n = 0;
+    if (!KEYPAD_ENABLED) {
+        return n;
+    }
     if (n < max) out[n++] = {contract::MEASURE_KEYPAD_KEY, static_cast<double>(keypad.key())};
     if (n < max) out[n++] = {contract::MEASURE_KEYPAD_MV, static_cast<double>(keypadMv)};
     return n;

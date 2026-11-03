@@ -28,6 +28,15 @@ describe('DeviceComponentsCard', () => {
     expect(wrapper.get('[data-testid=components-summary]').text()).toContain('7 van 12 werken')
   })
 
+  it('shows a part turned off in the firmware as Uitgezet and leaves it out of the count', () => {
+    const wrapper = render(makeComponents({ keypad: { state: 'disabled', detail: 'uitgezet (KEYPAD_ENABLED=0)' } }), {
+      keypad_key: 1,
+    })
+    expect(wrapper.get('[data-testid=component-state-keypad]').text()).toBe('Uitgezet')
+    expect(wrapper.find('[data-testid=component-values-keypad]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid=components-summary]').text()).toContain('7 van 11 werken')
+  })
+
   it('treats a state or part it does not know as unknown', () => {
     const wrapper = render(makeComponents({ imu: { state: 'warming_up' }, lidar: { state: 'ok' } }))
     expect(wrapper.get('[data-testid=component-state-imu]').text()).toBe('Onbekend')

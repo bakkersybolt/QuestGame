@@ -4,7 +4,7 @@
  * measurement (telemetry, or live while Live runs). The led ring and the speaker cannot check themselves: they get a
  * test button that sends `test_led_ring` / `test_speaker`.
  */
-import { CircleCheck, CircleHelp, CircleX, Lightbulb, TriangleAlert, Volume2 } from '@lucide/vue'
+import { CircleCheck, CircleHelp, CircleMinus, CircleX, Lightbulb, TriangleAlert, Volume2 } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { Button } from '@/components/ui/button'
@@ -80,6 +80,7 @@ const STATES = {
   missing: { label: 'Niet gevonden', icon: CircleX, class: 'bg-muted text-muted-foreground' },
   error: { label: 'Fout', icon: TriangleAlert, class: 'bg-destructive/10 text-destructive' },
   unchecked: { label: 'Nog testen', icon: CircleHelp, class: 'bg-muted text-warning' },
+  disabled: { label: 'Uitgezet', icon: CircleMinus, class: 'bg-muted text-muted-foreground' },
   unknown: { label: 'Onbekend', icon: CircleHelp, class: 'bg-muted text-muted-foreground' },
 } as const
 type StateKey = keyof typeof STATES
@@ -98,6 +99,7 @@ const rows = computed(() =>
       label: part.label,
       test: part.test,
       state: STATES[stateOf(id)],
+      disabled: stateOf(id) === 'disabled',
       detail: props.components?.[id]?.detail ?? null,
       values: part.values.flatMap((v) => (v.key in props.data ? [v.format(props.data[v.key]!)] : [])),
     }
@@ -105,6 +107,8 @@ const rows = computed(() =>
 )
 
 const working = computed(() => COMPONENT_IDS.filter((id) => stateOf(id) === 'ok').length)
+/** Parts turned off in the firmware do not count. */
+const counted = computed(() => COMPONENT_IDS.filter((id) => stateOf(id) !== 'disabled').length)
 </script>
 
 <template>
@@ -112,7 +116,7 @@ const working = computed(() => COMPONENT_IDS.filter((id) => stateOf(id) === 'ok'
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h2 class="text-lg font-semibold">Onderdelen</h2>
       <p v-if="components" class="text-muted-foreground text-sm" data-testid="components-summary">
-        {{ working }} van {{ COMPONENT_IDS.length }} werken · gemeld {{ timeAgo(componentsAt ?? null) }}
+        {{ working }} van {{ counted }} werken · gemeld {{ timeAgo(componentsAt ?? null) }}
       </p>
     </div>
 
@@ -141,7 +145,11 @@ const working = computed(() => COMPONENT_IDS.filter((id) => stateOf(id) === 'ok'
               {{ row.state.label }}
             </span>
           </div>
-          <p v-if="row.values.length" class="text-sm" :data-testid="`component-values-${row.id}`">
+          <p
+            v-if="row.values.length && !row.disabled"
+            class="text-sm"
+            :data-testid="`component-values-${row.id}`"
+          >
             {{ row.values.join(' · ') }}
           </p>
           <p v-if="row.detail" class="text-muted-foreground text-xs">{{ row.detail }}</p>

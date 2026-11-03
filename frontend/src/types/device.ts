@@ -29,10 +29,11 @@ export const COMPONENT_IDS = [
 export type ComponentId = (typeof COMPONENT_IDS)[number]
 
 /**
- * State of a part (`component_states`): `unchecked` = it cannot check itself (output or button). The backend passes
+ * State of a part (`component_states`): `unchecked` = it cannot check itself (output or button), `disabled` = turned
+ * off in the firmware. The backend passes
  * the string on as is: treat a value outside this list as unknown.
  */
-export type ComponentStateName = 'ok' | 'missing' | 'error' | 'unchecked'
+export type ComponentStateName = 'ok' | 'missing' | 'error' | 'unchecked' | 'disabled'
 
 export interface ComponentState {
   state: ComponentStateName | string

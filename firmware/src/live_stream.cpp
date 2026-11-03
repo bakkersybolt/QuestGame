@@ -37,7 +37,7 @@ void publishMeasurements() {
     size_t count = 4;
     count += sensors::liveMeasurements(items + count, 10 - count);
     count += audio::measurements(items + count, 10 - count);
-    if (count < 10) {
+    if (count < 10 && inputs::keypadEnabled()) {
         items[count++] = {contract::MEASURE_KEYPAD_KEY, static_cast<double>(inputs::keypadKey())};
     }
     if (count < 10) {

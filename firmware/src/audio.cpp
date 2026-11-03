@@ -17,13 +17,17 @@ using components::State;
 
 constexpr i2s_port_t MIC_PORT = I2S_NUM_0;
 constexpr i2s_port_t SPEAKER_PORT = I2S_NUM_1;
-constexpr int MIC_RATE = 16000;
+constexpr int MIC_RATE = 32000;  // PDM clock ~2 MHz: well inside the 1.0-3.25 MHz of the SPM1423
 constexpr int SPEAKER_RATE = 16000;
 constexpr float TONE_HZ = 660.0f;
 constexpr int16_t TONE_AMPLITUDE = 2000;  // ~-24 dBFS: soft (the amplifier runs on the battery voltage)
 constexpr int MAX_TONE_S = 3;             // hard limit, also when a command asks for more
 
 bool micOk = false, speakerOk = false;
+bool micSwapped = false;
+bool micLost = false;
+unsigned long lastMicTry = 0;
+constexpr unsigned long MIC_RETRY_MS = 30000;  // a probe takes ~0.4 s, so not more often  // works with CLK and DATA the other way round than pins.h
 float micDb = NAN;
 // Sound level over one window (~1 s)
 double sum = 0, sumSquares = 0;
@@ -34,14 +38,14 @@ int silentWindows = 0;
 unsigned long toneUntil = 0;
 float phase = 0;
 
-bool startMic() {
+bool installMic(int clk, int data, i2s_channel_fmt_t format) {
     i2s_config_t config = {};
     config.mode = static_cast<i2s_mode_t>(I2S_MODE_MASTER | I2S_MODE_RX | I2S_MODE_PDM);
     config.sample_rate = MIC_RATE;
     config.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
-    config.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
+    config.channel_format = format;
     config.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-    config.dma_buf_count = 4;
+    config.dma_buf_count = 8;
     config.dma_buf_len = 256;
     if (i2s_driver_install(MIC_PORT, &config, 0, nullptr) != ESP_OK) {
         return false;
@@ -49,14 +53,93 @@ bool startMic() {
     i2s_pin_config_t pinConfig = {};
     pinConfig.mck_io_num = I2S_PIN_NO_CHANGE;
     pinConfig.bck_io_num = I2S_PIN_NO_CHANGE;
-    pinConfig.ws_io_num = pins::PDM_CLK;
+    pinConfig.ws_io_num = clk;
     pinConfig.data_out_num = I2S_PIN_NO_CHANGE;
-    pinConfig.data_in_num = pins::PDM_DATA;
+    pinConfig.data_in_num = data;
     if (i2s_set_pin(MIC_PORT, &pinConfig) != ESP_OK) {
         i2s_driver_uninstall(MIC_PORT);
         return false;
     }
     return true;
+}
+
+/** What one channel did during a probe: its range, and whether it moved (a real microphone always has noise). */
+struct Channel {
+    int16_t min = INT16_MAX;
+    int16_t max = INT16_MIN;
+    bool moves() const { return max - min > 2; }
+    void describe(char* buf, size_t size, char name) const {
+        if (min > max) snprintf(buf, size, "%c-", name);
+        else if (moves()) snprintf(buf, size, "%c~%d", name, max - min);
+        else snprintf(buf, size, "%c=%d", name, min);
+    }
+};
+
+/**
+ * Listens ~150 ms in stereo with the given pins. The SPM1423 sends on one clock edge (left or right) and the
+ * Grove wires are easy to swap, so the caller tries both pin orders and picks the channel that moves.
+ * With the pins swapped the microphone gets no clock and keeps its output off: trying is harmless.
+ */
+bool probeMic(int clk, int data, Channel& left, Channel& right) {
+    if (!installMic(clk, data, I2S_CHANNEL_FMT_RIGHT_LEFT)) {
+        return false;
+    }
+    int16_t buf[512];
+    size_t bytes = 0;
+    unsigned long start = millis();
+    while (millis() - start < 200) {
+        if (i2s_read(MIC_PORT, buf, sizeof(buf), &bytes, pdMS_TO_TICKS(50)) != ESP_OK) break;
+        if (millis() - start < 50) continue;  // the microphone wakes up after the clock starts
+        for (size_t i = 0; i + 1 < bytes / sizeof(int16_t); i += 2) {
+            // Which slot is "left" differs per chip; only the pair matters here
+            Channel* ch[2] = {&left, &right};
+            for (int c = 0; c < 2; c++) {
+                int16_t s = buf[i + c];
+                if (s < ch[c]->min) ch[c]->min = s;
+                if (s > ch[c]->max) ch[c]->max = s;
+            }
+        }
+    }
+    i2s_driver_uninstall(MIC_PORT);
+    return true;
+}
+
+bool startMic() {
+    struct Try {
+        int clk;
+        int data;
+    };
+    const Try tries[] = {{pins::PDM_CLK, pins::PDM_DATA}, {pins::PDM_DATA, pins::PDM_CLK}};
+    char seen[2][24] = {"", ""};
+    for (size_t t = 0; t < 2; t++) {
+        Channel left, right;
+        if (!probeMic(tries[t].clk, tries[t].data, left, right)) {
+            components::set(Id::Microphone, State::Error, "I2S0 (PDM) start niet");
+            return false;
+        }
+        char l[12], r[12];
+        left.describe(l, sizeof(l), 'L');
+        right.describe(r, sizeof(r), 'R');
+        snprintf(seen[t], sizeof(seen[t]), "%d/%d %s %s", tries[t].clk, tries[t].data, l, r);
+        LOG_INFO("Microfoon proef CLK %d DATA %d: %s %s", tries[t].clk, tries[t].data, l, r);
+        if (!left.moves() && !right.moves()) {
+            continue;
+        }
+        // The slot that moved; with both, left
+        i2s_channel_fmt_t format = left.moves() ? I2S_CHANNEL_FMT_ONLY_LEFT : I2S_CHANNEL_FMT_ONLY_RIGHT;
+        if (!installMic(tries[t].clk, tries[t].data, format)) {
+            components::set(Id::Microphone, State::Error, "I2S0 (PDM) start niet");
+            return false;
+        }
+        micSwapped = t == 1;
+        LOG_INFO("Microfoon: CLK %d, DATA %d, kanaal %s", tries[t].clk, tries[t].data, left.moves() ? "L" : "R");
+        return true;
+    }
+    // Silent everywhere: show what each try saw (=value: the line stays at that value, e.g. no power or no clock)
+    char detail[64];
+    snprintf(detail, sizeof(detail), "stil: %s, %s", seen[0], seen[1]);
+    components::set(Id::Microphone, State::Error, detail);
+    return false;
 }
 
 bool startSpeaker() {
@@ -96,11 +179,12 @@ void finishMicWindow() {
         // A real microphone always has some noise. Allow a few windows (start-up) before saying so.
         if (++silentWindows >= 3) {
             micDb = NAN;
-            components::set(Id::Microphone, State::Error, "geen signaal (CLK en DATA omgewisseld?)");
+            micLost = true;  // maintain() stops the driver and probes again
         }
     } else {
         silentWindows = 0;
-        components::set(Id::Microphone, State::Ok, "SPM1423");
+        components::set(Id::Microphone, State::Ok,
+                        micSwapped ? "werkt, maar CLK en DATA zijn omgewisseld (draden of pins.h)" : "SPM1423");
     }
     sum = sumSquares = 0;
     samples = 0;
@@ -124,6 +208,7 @@ void readMic() {
         samples += n;
         if (samples >= static_cast<uint32_t>(MIC_RATE)) {
             finishMicWindow();
+            if (micLost) return;
         }
     }
 }
@@ -150,10 +235,8 @@ void writeTone() {
 }  // namespace
 
 void begin() {
-    micOk = startMic();
-    if (!micOk) {
-        components::set(Id::Microphone, State::Error, "I2S0 (PDM) start niet");
-    }
+    micOk = startMic();  // sets the state itself when it fails; maintain() tries again every 30 s
+    lastMicTry = millis();
     speakerOk = startSpeaker();
     components::set(Id::Speaker, speakerOk ? State::Unchecked : State::Error,
                     speakerOk ? "test met test_speaker" : "I2S1 start niet");
@@ -162,6 +245,17 @@ void begin() {
 void maintain() {
     if (micOk) {
         readMic();
+        if (micLost) {
+            micLost = false;
+            micOk = false;
+            silentWindows = 0;
+            i2s_driver_uninstall(MIC_PORT);
+            components::set(Id::Microphone, State::Error, "viel stil; zoekt opnieuw");
+            lastMicTry = millis() - MIC_RETRY_MS + 2000;  // probe again in 2 s
+        }
+    } else if (millis() - lastMicTry >= MIC_RETRY_MS) {
+        lastMicTry = millis();
+        micOk = startMic();
     }
     if (toneUntil != 0) {
         if (static_cast<long>(millis() - toneUntil) >= 0) {
