@@ -14,6 +14,8 @@
 //   diag              diagnosis per part     lib/nmea          NMEA sentences without position
 //   head              led ring follows mode  voice             phrases (WAV on LittleFS), lib/wav
 //   compass           needle on the ring     lib/compass       calibration, heading, geo, ring pattern
+//   flash_fs          LittleFS (voice, log)  log_store         continuous log on flash, lib/activity
+//   log_sync          log chunks + acks      lib/log_format    chunk, record, index (tested natively)
 #include <Arduino.h>
 
 #include "audio.h"
@@ -25,11 +27,14 @@
 #include "components.h"
 #include "config_store.h"
 #include "diag.h"
+#include "flash_fs.h"
 #include "gps_test.h"
 #include "head.h"
 #include "inputs.h"
 #include "led_ring.h"
 #include "live_stream.h"
+#include "log_store.h"
+#include "log_sync.h"
 #include "messages.h"
 #include "mqtt_link.h"
 #include "ota_link.h"
@@ -119,6 +124,9 @@ void setup() {
     audio::begin();
     led_ring::begin();
     storage::begin();
+    // LittleFS once, read and write: the voice reads its phrases, the log keeps its chunks (also without wifi)
+    flash_fs::begin();
+    log_store::begin();
     // The head shows the stored mode and the voice speaks at once, also without wifi
     head::begin();
     voice::begin();
@@ -160,6 +168,7 @@ void loop() {
     compass::maintain();  // before the head: it decides who gets the ring
     head::maintain();
     storage::maintain();
+    log_store::maintain();  // logs as long as it is on, also when not configured or without wifi
 
     if (!configured) {
         ble_provisioning::maintain();
@@ -188,6 +197,8 @@ void loop() {
         } else {
             LOG_INFO("Opstart in %s: geen stem", head::name(head::mode()));
         }
+        LOG_INFO("Log: sessie %s, %lu stukken wachten op versturen%s", log_store::sessionId(),
+                 static_cast<unsigned long>(log_store::pending()), log_store::full() ? " (storage_full)" : "");
     }
 
     char command[512];
@@ -195,6 +206,7 @@ void loop() {
     while (mqtt_link::popCommand(command, sizeof(command), len)) {
         commands::handle(command, len);
     }
+    log_sync::maintain();
     live_stream::maintain();
     diag::maintain();
     components::maintain();

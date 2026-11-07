@@ -19,14 +19,26 @@ void beginGpsTest();
 void showGps(const gps_ring::Color* leds);  // gps_ring::LEDS colours
 void endGpsTest();
 
-/** True while a ring test or the satellite test owns the ring. */
+/**
+ * Command `signal` contact: flashes 4x in `color` (head::signalPattern), then the ring goes back to what it had.
+ * Over unlinked, compass and head; a test running at the same time wins (the flashes are not shown).
+ */
+void startSignal(const head::Rgb& color);
+/** The log store is full (storage_full): a short orange flash every 4 s over unlinked, compass and head. */
+void setStorageFull(bool full);
+
+/**
+ * True while a ring test or the satellite test owns the ring, or a signal or the storage-full flash is on: head
+ * and compass then wait and paint again once it is given back.
+ */
 bool busy();
 /** Paints the head (head::LEDS colours); false (nothing painted) while busy(). */
 bool paintHead(const head::Rgb* leds);
 /**
  * Paints the compass (compass_ring::LEDS colours); false (nothing painted) while busy(). Who gets the ring
- * between head and compass is decided by `compass` (compass::ownsRing()): tests > calibration > unlinked >
- * compass > head.
+ * between head and compass is decided by `compass` (compass::ownsRing()). The order is tests > calibration >
+ * alignment > signal > storage full > unlinked > compass > head; commands.cpp holds a signal back during
+ * calibration and alignment.
  */
 bool paintCompass(const compass_ring::Rgb* leds);
 

@@ -10,7 +10,7 @@
 // behind Traefik on port 443). TLS checks the server against the Let's Encrypt roots in include/certs.h.
 //
 // On connect it publishes status "online" and info (firmware, board, ip, reset_reason; both retained) and
-// subscribes to its cmd, mode and compass topics. The broker publishes status "offline" when the device disappears
+// subscribes to its cmd, mode, compass and log_chunk_ack topics. The broker publishes status "offline" when the device disappears
 // (last will). `mode` and `compass` are retained: the device gets the last value after every (re)connect;
 // maintain() hands them to their handlers in the main loop.
 namespace mqtt_link {
@@ -32,6 +32,8 @@ void onCompass(CompassHandler handler);
 void maintain();
 /** Takes the next received command (JSON) off the queue; false when there is none. */
 bool popCommand(char* buf, size_t size, size_t& len);
+/** Takes the next acknowledged log chunk (topic log_chunk_ack, already parsed) off its queue; false when none. */
+bool popLogChunkAck(contract::LogChunkAck& out);
 /** Uses another broker URI (found through discovery) and reconnects. */
 void useBroker(const char* uri);
 const char* brokerUri();
