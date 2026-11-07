@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass, ring uitlijnen, align_ring, kompasassen, compass_axes, MAG_AXES]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass, ring uitlijnen, align_ring, kompasassen, compass_axes, MAG_AXES, simulator, scenario, logstukken, rondje naspelen]
 code:
   - backend/app/
-bijgewerkt: sprint-5b
+bijgewerkt: sprint-6
 ---
 
 # Beheer
@@ -32,6 +32,7 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Ring uitlijnen (na het kalibreren, één keer na het inbouwen) | #9 Apparaten, kaart Kompas, "Ring uitlijnen": rechtop houden, de brandende led naar het noorden draaien, "Vastleggen". Zonder app: `… watch_device.py cmd <id> align_ring --args '{"step": "start"}'` en daarna `confirm` of `cancel`. Bij het onderdeel Kompas staat dan "gekalibreerd en uitgelijnd" | beheerder |
 | Kompasassen meten (als de naald bij kantelen wegloopt) | `backend/.venv/bin/python tools/compass_axes.py <id>` (60 s; `--seconds`, `--save <bestand>`, `--input <bestand>`). Draai de communicator ondertussen langzaam rond en kantel hem in alle richtingen. De tool print de regel `MAG_AXES` voor `firmware/src/pins.h`, of waarom er geen uitkomst is (te weinig bewogen, kalibratie twijfelachtig). Na een nieuwe `MAG_AXES`: firmware via OTA en de ring opnieuw uitlijnen | ontwikkelaar |
 | Meekijken met een apparaat op de broker (logs, `mode`, `compass`), of `mode`, het kompas of een commando sturen zonder backend | `backend/.venv/bin/python tools/watch_device.py <id>` (`--seconds`, `--until`, `--telemetry`), `… mode <id> <mode>`, `… compass <id> off\|north`, `… compass <id> target --lat <graden> --lon <graden> --radius <m>`, `… cmd <id> <naam> --args '<json>'`, `… ack <id> <sessie> <seq>` (logstuk bevestigen), `… signal <id> --color wind`. `mode`, `compass`, `cmd`, `ack` en `signal` omzeilen de database: alleen om te testen. Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
+| Een middag naspelen zonder hardware | `backend/.venv/bin/python tools/simulate_device.py --scenario <full\|partial\|first_contact_series\|go_to_place\|no_time>` stuurt een middag als logstukken (tijden in het verleden). `--step N` speelt één stap van `first_contact_series`, `--exit-when-done` stopt als alles bevestigd is, en `--drop-after N` speelt een wegvallende verbinding na (de volgende start gaat verder). Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
 | Stem opnieuw maken (nieuwe of gewijzigde zin in `phrases`) | `backend/.venv/bin/python tools/make_phrases.py` (macOS; `--only <sleutel>` voor één zin, `--check` meldt ontbrekende WAV's), daarna de WAV's committen. Zie [Stem](onderdelen/stem.md) | ontwikkelaar |
 | Zinnen op de communicator zetten | `cd firmware && pio run -e ota -t uploadfs` (via USB: `-e dev`); wist alleen LittleFS | ontwikkelaar |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
