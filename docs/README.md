@@ -23,5 +23,7 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe de ESP32's met de backend praten (broker, contract, accounts) | [onderdelen/koppeling.md](onderdelen/koppeling.md) |
 | Hoe de firmware in elkaar zit en hoe ik flash | [onderdelen/firmware.md](onderdelen/firmware.md) |
 | Hoe ik zie welke berichten van en naar een controller gaan (Debug-tab) | [onderdelen/debug-logboek.md](onderdelen/debug-logboek.md) |
+| Hoe een kind de communicator verbindt en het controlescherm werkt (rollen, koppelen, `mode`) | [onderdelen/onboarding.md](onderdelen/onboarding.md) |
+| Hoe de communicator spreekt (vaste zinnen, WAV, LittleFS) | [onderdelen/stem.md](onderdelen/stem.md) |
 
 Nieuwe onderdelen (inloggen, een koppeling, een rekenregel) krijgen een eigen bestand in `onderdelen/` volgens het sjabloon van de skill `documentatie`.
