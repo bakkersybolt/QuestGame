@@ -74,7 +74,7 @@ Gelezen door Docker Compose, `dev.sh`, `appcreator dev` en Vite. Zie [Lokaal ont
 | `REMOTE_LOG_LEVEL` | Laagste logniveau via MQTT: 0 debug … 3 error |
 | `FIRMWARE_VERSION` | Versie die de controller in `info` meldt; verhoog hem bij elke nieuwe versie |
 | `[env:ota]` | Als `dev`, maar uploadt via wifi (espota); leest `OTA_HOST` en `OTA_PASSWORD` met `scripts/ota_env.py` |
-| `board_build.filesystem` | `littlefs`: de datapartitie (`spiffs` in `partitions_16MB.csv`) bevat LittleFS met de bestanden uit `firmware/data/` (de zinnen van de stem), te uploaden met `pio run -t uploadfs` |
+| `board_build.filesystem` | `littlefs`: de datapartitie (`spiffs` in `partitions_16MB.csv`) bevat LittleFS met de bestanden uit `firmware/data/` (de zinnen van de stem) en het continue log. `pio run -t uploadfs` wist de hele partitie, ook het log: alleen na "Log: alles bevestigd" |
 | `BOOT_GUARD_SELFTEST_FAIL` | Alleen om te testen: `1` keurt een nieuwe versie nooit goed, zodat de rollback volgt. Niet in `platformio.ini` zetten, maar per build: `PLATFORMIO_BUILD_FLAGS="-D BOOT_GUARD_SELFTEST_FAIL=1" pio run -e ota -t upload` |
 
 De assen van het kompas (`MAG_AXES`) en de richting van de led-ring (`RING_CLOCKWISE`, `RING_LED0_DEG`) staan als constanten in `firmware/src/pins.h`, niet in `platformio.ini`: zie [Kompas](onderdelen/kompas.md).

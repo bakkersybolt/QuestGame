@@ -1,14 +1,14 @@
 ---
 onderwerp: Koppeling met de hardware
 categorie: onderdeel
-trefwoorden: [debug, mode, compass, kompas, calibrate_compass, align_ring, play_phrase, hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
+trefwoorden: [debug, log_chunk, log_chunk_ack, logboek, signal, storage_full, scenario, mode, compass, kompas, calibrate_compass, align_ring, play_phrase, hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
 code:
   - contract/messages.json
   - backend/app/iot/
   - backend/app/api/v1/endpoints/devices.py
   - mosquitto/
   - tools/
-bijgewerkt: sprint-5b
+bijgewerkt: sprint-6
 ---
 
 # Koppeling met de hardware
@@ -25,7 +25,7 @@ De ESP32's en de backend praten alleen via de MQTT-broker Mosquitto, volgens het
 | 4 | De backend leest alle apparaattopics, slaat metingen, `info` en acks op en stuurt elk bericht live naar de frontend | `app/iot/handlers.py`, WebSocket `/api/v1/devices/stream` |
 | 5 | Een commando gaat via `POST /api/v1/devices/<id>/commands` naar `devices/<id>/cmd`; het apparaat antwoordt met een ack | `endpoints/devices.py`, `firmware/src/commands.cpp` |
 
-Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd|mode|compass|diag>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
+Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd|mode|compass|diag|log_chunk|log_chunk_ack>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
 
 ## Commando's en wat de backend bewaart
 
@@ -45,11 +45,17 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd|
 | `mode` (backend → apparaat, retained, QoS 1) | `devices.mode` (`unlinked`, `low_energy`, `connected`) publiceren met `publish_mode` na koppelen, ontkoppelen, reset, een nieuw apparaat en elke brokerverbinding; het apparaat logt `mode=<waarde>`, zet de kop en spreekt bij een wisseling (zie [Onboarding](onboarding.md)) |
 | `compass` (backend → apparaat, retained, QoS 1) | `off`, `north` of `target` met het doel, gepubliceerd met `publish_compass`; zie [Kompas](kompas.md) |
 | `calibrate_compass` (`seconds` 10–60, standaard 20), `align_ring` (`step` `start`/`confirm`/`cancel`) | doorsturen; zonder kompas `sensor_unavailable`, `confirm`/`cancel` zonder `start` `invalid_args`. De uitkomst komt als logregel en in `detail` van `compass` |
+| `log_chunk` (apparaat → backend, QoS 1) | een minuut van het continue log: opslaan, bevestigen en de rondjes bijwerken; zie [Logboek](logboek.md) en [Rondjes](rondjes.md) |
+| `log_chunk_ack` (backend → apparaat, QoS 1, niet retained) | `{v, session_id, seq}` per opgeslagen of al bekend stuk; pas dan wist de communicator het |
+| `signal` (`pattern` `contact`, `color` `fire`/`wind`/`ice`/`water`) | de backend stuurt hem zelf bij het eerste contact, alleen naar een online communicator (`send_device_command` in `app/services/device_commands.py`); de kop flitst 4× in die kleur. Onbekend patroon of kleur: `invalid_args` |
+| Foutcode `storage_full` | geen fout in een ack: het log op flash is vol. Het apparaat zet in `components` `storage` op `error` met `detail` "storage_full: …" en stuurt een logregel |
 | `play_phrase` (`phrase` uit `phrases`) | doorsturen; onbekende zin `invalid_args`, zin zonder WAV `not_found` (zie [Stem](stem.md)). De backend stuurt hem zelf niet |
 
 De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 
 Elk bericht komt ook ruw in een logboek voor de tab **Debug**: zie [Berichtenlogboek](debug-logboek.md).
+
+Een herhaald commando-id (de laatste 8) voert het apparaat niet opnieuw uit; het stuurt alleen de eerdere ack.
 
 Na elke (her)verbinding met de broker vult de backend de rol van elk bestaand apparaat aan met de rechten voor alle topics uit het contract (`sync_device_roles` in `app/iot/service.py`). Zo mag een apparaat dat vóór een nieuw topic is aangemaakt, er ook op publiceren. Daarna publiceert ze de `mode` en het `compass` van elk apparaat opnieuw.
 
@@ -68,7 +74,7 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 ## Beheer en valkuilen
 
 - Het wachtwoord van een apparaat wordt één keer getoond. Kwijt: **Nieuw wachtwoord** in de app en het apparaat opnieuw instellen. Het oude wachtwoord werkt meteen niet meer: tot het nieuwe instellen blijft het apparaat offline.
-- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent alle commando's, volgt `mode` en `compass` en logt "🔊 <tekst>" waar de communicator zou spreken, en meldt de onderdelen zoals de testset op 2026-11-03 (camera en microSD niet gevonden); met `--rollback` meldt hij `reset_reason: ota_rollback`. Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status`, `info` en `components` op de broker), dan verwijderen in de app.
+- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent alle commando's, volgt `mode` en `compass` en logt "🔊 <tekst>" waar de communicator zou spreken, en meldt de onderdelen zoals de testset op 2026-11-03 (camera en microSD niet gevonden); met `--rollback` meldt hij `reset_reason: ota_rollback`, en met `--scenario` speelt hij een middag na als logstukken (zie [Beheer](../beheer.md)). Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status`, `info` en `components` op de broker), dan verwijderen in de app.
 - Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd.
 - Problemen oplossen: zie [beheer.md](../beheer.md#problemen).
 
@@ -77,4 +83,5 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 - [Firmware](firmware.md)
 - [Berichtenlogboek](debug-logboek.md)
 - [Kompas op de led-ring](kompas.md)
+- [Logboek](logboek.md)
 - [Configuratie](../configuratie.md)

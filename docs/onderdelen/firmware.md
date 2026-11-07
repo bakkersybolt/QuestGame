@@ -84,6 +84,7 @@ Elk onderdeel meldt `ok`, `missing`, `error`, `unchecked` of `disabled` (uitgeze
 | Opruimen | Een bestand gaat weg zodra al zijn stukken bevestigd zijn |
 | Ruimte | ~16 KB per uur: de ~3,7 MB naast de stem is ruim 200 uur |
 | Vol | Onder 64 KB vrij of bij 24 wachtende sessies: loggen stopt, `storage` wordt `error` "storage_full: …", logregel, ring knippert oranje |
+| Thuis-wifi | Verbonden: de sterkte (`wifi_rssi`); "netwerk niet gevonden" in de laatste 90 s: `null` (niet zichtbaar); anders weggelaten (niet gemeten) |
 | Batterij | Onder 10 %: lopend stuk meteen weggeschreven; onder 5 %: loggen stopt (tot 8 %) |
 
 ## Beheer en valkuilen

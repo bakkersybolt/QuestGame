@@ -9,7 +9,7 @@ code:
   - firmware/src/voice.cpp
   - firmware/src/head.cpp
   - firmware/lib/wav/
-bijgewerkt: sprint-5
+bijgewerkt: sprint-6
 ---
 
 # Stem van de communicator
@@ -32,7 +32,7 @@ De communicator beslist dit zelf; de backend publiceert alleen `mode` en stuurt 
 
 `backend/.venv/bin/python tools/make_phrases.py` leest `phrases`, laat de engine (`--engine say`, macOS `say -v Xander`) elke tekst uitspreken, maakt er een robotstem van (ringmodulatie op 70 Hz plus een kort metalen echo, in puur Python) en schrijft mono 16 kHz 16 bit naar `firmware/data/phrases/<sleutel>.wav`. De WAV's staan in git. `--check` meldt ontbrekende bestanden, `--only <sleutel>` maakt één zin opnieuw. Een andere engine is een klasse met `synthesize(text) -> bytes` in `ENGINES`; firmware en backend veranderen dan niet.
 
-Op de controller zetten: `cd firmware && pio run -e ota -t uploadfs` (via wifi) of `-e dev` via USB. Dat wist alleen de LittleFS-partitie.
+Op de controller zetten: `cd firmware && pio run -e ota -t uploadfs` (via wifi) of `-e dev` via USB. Dat wist de hele LittleFS-partitie, ook het [continue log](logboek.md): doe het pas als de communicator thuis alles heeft verstuurd (logregel "Log: alles bevestigd").
 
 ## Afspelen
 
