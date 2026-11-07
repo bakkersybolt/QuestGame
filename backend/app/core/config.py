@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     # Address a device uses to reach the broker; empty in development (tools/ fill in the laptop's address)
     MQTT_PUBLIC_URI: str = ""
     TELEMETRY_KEEP_DAYS: int = 30
+    # The continuous log of the communicators (log_chunks); sessions and outings stay
+    LOG_KEEP_DAYS: int = 30
     # Log every SQL statement (very busy with devices); for debugging only
     SQL_ECHO: bool = False
 
@@ -67,6 +69,11 @@ class Settings(BaseSettings):
     # Play field (game map): default circle radius and the most targets in a proposal
     PLAYFIELD_DEFAULT_RADIUS_M: float = 50
     PLAYFIELD_MAX_TARGETS: int = 20
+
+    # Outings (rondjes, sprint 6): an outing is closed after this many indoor minutes in a row
+    OUTING_CLOSE_INDOOR_MINUTES: int = 5
+    # Weather for the outdoor score (temperature and humidity per hour); replaced in the tests
+    OPEN_METEO_URL: str = "https://api.open-meteo.com/v1/forecast"
 
     # Test only, and only with DEBUG on: answer PDOK, Nominatim and Overpass from JSON files in this directory
     EXTERNAL_FIXTURES_DIR: str = ""

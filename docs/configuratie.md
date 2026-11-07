@@ -1,13 +1,13 @@
 ---
 onderwerp: Configuratie
 categorie: configuratie
-trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, TEST_DATABASE_URL, littlefs, FIRMWARE_VERSION, nominatim, overpass, middelpunt]
+trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, TEST_DATABASE_URL, littlefs, FIRMWARE_VERSION, nominatim, overpass, middelpunt, LOG_KEEP_DAYS, OPEN_METEO_URL, rondjes]
 code:
   - backend/app/core/config.py
   - .env
   - firmware/platformio.ini
   - frontend/.env
-bijgewerkt: sprint-5
+bijgewerkt: sprint-6
 ---
 
 # Configuratie
@@ -32,6 +32,9 @@ Elke instelling uit `backend/app/core/config.py` staat hieronder; `backend/tests
 | `MQTT_ADMIN_PASSWORD` | ja | uit `.env` | Wachtwoord van dat account; lokaal willekeurig aangemaakt | ja |
 | `MQTT_PUBLIC_URI` | nee | leeg | Brokeradres dat een apparaat krijgt (productie: `wss://<domein>/mqtt`) | nee |
 | `TELEMETRY_KEEP_DAYS` | nee | `30` | Hoe lang metingen bewaard blijven | nee |
+| `LOG_KEEP_DAYS` | nee | `30` | Hoe lang de logstukken van de communicators (`log_chunks`) bewaard blijven; sessies en rondjes blijven | nee |
+| `OUTING_CLOSE_INDOOR_MINUTES` | nee | `5` | Na zoveel binnenminuten op rij is een rondje afgesloten | nee |
+| `OPEN_METEO_URL` | nee | `https://api.open-meteo.com/v1/forecast` | Weer per uur (temperatuur, vocht) voor de buiten-score; alleen het middelpunt van het speelveld, afgerond op 2 decimalen | nee |
 | `SQL_ECHO` | nee | `False` | Elke SQL-opdracht loggen; alleen om te debuggen | nee |
 | `APP_PASSWORD` | ja (productie) | leeg | Het ene wachtwoord van de app. Leeg = geen inloggen, alleen toegestaan met `DEBUG` aan; anders start de backend niet. Productie: via het GitHub-secret `APP_SECRETS` | ja |
 | `DEFAULT_CENTER_LAT`, `DEFAULT_CENTER_LON` | nee | `52.1326`, `5.2913` | Middelpunt van de kaart zolang het speelveld geen grens heeft (midden van Nederland) | nee |
