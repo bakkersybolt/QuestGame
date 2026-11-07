@@ -593,3 +593,20 @@ firmware rekent het noorden om naar het vlak van de ring.
   meedraait.
 - Controles groen op `f055eae`: pytest 893, ruff, lint, `vue-tsc --build --force`, build, vitest 594, e2e 26/26,
   pio dev/prod/ota (flash 18,0 %), native 79/79.
+
+## Fase 3c – Assen en stabiliteit (sequentieel, toegevoegd tijdens de hardwarestop)
+
+**Aanleiding (hardwarestop, 2026-11-07):** stilstaand rechtop is de koers stabiel (± 1°, 70 s live, 5 Hz). Bij 20°
+kantelen in de hand springt hij 30–80° en valt hij vaak weg (NaN). Vermoeden: de assen van de LIS3MDL en de
+LSM6DS3TR-C liggen niet gelijk (aangenomen in fase 2), waardoor de kantelcorrectie faalt. Daarnaast: 5 Hz met zwakke
+afvlakking, en de kaart toont niet of kalibreren/uitlijnen gelukt is.
+
+- **Diagnose:** de live-stream krijgt ruwe metingen (gekalibreerd magneetveld in de eigen assen van de LIS3MDL, en de
+  versnelling) plus `tilt_deg`; de live-array wordt groter (lost todo `live-stream-array-vergroten.md` op). Nieuw
+  `tools/compass_axes.py`: neemt de live-stream op terwijl de gebruiker draait en kantelt, en zoekt de assenomzetting
+  (24 draaiingen) waarbij de hoek tussen veld en zwaartekracht het constantst is (NL: inclinatie ~67°).
+- **Assen instelbaar:** `MAG_SIGN_X/Y/Z` in `pins.h` wordt een volledige omzetting (permutatie + teken).
+- **Gyroscoop:** complementair filter (gyro voor de korte termijn, kompas voor de lange), meten op ~25–50 Hz;
+  zwaartekracht afgevlakt; korte uitval (NaN) houdt de laatste koers ~1 s vast.
+- **Kaart Kompas:** toont live de `detail` van het onderdeel Kompas en de uitkomst van kalibreren/uitlijnen.
+- Firmware **0.6.2**, OTA, daarna meet de gebruiker met `compass_axes.py` en zet de leider de omzetting.
