@@ -43,6 +43,19 @@ async def test_player_may_fetch_the_map_svg(player_client, db):
     assert response.json()["detail"] == "Teken eerst je speelveld"
 
 
+async def test_map_svg_for_the_player_has_no_address(player_client, client, db):
+    play_area = await make_play_area(db)
+    play_area.address = "Teststraat 1, Testdorp"
+    await db.commit()
+
+    player_svg = (await player_client.get("/api/v1/play-area/map.svg")).text
+    assert 'aria-label="Kaart van je erf"' in player_svg
+    assert "Teststraat" not in player_svg
+
+    admin_svg = (await client.get("/api/v1/play-area/map.svg")).text
+    assert 'aria-label="Game-map rond Teststraat 1, Testdorp"' in admin_svg
+
+
 def test_openapi_documents_the_error_codes():
     responses = app.openapi()["paths"][API]["get"]["responses"]
     assert {"200", "409"} <= set(responses)
