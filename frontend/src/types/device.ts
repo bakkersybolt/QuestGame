@@ -3,6 +3,9 @@
  * events of `/api/v1/devices/stream` (`backend/app/iot/handlers.py`; `live` is passed on, never stored). The messages
  * themselves are in `contract/messages.json`.
  */
+import type { components } from './schema'
+
+type Schemas = components['schemas']
 
 /**
  * Reason of the last start (`info.reset_reason`, `reset_reasons` in `contract/messages.json`). The backend passes the
@@ -61,8 +64,22 @@ export interface Device {
   login_code?: string | null
   player_id?: number | null
   mode?: DeviceMode
+  /** Compass on the led ring (sprint 5b): the chosen mode and, with `quest`, the target of the open quest. */
+  compass: CompassState
   created_at: string
 }
+
+/**
+ * What the led ring shows as a compass needle, chosen on #9: `off`, `north`, or `quest` (towards the place of the open
+ * quest of the player; without such a quest the ring shows the head).
+ */
+export type CompassMode = Schemas['CompassMode']
+/** The target with `quest`: the open go_to_place quest and its place (no coordinates in the app). */
+export type CompassTarget = Schemas['CompassTarget']
+/** `target` is null unless the mode is `quest` and the player has an open quest to a place. */
+export type CompassState = Schemas['CompassState']
+/** PUT /devices/{id}/compass. */
+export type CompassUpdate = Schemas['CompassUpdate']
 
 /** The state of a communicator for its head and voice (`modes` in `contract/messages.json`). */
 export type DeviceMode = 'unlinked' | 'low_energy' | 'connected'

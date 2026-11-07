@@ -118,7 +118,8 @@ export interface paths {
         put?: never;
         /**
          * Apparaat aanmaken
-         * @description Creates the device and its broker account. The password is in the answer, only this once.
+         * @description Creates the device and its broker account, and publishes its mode (`unlinked`, retained). The password
+         *     is in the answer, only this once.
          */
         post: operations["create_device_api_v1_devices_post"];
         delete?: never;
@@ -162,6 +163,28 @@ export interface paths {
          *     player stays: a new code only matters for the next login.
          */
         put: operations["set_login_code_api_v1_devices__device_id__login_code_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/compass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kompasstand van de led-ring kiezen
+         * @description `{"mode": "quest"}` points the ring to the place of the open quest of the player, `north` to the
+         *     north, `off` makes it the head again. Saves `devices.compass_mode` and publishes the compass
+         *     (retained).
+         */
+        put: operations["set_compass_api_v1_devices__device_id__compass_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -381,7 +404,8 @@ export interface paths {
         };
         /**
          * De game-map als SVG
-         * @description The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets).
+         * @description The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets). For a player the
+         *     `aria-label` has no address ("Kaart van je erf").
          */
         get: operations["get_map_svg_api_v1_play_area_map_svg_get"];
         put?: never;
@@ -512,6 +536,32 @@ export interface paths {
          */
         post: operations["reset_onboarding_api_v1_player_reset_onboarding_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/player/test-quest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Testopdracht geven: ga naar een plek
+         * @description A go_to_place quest (source `test`) to the place; an open quest is `cancelled` first (at most one is
+         *     open). The compass of the linked communicator is published again.
+         */
+        post: operations["create_test_quest_api_v1_player_test_quest_post"];
+        /**
+         * Testopdracht stoppen
+         * @description The open test quest becomes `cancelled` and the compass is published again; no open test quest: 204
+         *     as well (nothing to do).
+         */
+        delete: operations["cancel_test_quest_api_v1_player_test_quest_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -667,6 +717,49 @@ export interface components {
          * @enum {string}
          */
         CompassDirection: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
+        /**
+         * CompassMode
+         * @description What the led ring shows as a compass needle, chosen per device on #9.
+         *
+         *     `quest` points to the place of the player's open quest; the backend turns it into the contract's `target`
+         *     (or `off` without such a quest) on the retained topic `compass` (app/services/compass.py).
+         * @enum {string}
+         */
+        CompassMode: "off" | "north" | "quest";
+        /**
+         * CompassState
+         * @description The compass of a device as the app shows it on #9 (app/services/compass.py builds it).
+         */
+        CompassState: {
+            /** @description off | north | quest (gekozen op #9) */
+            mode: components["schemas"]["CompassMode"];
+            /** @description Het doel bij mode quest met een open opdracht naar een plek; anders null */
+            target: components["schemas"]["CompassTarget"] | null;
+        };
+        /**
+         * CompassTarget
+         * @description The place the ring points to: the open go_to_place quest of the linked player (no coordinates).
+         */
+        CompassTarget: {
+            /** Quest Id */
+            quest_id: number;
+            /** Place Id */
+            place_id: number;
+            /** Place Name */
+            place_name: string;
+            /**
+             * Radius M
+             * @description Aankomststraal in meters (5-30)
+             */
+            radius_m: number;
+        };
+        /**
+         * CompassUpdate
+         * @description PUT /devices/{device_id}/compass: the compass mode of the led ring.
+         */
+        CompassUpdate: {
+            mode: components["schemas"]["CompassMode"];
+        };
         /** ComponentRead */
         ComponentRead: {
             /**
@@ -768,6 +861,7 @@ export interface components {
             player_id?: number | null;
             /** @default unlinked */
             mode: components["schemas"]["DeviceMode"];
+            compass: components["schemas"]["CompassState"];
             /**
              * Created At
              * Format: date-time
@@ -831,6 +925,7 @@ export interface components {
             player_id?: number | null;
             /** @default unlinked */
             mode: components["schemas"]["DeviceMode"];
+            compass: components["schemas"]["CompassState"];
             /**
              * Created At
              * Format: date-time
@@ -1358,13 +1453,13 @@ export interface components {
          * QuestSource
          * @enum {string}
          */
-        QuestSource: "onboarding" | "chapter" | "follow_up";
+        QuestSource: "onboarding" | "chapter" | "follow_up" | "test";
         /**
          * QuestStatus
-         * @description open -> completed | partial; never back to open.
+         * @description open -> completed | partial | cancelled; never back to open.
          * @enum {string}
          */
-        QuestStatus: "open" | "completed" | "partial";
+        QuestStatus: "open" | "completed" | "partial" | "cancelled";
         /**
          * Role
          * @enum {string}
@@ -1383,6 +1478,36 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * TestQuestCreate
+         * @description POST /player/test-quest: a go_to_place quest to a place, given by the admin on #9.
+         */
+        TestQuestCreate: {
+            /** Place Id */
+            place_id: number;
+            /**
+             * Radius M
+             * @description Aankomststraal in meters
+             * @default 10
+             */
+            radius_m: number;
+        };
+        /**
+         * TestQuestRead
+         * @description The test quest that is now open for the player.
+         */
+        TestQuestRead: {
+            /** Id */
+            id: number;
+            /** Place Id */
+            place_id: number;
+            /** Place Name */
+            place_name: string;
+            /** Radius M */
+            radius_m: number;
+            /** Instruction */
+            instruction: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1793,6 +1918,53 @@ export interface operations {
             };
             /** @description Niet precies 4 cijfers */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_compass_api_v1_devices__device_id__compass_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompassUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceRead"];
+                };
+            };
+            /** @description Apparaat niet gevonden */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mode is niet off, north of quest */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (fundament sprint 5b) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2529,6 +2701,118 @@ export interface operations {
             };
             /** @description Log opnieuw in (geen cookie, of de speler van het cookie bestaat niet meer) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_test_quest_api_v1_player_test_quest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestQuestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestQuestRead"];
+                };
+            };
+            /** @description Log opnieuw in (geen cookie, of de speler van het cookie bestaat niet meer) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description De plek bestaat niet (meer) of is verborgen */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Er is geen communicator gekoppeld. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description radius_m buiten 5-30 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (fundament sprint 5b) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_test_quest_api_v1_player_test_quest_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Log opnieuw in (geen cookie, of de speler van het cookie bestaat niet meer) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (fundament sprint 5b) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
