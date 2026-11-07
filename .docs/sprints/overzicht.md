@@ -136,13 +136,13 @@ Herzien op 2026-11-07 na het onboardingbesluit (`.docs/game-design/brainstorm/on
 
 Tussensprint (2026-11-07): de led-ring als kompasnaald. Een eerste antwoord op de open vraag `kompas-op-communicator.md`.
 
-- [ ] **30. Kompas wijst het noorden:** de beheerder zet de kompasstand op "noorden" en kalibreert het kompas; de led die naar het noorden wijst licht op, ook als de communicator schuin wordt gehouden.
+- [x] **30. Kompas wijst het noorden:** de beheerder zet de kompasstand op "noorden" en kalibreert het kompas; de led die naar het noorden wijst licht op, ook als de communicator schuin wordt gehouden.
   - Entiteiten: `devices.compass_mode` (migratie 0007)
   - Endpoints: `PUT /devices/{id}/compass`; `DeviceRead.compass`
   - Schermen: #9 Apparaten, tab Overzicht (kaart Kompas)
   - Berichten: retained topic `compass`, commando `calibrate_compass`; `heading_deg` gekalibreerd en kantelgecorrigeerd
   - Firmware 0.6.0: `lib/compass` (kalibratie, kantelcorrectie, ringpatroon), kalibratie in NVS, voorrang op de ring
-- [ ] **31. Kompas wijst naar het doel:** een open quest met een plek (testopdracht `go_to_place` vanaf #9) laat de ring naar die plek wijzen, ook zonder wifi; binnen de straal pulseert de ring groen en de app toont de afstand.
+- [x] **31. Kompas wijst naar het doel:** een open quest met een plek (testopdracht `go_to_place` vanaf #9) laat de ring naar die plek wijzen, ook zonder wifi; binnen de straal pulseert de ring groen en de app toont de afstand.
   - Entiteiten: `quests.status` `cancelled`, `quests.source` `test`, questtype `go_to_place`
   - Endpoints: `POST`/`DELETE /player/test-quest`
   - Schermen: #9 Apparaten (testopdracht, koers en afstand)

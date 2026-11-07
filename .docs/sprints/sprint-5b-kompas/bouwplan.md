@@ -610,3 +610,25 @@ afvlakking, en de kaart toont niet of kalibreren/uitlijnen gelukt is.
   zwaartekracht afgevlakt; korte uitval (NaN) houdt de laatste koers ~1 s vast.
 - **Kaart Kompas:** toont live de `detail` van het onderdeel Kompas en de uitkomst van kalibreren/uitlijnen.
 - Firmware **0.6.2**, OTA, daarna meet de gebruiker met `compass_axes.py` en zet de leider de omzetting.
+
+## Stand na fase 3c (Assen en stabiliteit) – klaar
+
+### Firmware (0.6.2)
+
+- `lib/compass/src/compass_filter.{h,cpp}` (`Estimator`): zwaartekracht tau 0,3 s met gyro, complementair koersfilter
+  (tau 1 s, max 45°/s correctie), gyro-nulpunt leren, 1 s vasthouden. `compass_math`: `AxisMap`, `remap`, `wrap180`.
+- `sensors.cpp`: eigen stap van 25 ms (IMU 104 Hz, gyro ±500 °/s, LIS3MDL 80 Hz). `pins.h`: `MAG_AXES[3] = {1, 2, 3}`
+  (na een wijziging de ring opnieuw uitlijnen).
+- Live-stream: `mag_x/y/z_ut`, `acc_x/y/z`, `tilt_deg`; `LIVE_MAX_ITEMS=20`, `LIVE_PAYLOAD_SIZE=768`.
+- `components::republish()` na kalibreren (gelukt/verworpen) en uitlijnen.
+
+### Tools en frontend
+
+- `tools/compass_axes.py` (`--seconds`, `--save`, `--input`); tests `backend/tests/test_compass_axes.py`.
+- Kaart Kompas: `compass-status` (detail van het onderdeel), `compass-outcome` (uitkomst kalibreren/uitlijnen), prop
+  `compassLog`.
+
+### Hardwarestop
+
+- Gebruiker: de ring wijst het noorden netjes aan (0.6.2). Niet gedaan: assenmeting, kantelen, buiten met een doel →
+  todo `.todos/firmware/src/kompas-hardwaretest-afronden.md`.
