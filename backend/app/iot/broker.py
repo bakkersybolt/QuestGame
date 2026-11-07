@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 MessageHandler = Callable[[str, bytes], Awaitable[None]]
 ConnectedHandler = Callable[[], Awaitable[None]]
+SentHandler = Callable[[str, bytes], Awaitable[None]]
 
 RECONNECT_MIN_S = 1.0
 RECONNECT_MAX_S = 30.0
@@ -40,12 +41,18 @@ class DynsecError(RuntimeError):
 
 class Broker:
     def __init__(
-        self, settings: Settings, on_message: MessageHandler, on_connected: ConnectedHandler | None = None
+        self,
+        settings: Settings,
+        on_message: MessageHandler,
+        on_connected: ConnectedHandler | None = None,
+        on_sent: SentHandler | None = None,
     ) -> None:
         self._settings = settings
         self._on_message = on_message
         # Runs after every (re)connect, once subscribed; the reader already runs, so it may call dynsec()
         self._on_connected = on_connected
+        # Runs after every publish on a device topic (devices/<id>/...), for the message journal
+        self._on_sent = on_sent
         self._client: aiomqtt.Client | None = None
         self._connected = asyncio.Event()
         self._pending: dict[str, asyncio.Future[list[dict[str, Any]]]] = {}
@@ -161,6 +168,11 @@ class Broker:
             await self._client.publish(topic, message, qos=qos, retain=retain)
         except aiomqtt.MqttError as error:  # the connection dropped between the check and the publish
             raise BrokerUnavailable(f"MQTT-broker niet verbonden ({error})") from error
+        if self._on_sent is not None and contract.parse_topic(topic) is not None:
+            try:
+                await self._on_sent(topic, message.encode())
+            except Exception:
+                logger.exception("Fout bij vastleggen van verzonden bericht op %s", topic)
 
     async def send_command(self, device_id: str, command: contract.Command) -> None:
         await self.publish(

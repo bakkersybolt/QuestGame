@@ -23,6 +23,7 @@ from app.db.session import get_db  # noqa: E402
 from app.iot import contract  # noqa: E402
 from app.iot.broker import BrokerUnavailable  # noqa: E402
 from app.iot.hub import Hub  # noqa: E402
+from app.iot.journal import MessageJournal  # noqa: E402
 from app.iot.service import get_iot  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.geocoding import nominatim_limiter  # noqa: E402
@@ -54,6 +55,7 @@ class FakeBroker:
 class FakeIot:
     def __init__(self) -> None:
         self.hub = Hub()
+        self.journal = MessageJournal()
         self.broker = FakeBroker()
 
 

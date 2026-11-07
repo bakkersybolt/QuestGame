@@ -3,7 +3,7 @@
 import re
 import secrets
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
@@ -23,6 +23,7 @@ from app.schemas.device import (
     DeviceCreated,
     DeviceCredentials,
     DeviceRead,
+    MessageRead,
     TelemetryRead,
 )
 
@@ -143,6 +144,7 @@ async def delete_device(device_id: str, db: DbSession, iot: Iot):
     await db.execute(delete(Command).where(Command.device_pk == device.id))
     await db.delete(device)
     await db.commit()
+    iot.journal.clear(device_id)
 
 
 @router.post("/{device_id}/credentials", response_model=DeviceCredentials, summary="Nieuw wachtwoord")
@@ -164,6 +166,20 @@ async def list_telemetry(device_id: str, db: DbSession, limit: Annotated[int, Qu
         .limit(limit)
     )
     return rows.all()
+
+
+@router.get("/{device_id}/messages", response_model=list[MessageRead], summary="Ruwe berichten (debug)")
+async def list_messages(
+    device_id: str,
+    db: DbSession,
+    iot: Iot,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 500,
+    kind: str | None = None,
+    direction: Literal["in", "out"] | None = None,
+):
+    """The last raw MQTT messages to and from the device, newest first (in memory: empty after a restart)."""
+    await _get_device(db, device_id)
+    return iot.journal.entries(device_id, limit=limit, kind=kind, direction=direction)
 
 
 @router.get("/{device_id}/commands", response_model=list[CommandRead], summary="Laatste commando's")
