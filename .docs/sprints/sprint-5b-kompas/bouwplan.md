@@ -465,14 +465,55 @@ testen.
   blijft bij de game-designer).
 - Hardware-checklist voor de gebruiker opstellen (hieronder) en de sprint pas afsluiten na zijn bevestiging.
 
-### Hardwarestop (gebruiker)
+### Hardwarestop (gebruiker) (herzien in fase 3)
 
-1. Firmware 0.6.0 staat erop (OTA door track C, of `appcreator flash`); #9 toont 0.6.0 en online.
-2. Stand "Noorden" kiezen; "Kompas kalibreren" en 20 s rondjes en achtjes draaien. Onderdeel Kompas: "gekalibreerd".
-3. Oriëntatie: de communicator met de kop omhoog naast het kompas van een telefoon. Meld welke led oplicht als de
-   telefoon noorden aangeeft, en of de led meedraait de goede kant op als je draait. De leider past `RING_LED0_DEG`/
-   `RING_CLOCKWISE` aan en zet de firmware via OTA opnieuw op het bord.
-4. Schuin houden (± 20°): de led blijft ongeveer op het noorden.
-5. Buiten: testopdracht naar een plek ≥ 30 m verderop. De ring wijst ernaartoe (zonder fix eerst rondlopend goud),
-   #9 toont de afstand, en binnen de straal pulseert de ring groen. Wifi uit/buiten bereik: de ring blijft wijzen.
-6. Testopdracht stoppen → de ring toont weer de kop.
+1. Firmware 0.6.0 staat erop (al via OTA); #9 toont 0.6.0 en online.
+2. #9, kaart **Kompas**: stand **"Noorden"**. Druk op **"Kompas kalibreren"** en draai de communicator 20 tellen in
+   rondjes en achtjes; de ring vult zich. Daarna onder Onderdelen bij Kompas "gekalibreerd". Staat er "Kalibratie
+   verworpen", probeer het opnieuw, verder van metaal.
+3. Oriëntatie: leg de communicator met de kop omhoog naast het kompas van een telefoon. Meld welke led ijsblauw oplicht
+   (vaak verdeeld over twee leds) en of het licht de goede kant op meedraait als je draait. De leider past
+   `RING_LED0_DEG`/`RING_CLOCKWISE` (zo nodig `MAG_SIGN_X/Y/Z`) in `firmware/src/pins.h` aan en zet de firmware via
+   OTA opnieuw op het bord.
+4. Schuin houden (± 20°): het licht blijft ongeveer op het noorden.
+5. Buiten (communicator gekoppeld aan de speler): stand **"Doel van de opdracht"**, testopdracht naar een plek ≥ 30 m
+   verderop (een open opdracht zoals de onboarding wordt afgebroken; "Onboarding opnieuw starten" maakt hem weer aan).
+   De kaart toont "Wijst naar: <plek>". Zonder fix (< 4 satellieten) loopt een zwak goud licht rond, met fix wijst
+   goud naar de plek; de afstand komt elke 10 s (sneller in de tab Live); binnen de straal pulseert de ring groen.
+   Wifi uit/buiten bereik: de ring blijft wijzen.
+6. **"Testopdracht stoppen"** → de ring toont weer de kop; de kaart toont "Geen opdracht met een doel".
+
+## Stand na fase 3 (Integratie) – klaar (wacht op de hardwarestop)
+
+### Backend
+
+- `auth.py`: `publish_compass` na `publish_mode` bij koppelen; test
+  `test_linking_again_points_the_compass_at_the_open_test_quest` in `test_test_quest.py`.
+- `tools/watch_device.py compass <id> off|north` en `compass <id> target --lat --lon --radius` (retained, QoS 1,
+  gecontroleerd tegen `contract.Compass`); gedocumenteerd in `docs/beheer.md` en `tools/README.md`.
+
+### Frontend
+
+- `setCompass` in `frontend/src/services/devices.ts`; `giveTestQuest`/`stopTestQuest` in het nieuwe
+  `frontend/src/services/player.ts`; spec `frontend/src/services/__tests__/compass.spec.ts`.
+- Types opnieuw gegenereerd; fixtures kloppen met de echte antwoorden.
+- E2E `frontend/e2e/compass.spec.ts` (6 tests, project `flows`), hele suite 25/25, twee keer groen.
+
+### Ontwerp
+
+- Bijgewerkt: `03`, `04`, `05`, `06`, `08` in `.docs/ontwerp/`. Open vraag `kompas-op-communicator.md` aangevuld (blijft
+  open voor de game-designer).
+
+### Todo's
+
+- Nieuw: `.todos/firmware/src/live-stream-array-vergroten.md`. Bijgewerkt: `.todos/frontend/e2e/specs-onafhankelijk-maken.md`.
+
+### Dev-bord
+
+- firebeetle 0.6.0 leest retained `compass` (north, target, off gelogd); staat weer op `off`.
+
+### Nog open
+
+- Hardwarestop door de gebruiker; daarna oriëntatieconstanten in `pins.h` en OTA.
+- Kleine ongelijkheid: de firmware logt `Kompas: north`/`off`, de simulator `kompas: noorden`/`uit`.
+- Controles groen op `5fb367e`: pytest 883, ruff, lint, `vue-tsc --build --force`, build, vitest 591, e2e 25/25.
