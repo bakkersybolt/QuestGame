@@ -15,6 +15,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.iot import contract
+from app.models.guardian import GuardianElement
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contract" / "messages.json").read_text(encoding="utf-8"))
@@ -56,6 +57,7 @@ def test_message_fields(kind):
         contract.KIND_CMD: contract.Command,
         contract.KIND_MODE: contract.Mode,
         contract.KIND_COMPASS: contract.Compass,
+        contract.KIND_LOG_CHUNK_ACK: contract.LogChunkAck,
     }
     model = backend_to_device.get(kind) or contract.DEVICE_MESSAGES[kind]
     assert set(model.model_fields) == set(SPEC["messages"][kind]), f"velden van {kind}"
@@ -267,3 +269,146 @@ def test_align_ring_args():
     for args in ({}, {"step": "stop"}, {"step": 1}):
         with pytest.raises(ValidationError):
             contract.AlignRingArgs.model_validate(args)
+
+
+# --- The continuous log (sprint 6) -----------------------------------------------------------------------
+
+# The exact output of buildLogChunk in firmware/test/test_contract/ (test_build_log_chunk)
+FIRMWARE_LOG_CHUNK = (
+    '{"v":1,"session_id":"3f9a1c2e","seq":12,"boot_epoch":1762500000,"start_ms":720000,'
+    '"activity":"sswwrr","steps":[0,0,1,1,3,3],"signals":[{"t":0,"gps_sats":7,"temp_c":12.3,'
+    '"humidity":81.2,"wifi_rssi":-71,"battery_pct":88,"target_distance_m":42}]}'
+)
+FIRMWARE_LOG_CHUNK_WITHOUT_TIME = (
+    '{"v":1,"session_id":"3f9a1c2e","seq":12,"boot_epoch":null,"start_ms":720000,'
+    '"activity":"ss","steps":[0,0],"signals":[{"t":0,"wifi_rssi":null},{"t":1,"wifi_rssi":-20}]}'
+)
+
+
+def test_log_chunk_topics():
+    for kind, direction in (
+        (contract.KIND_LOG_CHUNK, "device_to_backend"),
+        (contract.KIND_LOG_CHUNK_ACK, "backend_to_device"),
+    ):
+        spec = SPEC["topics"][kind]
+        assert (spec["direction"], spec["qos"], spec["retain"]) == (direction, 1, False), kind
+    assert contract.DEVICE_KINDS[contract.KIND_LOG_CHUNK] == 1
+    assert (contract.LOG_CHUNK_ACK_QOS, contract.LOG_CHUNK_ACK_RETAIN) == (1, False)
+    assert contract.DEVICE_MESSAGES[contract.KIND_LOG_CHUNK] is contract.LogChunk
+
+
+def test_log_chunk_limits():
+    spec = SPEC["log_chunk"]
+    pairs = {
+        "max_seconds": "LOG_CHUNK_MAX_SECONDS",
+        "window": "LOG_CHUNK_WINDOW",
+        "resend_after_s": "LOG_CHUNK_RESEND_AFTER_S",
+        "signal_interval_s": "LOG_SIGNAL_INTERVAL_S",
+        "max_signals": "LOG_CHUNK_MAX_SIGNALS",
+        "seq_max": "LOG_SEQ_MAX",
+    }
+    for key, name in pairs.items():
+        assert spec[key] == getattr(contract, name) == FW[name], name
+    assert spec["max_seconds"] == 60 and spec["window"] == 4
+    assert spec["max_signals"] == spec["max_seconds"] // spec["signal_interval_s"]
+    assert spec["session_id_pattern"] == contract.LOG_SESSION_ID_PATTERN
+    assert FW["LOG_SESSION_ID_LENGTH"] == 8
+    boot = spec["boot_epoch"]
+    assert (boot["min"], boot["max"]) == (contract.LOG_BOOT_EPOCH_MIN, contract.LOG_BOOT_EPOCH_MAX)
+    assert (FW["LOG_BOOT_EPOCH_MIN"], FW["LOG_BOOT_EPOCH_MAX"]) == (boot["min"], boot["max"])
+    assert spec["start_ms_max"] == contract.LOG_START_MS_MAX == 2**32 - 1
+
+
+def test_activity_codes():
+    assert list(contract.ACTIVITY_CODES) == list(SPEC["activity_codes"])
+    assert FW["ACTIVITY_CODES"] == "".join(SPEC["activity_codes"])
+
+
+def test_log_keys():
+    assert list(contract.LOG_KEYS) == list(SPEC["log_keys"])
+    signal_schema = contract.LogSignal.model_json_schema()["properties"]
+    for key, rules in SPEC["log_keys"].items():
+        name = f"LOG_{key.upper()}"
+        limits = (rules["min"], rules["max"])
+        assert (getattr(contract, f"{name}_MIN"), getattr(contract, f"{name}_MAX")) == limits
+        assert (FW[f"{name}_MIN"], FW[f"{name}_MAX"]) == (rules["min"], rules["max"]), f"firmware {name}"
+        if key == "steps":
+            continue
+        options = signal_schema[key]["anyOf"][0]
+        assert (options["minimum"], options["maximum"]) == (rules["min"], rules["max"]), key
+    assert set(signal_schema) == {"t", *contract.LOG_KEYS} - {"steps"}
+
+
+def test_firmware_log_chunks_are_valid():
+    chunk = contract.LogChunk.model_validate_json(FIRMWARE_LOG_CHUNK)
+    assert (chunk.session_id, chunk.seq, chunk.seconds) == ("3f9a1c2e", 12, 6)
+    assert chunk.signals[0].home_wifi_visible is True
+    without_time = contract.LogChunk.model_validate_json(FIRMWARE_LOG_CHUNK_WITHOUT_TIME)
+    assert without_time.boot_epoch is None
+    assert [s.home_wifi_visible for s in without_time.signals] == [False, True]
+    assert contract.LogSignal.model_validate({"t": 3}).home_wifi_visible is None
+
+
+def _chunk(**overrides):
+    return {**json.loads(FIRMWARE_LOG_CHUNK), **overrides}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"session_id": "3F9A1C2E"},
+        {"session_id": "3f9a1c2"},
+        {"seq": -1},
+        {"boot_epoch": 1000},
+        {"start_ms": -1},
+        {"activity": "sswwrx", "steps": [0] * 6},
+        {"activity": "s" * 61, "steps": [0] * 61},
+        {"activity": "", "steps": []},
+        {"steps": [0, 0, 1]},
+        {"steps": [0, 0, 1, 1, 3, 16]},
+        {"signals": [{"t": 6}]},
+        {"signals": [{"t": 2}, {"t": 2}]},
+        {"signals": [{"t": i} for i in range(7)], "activity": "s" * 60, "steps": [0] * 60},
+        {"signals": [{"t": 0, "temp_c": 85.1}]},
+        {"signals": [{"t": 0, "wifi_rssi": 0}]},
+        {"signals": [{"t": 0, "gps_sats": 51}]},
+        {"v": 2},
+    ],
+)
+def test_invalid_log_chunks_are_refused(overrides):
+    with pytest.raises(ValidationError):
+        contract.LogChunk.model_validate(_chunk(**overrides))
+
+
+def test_boot_epoch_is_required_but_nullable():
+    fields = _chunk()
+    del fields["boot_epoch"]
+    with pytest.raises(ValidationError):
+        contract.LogChunk.model_validate(fields)
+
+
+def test_log_chunk_ack():
+    ack = contract.LogChunkAck(v=contract.VERSION, session_id="3f9a1c2e", seq=12)
+    assert json.loads(ack.model_dump_json()) == {"v": 1, "session_id": "3f9a1c2e", "seq": 12}
+    with pytest.raises(ValidationError):
+        contract.LogChunkAck.model_validate({"v": 1, "session_id": "x", "seq": 1})
+
+
+def test_signal_command():
+    args = SPEC["commands"]["signal"]["args"]
+    assert args["pattern"]["enum"] == list(contract.SIGNAL_PATTERNS) == [FW["SIGNAL_PATTERN_CONTACT"]]
+    assert args["color"]["enum"] == list(contract.SIGNAL_COLORS)
+    assert [v for k, v in FW.items() if k.startswith("SIGNAL_COLOR_")] == list(contract.SIGNAL_COLORS)
+    schema = contract.SignalArgs.model_json_schema()["properties"]
+    assert schema["color"]["enum"] == list(contract.SIGNAL_COLORS)
+    # The colours are the guardian elements
+    assert list(contract.SIGNAL_COLORS) == [element.value for element in GuardianElement]
+    assert contract.SignalArgs.model_validate({"pattern": "contact", "color": "wind"}).color == "wind"
+    for bad in ({"pattern": "contact", "color": "lavender"}, {"pattern": "blink", "color": "wind"}, {}):
+        with pytest.raises(ValidationError):
+            contract.SignalArgs.model_validate(bad)
+
+
+def test_storage_full_error():
+    assert contract.ERROR_STORAGE_FULL == "storage_full" == FW["ERROR_STORAGE_FULL"]
+    assert "storage_full" in SPEC["errors"]

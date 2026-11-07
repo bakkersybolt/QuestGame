@@ -1,5 +1,5 @@
-"""Watch a device on the broker: its logs live, set its `mode` or `compass`, or send it a command, without
-the backend.
+"""Watch a device on the broker: its logs and log chunks live, set its `mode` or `compass`, acknowledge a log
+chunk, or send it a command (also `signal`), without the backend.
 
     backend/.venv/bin/python tools/watch_device.py firebeetle                    # watch (Ctrl+C stops)
     backend/.venv/bin/python tools/watch_device.py watch firebeetle --seconds 10 # stop after 10 s
@@ -10,16 +10,19 @@ the backend.
         --lat 52.0905 --lon 5.121 --radius 10
     backend/.venv/bin/python tools/watch_device.py cmd firebeetle play_phrase \
         --args '{"phrase": "connected_low_energy"}'
+    backend/.venv/bin/python tools/watch_device.py ack firebeetle 3f9a1c2e 12     # acknowledge one log chunk
+    backend/.venv/bin/python tools/watch_device.py signal firebeetle --color wind  # flash the head 4x
 
 Connects with the broker's admin account (MQTT_ADMIN_USER/MQTT_ADMIN_PASSWORD from the .env in the project
 root or backend/.env, like the backend) under its own client id, so the backend stays connected.
-`watch` prints one line per message (time, topic, the core of the payload) of log, status, info, ack, mode
-and compass (with --telemetry also telemetry). With --until it stops at the first line that contains the
-text: exit code 0, or 1 when --seconds ran out first. Agents: always give --seconds (`timeout` does not
-work in their shell).
-`mode`, `compass` and `cmd` bypass the backend and its database: devices.mode and devices.compass_mode keep
-their value (the backend publishes them again at its next start or change) and the command is not stored
-(the backend logs "Ack ... voor onbekend commando"). Use them to test the device, not to play.
+`watch` prints one line per message (time, topic, the core of the payload) of log, status, info, ack, mode,
+compass, log_chunk (session, seq, seconds, how many `r`) and log_chunk_ack (with --telemetry also
+telemetry). With --until it stops at the first line that contains the text: exit code 0, or 1 when --seconds
+ran out first. Agents: always give --seconds (`timeout` does not work in their shell).
+`mode`, `compass`, `ack`, `signal` and `cmd` bypass the backend and its database: devices.mode and
+devices.compass_mode keep their value (the backend publishes them again at its next start or change), the
+command is not stored (the backend logs "Ack ... voor onbekend commando") and `ack` lets the device delete a
+chunk the backend may never have stored. Use them to test the device, not to play.
 """
 
 import argparse
@@ -36,7 +39,7 @@ import aiomqtt
 
 from devtools import contract, mqtt_admin
 
-SUBCOMMANDS = ("watch", "mode", "compass", "cmd")
+SUBCOMMANDS = ("watch", "mode", "compass", "cmd", "ack", "signal")
 WATCH_KINDS = (
     contract.KIND_LOG,
     contract.KIND_STATUS,
@@ -44,6 +47,8 @@ WATCH_KINDS = (
     contract.KIND_ACK,
     contract.KIND_MODE,
     contract.KIND_COMPASS,
+    contract.KIND_LOG_CHUNK,
+    contract.KIND_LOG_CHUNK_ACK,
 )
 ACK_TIMEOUT_S = 10.0
 MAX_RAW = 200  # characters of a payload that is not JSON
@@ -84,6 +89,10 @@ def summarize(kind: str, payload: bytes) -> str:
     if kind == contract.KIND_ACK:
         result = "ok" if data.get("ok") else f"fout: {data.get('error')}"
         return f"id={str(data.get('id', ''))[:8]} {result}"
+    if kind == contract.KIND_LOG_CHUNK:
+        return summarize_log_chunk(data)
+    if kind == contract.KIND_LOG_CHUNK_ACK:
+        return f"bevestigd sessie={data.get('session_id')} seq={data.get('seq')}"
     if kind == contract.KIND_CMD:
         args = json.dumps(data.get("args", {}), ensure_ascii=False, separators=(",", ":"))
         return f"{data.get('name')} {args} id={str(data.get('id', ''))[:8]}"
@@ -92,6 +101,19 @@ def summarize(kind: str, payload: bytes) -> str:
     if isinstance(data.get("data"), dict):
         fields |= data["data"]
     return " ".join(f"{key}={value}" for key, value in fields.items())
+
+
+def summarize_log_chunk(data: dict[str, Any]) -> str:
+    """A log chunk in one line: session, seq, seconds, how many seconds `r`, and whether it has clock time."""
+    activity = data.get("activity")
+    activity = activity if isinstance(activity, str) else ""
+    clock = "" if data.get("boot_epoch") is not None else " zonder tijd"
+    signals = data.get("signals")
+    count = len(signals) if isinstance(signals, list) else 0
+    return (
+        f"sessie={data.get('session_id')} seq={data.get('seq')} {len(activity)} s "
+        f"r={activity.count(contract.ACTIVITY_RUN)} signalen={count}{clock}"
+    )
 
 
 def format_line(topic: str, payload: bytes, retained: bool = False, now: float | None = None) -> str:
@@ -132,6 +154,11 @@ def compass_payload(
     elif lat is not None or lon is not None:
         raise ValueError("--lat en --lon horen alleen bij target")
     return contract.Compass.model_validate(fields).model_dump_json(exclude_none=True)
+
+
+def log_chunk_ack_payload(session_id: str, seq: int) -> str:
+    """`{"v":1,"session_id":...,"seq":...}` for log_chunk_ack; ValueError when it breaks the contract."""
+    return contract.LogChunkAck(v=contract.VERSION, session_id=session_id, seq=seq).model_dump_json()
 
 
 def command_message(name: str, args: dict[str, Any], command_id: str | None = None) -> contract.Command:
@@ -183,6 +210,15 @@ async def publish_compass(client: aiomqtt.Client, device_id: str, payload: str, 
     topic = contract.topic(device_id, contract.KIND_COMPASS)
     await client.publish(topic, payload, qos=contract.COMPASS_QOS, retain=contract.COMPASS_RETAIN)
     out(f"{payload} retained op {topic} (de database van de backend weet dit niet)")
+    return 0
+
+
+async def publish_log_chunk_ack(
+    client: aiomqtt.Client, device_id: str, payload: str, out: Output = _print
+) -> int:
+    topic = contract.topic(device_id, contract.KIND_LOG_CHUNK_ACK)
+    await client.publish(topic, payload, qos=contract.LOG_CHUNK_ACK_QOS, retain=contract.LOG_CHUNK_ACK_RETAIN)
+    out(f"{payload} op {topic} (de backend heeft dit stuk niet per se opgeslagen)")
     return 0
 
 
@@ -276,6 +312,27 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p_cmd.add_argument("--args", default="{}", help="argumenten als JSON, bijv. '{\"times\": 2}'")
     p_cmd.add_argument("--timeout", type=float, default=ACK_TIMEOUT_S, help="seconden wachten op de ack")
 
+    p_ack = sub.add_parser(
+        "ack",
+        parents=[common],
+        help="een logstuk bevestigen (omzeilt de backend: het apparaat wist het stuk)",
+    )
+    p_ack.add_argument("device_id")
+    p_ack.add_argument("session_id", help="8 hextekens, zoals watch hem toont")
+    p_ack.add_argument("seq", type=int)
+
+    p_signal = sub.add_parser(
+        "signal", parents=[common], help="de kop laten flitsen (commando signal, omzeilt de backend)"
+    )
+    p_signal.add_argument("device_id")
+    p_signal.add_argument(
+        "--color", choices=contract.SIGNAL_COLORS, default="wind", help="kleur van een wachter"
+    )
+    p_signal.add_argument(
+        "--pattern", choices=contract.SIGNAL_PATTERNS, default=contract.SIGNAL_PATTERN_CONTACT
+    )
+    p_signal.add_argument("--timeout", type=float, default=ACK_TIMEOUT_S, help="seconden wachten op de ack")
+
     # `watch` is the default: `watch_device.py firebeetle` = `watch_device.py watch firebeetle`
     if argv and argv[0] not in SUBCOMMANDS and not argv[0].startswith("-"):
         argv = ["watch", *argv]
@@ -286,6 +343,15 @@ async def main(argv: list[str]) -> int:
     args = parse_args(argv)
     command = None
     compass = None
+    ack = None
+    if args.action == "ack":
+        try:
+            ack = log_chunk_ack_payload(args.session_id, args.seq)
+        except ValueError as error:
+            print(f"✗ Ongeldige bevestiging: {error}", file=sys.stderr)
+            return 2
+    if args.action == "signal":
+        command = command_message(contract.CMD_SIGNAL, {"pattern": args.pattern, "color": args.color})
     if args.action == "compass":
         try:
             compass = compass_payload(args.mode, args.lat, args.lon, args.radius)
@@ -307,6 +373,8 @@ async def main(argv: list[str]) -> int:
                 return await publish_mode(client, args.device_id, args.mode)
             if compass is not None:
                 return await publish_compass(client, args.device_id, compass)
+            if ack is not None:
+                return await publish_log_chunk_ack(client, args.device_id, ack)
             if command is not None:
                 return await send_command(client, args.device_id, command, args.timeout)
             kinds = WATCH_KINDS + ((contract.KIND_TELEMETRY,) if args.telemetry else ())
