@@ -24,6 +24,8 @@ const SWATCHES = [
   { name: 'element-fire', class: 'bg-element-fire text-element-fire-foreground' },
   { name: 'element-ice', class: 'bg-element-ice text-element-ice-foreground' },
   { name: 'element-nature', class: 'bg-element-nature text-element-nature-foreground' },
+  { name: 'element-water', class: 'bg-element-water text-element-water-foreground' },
+  { name: 'element-wind', class: 'bg-element-wind text-element-wind-foreground' },
 ]
 
 /** One card per quest type in its element color (fixed example data). */

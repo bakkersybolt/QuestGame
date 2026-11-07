@@ -44,6 +44,11 @@
   --brand-on-element-ice: oklch(0.99 0 0);
   --brand-element-nature: oklch(0.5 0.11 165);
   --brand-on-element-nature: oklch(0.99 0 0);
+  /* Guardian elements without a quest type (the buddy, the guardians on #2): water deep blue, wind lavender. */
+  --brand-element-water: oklch(0.5 0.14 252);
+  --brand-on-element-water: oklch(0.99 0 0);
+  --brand-element-wind: oklch(0.5 0.15 305);
+  --brand-on-element-wind: oklch(0.99 0 0);
 
   --brand-focus-ring: oklch(0.52 0.2 28);
 }
@@ -78,6 +83,10 @@
   --brand-on-element-ice: oklch(0.16 0.03 270);
   --brand-element-nature: oklch(0.72 0.16 165);
   --brand-on-element-nature: oklch(0.16 0.03 270);
+  --brand-element-water: oklch(0.7 0.14 250);
+  --brand-on-element-water: oklch(0.16 0.03 270);
+  --brand-element-wind: oklch(0.76 0.12 305);
+  --brand-on-element-wind: oklch(0.16 0.03 270);
 
   --brand-focus-ring: oklch(0.82 0.15 85);
 }

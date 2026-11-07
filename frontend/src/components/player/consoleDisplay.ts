@@ -57,15 +57,12 @@ export const ELEMENT_GUARDIAN: Readonly<Record<GuardianElement, string>> = {
   water: 'Wachter van het water',
 }
 
-/**
- * CSS color per element. Fire and ice have a token; water and wind fall back to ice and the muted ink until
- * `--element-water` and `--element-wind` exist in the tokens (asked for in the sprint 5 integration).
- */
+/** CSS color per element (the `--element-*` tokens in `assets/brand/tokens.css`). */
 export const ELEMENT_COLORS: Readonly<Record<GuardianElement, string>> = {
   fire: 'var(--element-fire)',
-  wind: 'var(--element-wind, var(--muted-foreground))',
+  wind: 'var(--element-wind)',
   ice: 'var(--element-ice)',
-  water: 'var(--element-water, var(--element-ice))',
+  water: 'var(--element-water)',
 }
 
 export const METER_LABELS: Readonly<Record<MeterKey, string>> = {

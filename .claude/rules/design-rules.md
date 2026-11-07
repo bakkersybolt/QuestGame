@@ -30,6 +30,7 @@ Een episch avontuur voor kinderen van 8 tot 12, uitnodigend maar niet kinderacht
 | `text-warning` | Iets waar de gebruiker nog iets mee moet |
 | `text-destructive`, `bg-destructive text-destructive-foreground` | Fouten en verwijderen |
 | `bg-element-fire/-ice/-nature` + `text-element-*-foreground` | Kleur per quest-type: vuur `run_intervals`, ijs `stand_still`, natuur (jade) `be_outside`. Alleen voor quests; jade is nergens anders voor |
+| `bg-element-water/-wind` + `text-element-*-foreground` (en `var(--element-*)` in SVG) | Kleur van de wachters en het maatje: water (diepblauw), wind (lavendel); vuur en ijs delen hun token met de quest-types |
 
 - **Rode tekst = `text-primary-ink`**, nooit `text-primary`: in het donkere thema is `primary` een diep vlakrood dat wit draagt en op de nachtachtergrond te weinig contrast heeft. Tekst óp een rood vlak is `text-primary-foreground`.
 - **Lettertypen:** Cinzel (`font-heading`) voor koppen, hoofdstuktitels, het merk en grote knoppen, vet en met `tracking-wide`. Nunito (`font-sans`, standaard) voor alle lopende tekst. Geen ander lettertype.
