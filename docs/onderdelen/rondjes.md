@@ -1,13 +1,15 @@
 ---
 onderwerp: Rondjes en de buiten-score
 categorie: onderdeel
-trefwoorden: [rondjes, outings, buiten-score, open-meteo, renstukken, receiving, closed, evaluated]
+trefwoorden: [rondjes, rondje, outings, outing_results, buiten-score, open-meteo, weer, renstukken, tijdlijn, opnieuw berekenen, receiving, closed, evaluated, knippen]
 code:
   - backend/app/services/outings.py
   - backend/app/services/outdoor_score.py
   - backend/app/services/weather.py
   - backend/app/services/evaluation.py
   - backend/app/api/v1/endpoints/outings.py
+  - backend/app/models/outing.py
+  - frontend/src/views/outings/
 bijgewerkt: sprint-6
 ---
 
@@ -53,8 +55,26 @@ poging en `weather_used = false`.
 hooguit 2 s), de kleinste `target_distance_m` en de tijdlijn per minuut. `close_outing` zet `closed` en roept
 `evaluate_outing(first_time=True)` aan; faalt dat, dan blijft het rondje `closed`.
 
+## Datamodel (migratie `0008_outings`)
+
+| Tabel | Velden |
+| :--- | :--- |
+| `outings` | `device_pk`, `log_session_id` (SET NULL), `quest_id` (SET NULL), `started_at`, `ended_at`, `status` |
+| `outing_results` | één per rondje: `outdoor_seconds`, `steps`, `runs` (`[{start_s, duration_s}]`), `passed`, `fraction`, `energy_gained`, `details` (`[{requirement, asked, measured, met}]`), `timeline` (per minuut `{minute, activity: {s, w, r}, outdoor_score}`), `weather_used` |
+
 ## Statussen en API
 
 `receiving` → `closed` → `evaluated`. `GET /outings`, `GET /outings/{id}` en `POST /outings/{id}/evaluate` (alleen
 beheerder; 409 bij `receiving`). Opnieuw berekenen verandert geen energie. Live: `{"type":"outing", "device_id",
 "outing_id", "status", "chunks_received"}` op `/devices/stream`. Zie ook [Configuratie](../configuratie.md).
+
+## Waar in de code
+
+| Wat | Pad |
+| :--- | :--- |
+| Knippen en meten (pure functies `lines_from_chunks`, `build_minutes`, `cut_outings`, `stretches`) | `backend/app/services/outings.py` |
+| Buiten-score en weer | `backend/app/services/outdoor_score.py`, `backend/app/services/weather.py` (`weather_client`) |
+| Beoordelen, energie, vervolg | `backend/app/services/evaluation.py` (zie [Onboarding](onboarding.md)) |
+| #6 Rondjes en #7 Rondje (`?device=`, tijdlijn met unovis, `data-state`, `data-socket-status`) | `frontend/src/views/outings/`, `frontend/src/components/outings/` |
+| Live events in de frontend | `frontend/src/composables/useDeviceStream.ts` (`onOuting`) |
+| Tests | `backend/tests/test_outings.py`, `test_outdoor_score.py`, `test_weather.py`, `test_evaluation.py`, `frontend/e2e/outings.spec.ts` |

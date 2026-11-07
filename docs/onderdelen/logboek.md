@@ -1,7 +1,7 @@
 ---
 onderwerp: Continu logboek van de communicator
 categorie: onderdeel
-trefwoorden: [logboek, log_chunk, log_chunk_ack, sessie, seq, boot_epoch, bevestiging]
+trefwoorden: [logboek, continu log, log_chunk, log_chunk_ack, log_sessions, log_chunks, sessie, seq, boot_epoch, bevestiging, ack, dubbel, synchroniseren, Log komt binnen]
 code:
   - contract/messages.json
   - backend/app/models/log.py
@@ -46,6 +46,19 @@ ontbreekt hij, dan is er niet gemeten.
 
 Een ongeldig stuk of een onbekend apparaat krijgt geen ack, alleen een waarschuwing in de log.
 
+## Datamodel (migratie `0008_outings`)
+
+| Tabel | Velden |
+| :--- | :--- |
+| `log_sessions` | `device_pk`, `session_id` (uniek per apparaat), `boot_epoch`, `started_at`, `last_line_at` |
+| `log_chunks` | `log_session_id`, `seq` (uniek per sessie), `start_ms`, `payload` (de ruwe JSON), `received_at` |
+
+## Op #2
+
+`GET /console` geeft `sync`: `receiving` is alleen waar zolang een rondje van de gekoppelde communicator `receiving`
+is (niet bij elk stuk: thuis stuurt hij elke minuut een stuk). `chunks_pending` telt via `sync_state` dezelfde stukken
+als #7.
+
 ## Sessies
 
 Een nieuwe sessie met een latere `boot_epoch` sluit de rondjes van oudere sessies van hetzelfde apparaat. Een oude
@@ -59,5 +72,6 @@ Sessies en rondjes blijven.
 ## Testen
 
 `backend/tests/fixtures/log_chunks/` met `make_fixtures.py` is de enige bron voor het formaat; `expected.json` zegt
-welke rondjes eruit moeten komen (`test_log_sync.py`). Zonder backend: `tools/watch_device.py watch <id>` en
-`… ack <id> <sessie> <seq>`.
+welke rondjes eruit moeten komen (`test_log_sync.py`). Zonder hardware: `tools/simulate_device.py --scenario <naam>`
+(zie [Beheer](../beheer.md)). Zonder backend: `tools/watch_device.py watch <id>` en `… ack <id> <sessie> <seq>`. De
+kant van de communicator: [Firmware](firmware.md#log-op-flash).
