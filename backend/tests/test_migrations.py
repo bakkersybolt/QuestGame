@@ -82,7 +82,7 @@ async def test_upgrade_from_empty_matches_the_models(engine):
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0006_onboarding"
+    assert version == "0007_compass"
 
 
 @needs_postgres
@@ -115,6 +115,23 @@ async def test_upgrade_to_onboarding_keeps_devices_unlinked(engine):
         assert await connection.run_sync(_differences) == []
         device = (await connection.execute(text("SELECT login_code, player_id, mode FROM devices"))).one()
     assert tuple(device) == (None, None, "unlinked")
+
+
+def _device_before_compass(connection: Connection) -> None:
+    """A device as sprint 5 left it (migration 0006), before devices.compass_mode."""
+    command.upgrade(alembic_config(connection), "0006_onboarding")
+    connection.execute(text("INSERT INTO devices (device_id, name, online) VALUES ('kas', 'Kas', false)"))
+
+
+@needs_postgres
+async def test_upgrade_to_compass_points_existing_devices_to_the_quest(engine):
+    async with engine.begin() as connection:
+        await connection.run_sync(_device_before_compass)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+        compass_mode = await connection.scalar(text("SELECT compass_mode FROM devices"))
+    assert compass_mode == "quest"
 
 
 def test_test_database_url_falls_back_to_backend_env(monkeypatch, tmp_path):

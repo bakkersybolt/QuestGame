@@ -12,6 +12,7 @@ from app.services.quest_catalog import (
     QUEST_CATALOG,
     QuestType,
     UnknownQuestType,
+    go_to_place_instruction,
     validate_params,
 )
 from tests.factories import make_linked_player
@@ -49,10 +50,21 @@ async def test_deleting_a_player_unlinks_the_device(db):
 
 
 def test_catalog_has_the_poc_types():
-    assert set(QUEST_CATALOG) == {QuestType.RUN_INTERVALS, QuestType.STAND_STILL, QuestType.BE_OUTSIDE}
+    assert set(QUEST_CATALOG) == {
+        QuestType.RUN_INTERVALS,
+        QuestType.STAND_STILL,
+        QuestType.BE_OUTSIDE,
+        QuestType.GO_TO_PLACE,
+    }
     assert validate_params(ONBOARDING_QUEST_TYPE, ONBOARDING_QUEST_PARAMS) == {"runs": 3, "seconds": 20}
     assert validate_params("stand_still", {"seconds": 30}) == {"seconds": 30}
     assert validate_params("be_outside", {"minutes": 5}) == {"minutes": 5}
+    assert validate_params("go_to_place", {"place_id": 7}) == {"place_id": 7, "radius_m": 10}
+    assert validate_params("go_to_place", {"place_id": 7, "radius_m": 30}) == {"place_id": 7, "radius_m": 30}
+
+
+def test_go_to_place_instruction():
+    assert go_to_place_instruction("Schuur") == "Ga naar Schuur. Volg het licht van je communicator."
 
 
 @pytest.mark.parametrize(
@@ -66,6 +78,9 @@ def test_catalog_has_the_poc_types():
         ("stand_still", {"seconds": 121}),
         ("be_outside", {"minutes": 4}),
         ("be_outside", {"minutes": 61}),
+        ("go_to_place", {}),
+        ("go_to_place", {"place_id": 7, "radius_m": 4}),
+        ("go_to_place", {"place_id": 7, "radius_m": 31}),
     ],
 )
 def test_catalog_refuses_params_outside_the_limits(quest_type, params):

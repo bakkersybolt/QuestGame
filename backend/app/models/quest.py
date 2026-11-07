@@ -20,14 +20,18 @@ class QuestSource(StrEnum):
     ONBOARDING = "onboarding"
     CHAPTER = "chapter"
     FOLLOW_UP = "follow_up"
+    # Given by the admin on #9 (POST /player/test-quest), e.g. go_to_place to try the compass
+    TEST = "test"
 
 
 class QuestStatus(StrEnum):
-    """open -> completed | partial; never back to open."""
+    """open -> completed | partial | cancelled; never back to open."""
 
     OPEN = "open"
     COMPLETED = "completed"
     PARTIAL = "partial"
+    # Replaced by a test quest, or a test quest that the admin stopped
+    CANCELLED = "cancelled"
 
 
 class Quest(Base):
