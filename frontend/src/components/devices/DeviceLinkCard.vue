@@ -30,9 +30,9 @@ import { Input } from '@/components/ui/input'
 import { useApiError, type ApiErrorMessages } from '@/composables/useApiError'
 import { useFormFeedback } from '@/composables/useFormFeedback'
 import { cn } from '@/lib/utils'
-import { api } from '@/services/api'
+import { setLoginCode, unlinkDevice } from '@/services/devices'
 import { usePlayerStore } from '@/stores/player'
-import type { Device, DeviceMode, LoginCodeUpdate } from '@/types'
+import type { Device, DeviceMode } from '@/types'
 
 export type DeviceLink = Pick<Device, 'login_code' | 'player_id' | 'mode'>
 
@@ -100,8 +100,7 @@ watch(
 )
 
 async function putCode(code: string | null): Promise<void> {
-  const body: LoginCodeUpdate = { login_code: code }
-  const device = (await api.put<Device>(`/devices/${props.device.device_id}/login-code`, body)).data
+  const device = await setLoginCode(props.device.device_id, code)
   emit('updated', { login_code: device.login_code ?? null, player_id: device.player_id ?? null, mode: device.mode })
 }
 
@@ -127,7 +126,7 @@ async function unlink(): Promise<void> {
   confirmUnlink.value = false
   busy.value = 'unlink'
   try {
-    await api.post(`/devices/${props.device.device_id}/unlink`)
+    await unlinkDevice(props.device.device_id)
     emit('updated', { login_code: props.device.login_code ?? null, player_id: null, mode: 'unlinked' })
     toast.success('Ontkoppeld. De communicator zegt weer "Niet verbonden. Log in.".')
   } catch (error) {

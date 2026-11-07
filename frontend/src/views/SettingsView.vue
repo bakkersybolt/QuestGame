@@ -12,6 +12,7 @@ import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
 import FormAlert from '@/components/common/FormAlert.vue'
+import { ELEMENT_LABELS } from '@/components/player/consoleDisplay'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,20 +30,13 @@ import { Input } from '@/components/ui/input'
 import { apiErrorMessage, useApiError } from '@/composables/useApiError'
 import { useFormFeedback } from '@/composables/useFormFeedback'
 import { usePlayerStore } from '@/stores/player'
-import type { GuardianElement, Player } from '@/types'
+import type { Player } from '@/types'
 
 /** Same limits as `PlayerUpdate` in the backend: name 1–50, age 6–14 or empty. */
 const NAME_MAX = 50
 const AGE_MIN = 6
 const AGE_MAX = 14
 const ADMIN_ONLY = 'Dit mag alleen de beheerder'
-
-const BUDDY_NAMES: Record<GuardianElement, string> = {
-  fire: 'Vuur',
-  wind: 'Wind',
-  ice: 'IJs',
-  water: 'Water',
-}
 
 const store = usePlayerStore()
 const { showError } = useApiError()
@@ -83,7 +77,7 @@ const onSubmit = submit(async (values) => {
 })
 
 const player = computed(() => store.player)
-const buddy = computed(() => (player.value?.buddy_element ? BUDDY_NAMES[player.value.buddy_element] : null))
+const buddy = computed(() => (player.value?.buddy_element ? ELEMENT_LABELS[player.value.buddy_element] : null))
 const onboardedAt = computed(() =>
   player.value?.onboarded_at
     ? new Date(player.value.onboarded_at).toLocaleString('nl-NL', { dateStyle: 'long', timeStyle: 'short' })
