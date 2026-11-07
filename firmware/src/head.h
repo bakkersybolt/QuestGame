@@ -10,7 +10,8 @@
 //   low_energy  calm grey with a faint golden rim (every other led pale gold)
 //   connected   soft white (for now; later the colour of the buddy)
 // The mode is kept in NVS (config_store), so the head is right at power-on without wifi; without a stored
-// value it is `unlinked`. Tests on the ring (test_led_ring, test_gps) win for as long as they run.
+// value it is `unlinked`. Tests on the ring (test_led_ring, test_gps) win for as long as they run, and the compass
+// (compass.cpp: needle, calibration) takes the ring when it is on, except while unlinked blinks red.
 // The pure part below (pattern, phrase per change) has no Arduino code and is tested natively (test/test_head/).
 namespace head {
 

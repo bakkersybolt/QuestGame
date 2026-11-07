@@ -87,6 +87,17 @@ bool paintHead(const head::Rgb* leds) {
     return true;
 }
 
+bool paintCompass(const compass_ring::Rgb* leds) {
+    if (busy()) {
+        return false;
+    }
+    for (int i = 0; i < compass_ring::LEDS && i < pins::LED_RING_COUNT; i++) {
+        ring.setPixelColor(i, ring.Color(leds[i].r, leds[i].g, leds[i].b));
+    }
+    ring.show();
+    return true;
+}
+
 void maintain() {
     if (testUntil == 0) {
         return;

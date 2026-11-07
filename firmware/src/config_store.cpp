@@ -7,6 +7,8 @@ namespace config_store {
 namespace {
 constexpr const char* NAMESPACE = "device";
 constexpr const char* MODE_KEY = "mode";
+constexpr const char* COMPASS_KEY = "compass";
+constexpr const char* COMPASS_CAL_KEY = "compass_cal";
 
 void readString(Preferences& prefs, const char* key, char* dst, size_t size) {
     size_t n = prefs.getString(key, dst, size);
@@ -82,6 +84,51 @@ bool saveMode(const char* mode) {
         return false;
     }
     bool ok = prefs.putString(MODE_KEY, mode) > 0;
+    prefs.end();
+    return ok;
+}
+
+bool loadCompass(char* out, size_t size) {
+    out[0] = '\0';
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, true)) {
+        return false;
+    }
+    if (prefs.isKey(COMPASS_KEY)) {
+        readString(prefs, COMPASS_KEY, out, size);
+    }
+    prefs.end();
+    return out[0] != '\0';
+}
+
+bool saveCompass(const char* json) {
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, false)) {
+        return false;
+    }
+    bool ok = prefs.putString(COMPASS_KEY, json) > 0;
+    prefs.end();
+    return ok;
+}
+
+bool loadCompassCalibration(compass_math::Calibration& out) {
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, true)) {
+        return false;
+    }
+    bool ok = prefs.isKey(COMPASS_CAL_KEY) &&
+              prefs.getBytesLength(COMPASS_CAL_KEY) == sizeof(compass_math::Calibration) &&
+              prefs.getBytes(COMPASS_CAL_KEY, &out, sizeof(out)) == sizeof(out);
+    prefs.end();
+    return ok;
+}
+
+bool saveCompassCalibration(const compass_math::Calibration& cal) {
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, false)) {
+        return false;
+    }
+    bool ok = prefs.putBytes(COMPASS_CAL_KEY, &cal, sizeof(cal)) == sizeof(cal);
     prefs.end();
     return ok;
 }

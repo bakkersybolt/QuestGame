@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "compass.h"
 #include "config_store.h"
 #include "led_ring.h"
 #include "remote_log.h"
@@ -36,8 +37,8 @@ void maintain() {
         return;
     }
     lastFrame = now;
-    if (led_ring::busy()) {
-        repaint = true;  // a test owns the ring; paint again once it is done
+    if (led_ring::busy() || compass::ownsRing()) {
+        repaint = true;  // a test or the compass owns the ring; paint again once it is given back
         return;
     }
     Rgb next[LEDS];
