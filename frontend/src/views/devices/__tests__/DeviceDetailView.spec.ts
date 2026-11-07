@@ -154,6 +154,16 @@ describe('DeviceDetailView', () => {
     wrapper.unmount()
   })
 
+  it('links to the outings of this device', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    const link = wrapper.get('[data-testid=device-outings-link]')
+    expect(link.text()).toBe('Rondjes van dit apparaat')
+    expect(link.attributes('href')).toBe('/rondjes?device=kas')
+    wrapper.unmount()
+  })
+
   it('shows IP and the reason of the last start on Overzicht', async () => {
     mockGets()
     const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
