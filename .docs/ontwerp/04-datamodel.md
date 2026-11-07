@@ -9,6 +9,14 @@ De tabellen `devices`, `telemetry` en `commands` bestaan al (`backend/app/models
 | ip | string(45) | nee | IP-adres van de controller in het netwerk |
 | reset_reason | string(16) | nee | Reden van de laatste opstart, een van `reset_reasons` in `contract/messages.json` (bijv. `power_on`, `ota_rollback`); een onbekende waarde wordt niet geweigerd |
 
+Voor de onboarding (besluit 2026-11-07) krijgt `devices` er drie velden bij:
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| login_code | string(4) | nee | De code van 4 cijfers onder de schroefdop. De beheerder kiest hem bij het instellen (`provision_device.py`) of op #9 Apparaten. Leesbaar bewaard: hashen helpt bij 10.000 mogelijkheden niet, de inlogrem doet het werk. Uniek als gevuld |
+| player_id | FK → players | nee | Gezet bij de eerste geslaagde inlog met de code; leeg = nog niet gekoppeld |
+| mode | string(16) | ja | De laatst gestuurde toestand voor de kop: `unlinked` (standaard), `low_energy` of `connected`; gaat retained naar het topic `mode` |
+
 `latency_ms` van een commando wordt berekend (`acked_at - created_at`) en niet opgeslagen. Live data (topic `live`) komt niet in de database. Verder blijven de tabellen zoals ze zijn.
 
 ## play_areas
@@ -92,10 +100,54 @@ De speler. In de PoC is er één rij.
 | :--- | :--- | :--- | :--- |
 | name | string(50) | ja | Claude gebruikt het in het verhaal |
 | age | int | nee | 6–14; Claude stemt de toon erop af |
+| comm_energy | int | ja | Communicatie-energie, 0–100, standaard 5 |
+| buddy_element | string(8) | ja | Het maatje: het element van het jaargetijde bij de start (`fire` zomer, `wind` herfst, `ice` winter, `water` lente). Gezet bij het koppelen |
+| onboarded_at | datetime | nee | Moment van de eerste koppeling (stap 3 van stroom D) |
+
+De kleur van de beelden uit Overzij volgt in de PoC uit `comm_energy` en wordt niet apart opgeslagen (aanname).
+
+## guardians
+
+De vier wachters zoals de speler ze ziet. Vier rijen per speler, aangemaakt bij het koppelen.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| player_id | FK → players | ja | |
+| element | string(8) | ja | `fire`, `wind`, `ice`, `water`; uniek per speler |
+| status | string(8) | ja | `offline` (standaard) of `online` |
+| revealed_at | datetime | nee | Vanaf dit moment toont het scherm de naam (Wian, Ysa, …); leeg = alleen het element |
+
+De namen en kleuren staan in de code (en in de game bible), niet in de database.
+
+## messages
+
+Berichten op het controlescherm.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| player_id | FK → players | ja | |
+| guardian_element | string(8) | nee | Afzender; leeg = de communicator zelf (bijv. "Energie laag!") |
+| kind | string(8) | ja | `text` of `video` (in de PoC een ruisend videoscherm zonder beeld) |
+| template_key | string(64) | nee | Voor vaste berichten, bijv. `onboarding_first_contact`; uniek per speler als gevuld, zodat een vast bericht niet dubbel komt |
+| text | text | ja | De volledige tekst |
+| clarity | int | ja | 0–100: hoeveel er doorkomt. De frontend vervangt de rest door ▒ op vaste plekken (afgeleid van het bericht-id, zodat het niet verspringt) |
+| read_at | datetime | nee | |
+
+## meters
+
+De meters en lampjes van de communicator op het controlescherm. Negen rijen per speler, aangemaakt bij het koppelen.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| player_id | FK → players | ja | |
+| key | string(16) | ja | `temperature`, `compass`, `battery` (meters); `connection`, `movement`, `location`, `light`, `microphone`, `camera` (lampjes); uniek per speler |
+| state | string(16) | ja | `working` of `needs_repair` |
+
+Startstand (aanname, optie 1 uit `.docs/open-vragen/meters-op-controlescherm.md`): `battery`, `movement` en `connection` werken, de rest moet gerepareerd worden. De waarde van een werkende meter komt uit de laatste telemetrie van de gekoppelde communicator; `connection` toont "zwak" zolang `comm_energy` onder 50 is.
 
 ## chapters
 
-Een hoofdstuk van het verhaal.
+Een hoofdstuk van het verhaal (na de onboarding; de vorm verschuift naar berichten van wachters).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
@@ -107,56 +159,71 @@ Een hoofdstuk van het verhaal.
 
 ## quests
 
-De quest bij een hoofdstuk (1 op 1).
+Een opdracht. Los van hoofdstukken: de eerste opdracht komt van de communicator zelf.
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
-| chapter_id | FK → chapters | ja | Uniek |
+| player_id | FK → players | ja | |
+| chapter_id | FK → chapters | nee | Gevuld als Claude de opdracht in een hoofdstuk gaf; uniek als gevuld |
+| source | string(16) | ja | `onboarding`, `chapter` of `follow_up` |
+| parent_quest_id | FK → quests | nee | Bij een vervolgopdracht: de opdracht die deels gehaald werd |
 | quest_type | string(32) | ja | Een sleutel uit de questcatalogus (in de code) |
 | params | JSON | ja | Gecontroleerd tegen het schema van het type, bijv. `{"runs": 3, "seconds": 20}` |
 | place_id | FK → places | nee | Plek waar de quest (deels) speelt |
 | instruction | text | ja | De opdracht in woorden voor de speler |
-| status | string(16) | ja | Zie hieronder; standaard `open` |
-| command_id | FK → commands | nee | Het laatste `start_quest`-commando |
+| energy_reward | int | ja | Energie bij helemaal gehaald; bij deels gehaald naar rato. De eerste opdracht: 30 (van 5% naar 35%) |
+| status | string(16) | ja | `open` (standaard), `completed` of `partial` |
 
-Statussen en overgangen: `open` → `sent` (de controller heeft `start_quest` bevestigd) → `completed` of `failed`. Na `failed` mag de quest opnieuw naar `sent`. Er staat hooguit één quest tegelijk op `open` of `sent`.
+Statussen en overgangen: `open` → `completed` (alles gehaald) of `partial` (deels: de energie naar rato telt, en de backend maakt meteen een vervolgopdracht met `source` `follow_up` voor wat ontbrak). Een opdracht gaat nooit terug naar `open`. Er staat hooguit één opdracht tegelijk op `open`. De status `sent` en `command_id` vervallen: de communicator kent de opdracht niet.
 
-## outings
+## log_sessions
 
-Eén rondje buiten.
+Het continue log van de communicator, per opstart.
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | device_pk | FK → devices | ja | |
-| session_id | string(36) | ja | Gemaakt door de controller; uniek per apparaat |
-| quest_id | FK → quests | nee | De quest die bij vertrek openstond; leeg = vrij buiten spelen zonder quest |
-| started_at | datetime | ja | Volgens de klok van de controller |
-| ended_at | datetime | nee | Gevuld zodra het laatste stuk binnen is |
-| status | string(16) | ja | Zie hieronder; standaard `receiving` |
+| session_id | string(36) | ja | Gemaakt door de communicator bij het opstarten; uniek per apparaat |
+| started_at | datetime | ja | Volgens de klok van de communicator |
+| last_line_at | datetime | nee | Tijdstempel van de laatste ontvangen regel |
 
-Statussen en overgangen: `receiving` (stukken komen binnen) → `complete` (alle stukken binnen) → `evaluated` (het resultaat is berekend). Een rondje kan opnieuw worden berekend (`evaluated` → `evaluated`), bijv. na het aanpassen van de formule.
+## log_chunks
 
-## outing_chunks
-
-De logstukken van een rondje, zoals de controller ze stuurt.
+De logstukken zoals de communicator ze stuurt.
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
-| outing_id | FK → outings | ja | |
-| seq | int | ja | Uniek per rondje; een dubbel stuk wordt genegeerd |
-| lines | JSON | ja | Regels met tijdstempel: `activity` per seconde, buiten-signalen per 10 s, batterij per 60 s |
+| log_session_id | FK → log_sessions | ja | |
+| seq | int | ja | Uniek per sessie; een dubbel stuk wordt genegeerd |
+| lines | JSON | ja | Regels met tijdstempel: `activity` en `steps` per seconde, buiten-signalen per 10 s, batterij per 60 s |
+
+## outings
+
+Een **buiten-periode**: door de backend uit het log afgeleid (niet door de communicator gestart).
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| device_pk | FK → devices | ja | |
+| quest_id | FK → quests | nee | De opdracht die tijdens de periode openstond |
+| started_at | datetime | ja | Eerste minuut met een buiten-score boven de drempel |
+| ended_at | datetime | nee | Leeg zolang de periode mogelijk nog doorloopt (er komen nog stukken) |
+| status | string(16) | ja | `open` (kan nog groeien) → `closed` (afgesloten, bijv. 5 minuten binnen of wifi thuis) → `evaluated` |
+
+Een periode kan opnieuw worden berekend (`evaluated` → `evaluated`), bijv. na het aanpassen van de formule.
 
 ## outing_results
 
-Wat de backend uit een rondje berekende (1 op 1).
+Wat de backend uit een buiten-periode berekende (1 op 1).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | outing_id | FK → outings | ja | Uniek |
 | outdoor_seconds | int | ja | Tijd buiten volgens de buiten-score |
+| steps | int | ja | Stappen in de periode |
 | runs | JSON | ja | Lijst van renstukken, per stuk begin en duur in seconden |
-| passed | bool | nee | Leeg als het rondje geen quest had |
-| details | JSON | ja | Per eis van de quest: gevraagd, gemeten en gehaald |
+| passed | bool | nee | Leeg als er geen opdracht openstond |
+| energy_gained | int | ja | Opgeteld bij `players.comm_energy` |
+| details | JSON | ja | Per eis van de opdracht: gevraagd, gemeten en gehaald |
 
 ## raw_recordings
 
@@ -188,19 +255,22 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 | play_areas | aerial_photos | één-op-veel | meeverwijderen (ook het bestand) |
 | aerial_photos | yard_features | één-op-veel | loskoppelen (`aerial_photo_id` leeg) |
 | places | quests | één-op-veel | loskoppelen (`place_id` leeg) |
+| players | devices | één-op-veel (in de PoC één) | loskoppelen (`player_id` leeg, `mode` terug naar `unlinked`) |
+| players | guardians, messages, meters, quests | één-op-veel | meeverwijderen |
 | players | chapters | één-op-veel | meeverwijderen |
-| chapters | quests | één-op-één | meeverwijderen |
-| quests | outings | één-op-veel (meerdere pogingen) | loskoppelen |
+| chapters | quests | één-op-één (optioneel) | loskoppelen |
+| quests | quests (`parent_quest_id`) | één-op-veel | loskoppelen |
+| quests | outings | één-op-veel | loskoppelen |
+| devices | log_sessions | één-op-veel | meeverwijderen |
+| log_sessions | log_chunks | één-op-veel | meeverwijderen |
 | devices | outings | één-op-veel | meeverwijderen |
-| outings | outing_chunks | één-op-veel | meeverwijderen |
 | outings | outing_results | één-op-één | meeverwijderen |
 | devices | raw_recordings | één-op-veel | meeverwijderen |
-| commands | quests | één-op-veel (`command_id`) | loskoppelen |
 
 ## Bewaren
 
-- `outing_chunks` en `raw_recordings` worden na 30 dagen opgeruimd (instelling, zoals `TELEMETRY_KEEP_DAYS`).
-- `outings`, `outing_results`, `chapters` en `quests` blijven bewaard.
+- `log_chunks` en `raw_recordings` worden na 30 dagen opgeruimd (instelling, zoals `TELEMETRY_KEEP_DAYS`).
+- `outings`, `outing_results`, `chapters`, `quests`, `messages` en de stand van speler, wachters en meters blijven bewaard.
 
 ## Historie
 

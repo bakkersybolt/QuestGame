@@ -14,7 +14,7 @@
 
 ## Omvang
 
-Eén speler, één controller, een paar rondjes per week van hooguit 2 uur. Dat zijn een paar honderd KB log per rondje. De database blijft klein; prestaties zijn geen punt.
+Eén speler, één communicator die continu logt zolang hij aanstaat (herzien 2026-11-07). Dat is ± 100–200 KB log per uur aan; met een paar uur per dag blijft het ruim binnen de bewaartermijn van 30 dagen voor `log_chunks`. De database blijft klein; prestaties zijn geen punt.
 
 ## Gegevens
 
@@ -26,7 +26,7 @@ Eén speler, één controller, een paar rondjes per week van hooguit 2 uur. Dat 
 - **Uploads** staan alleen onder `/data` (`UPLOAD_DIR`), zodat ze een deploy overleven en in de back-up zitten.
 - **Naar Open-Meteo** gaat alleen het middelpunt van het speelveld, afgerond op twee decimalen (± 1 km).
 - **GPS:** de controller logt in de PoC geen posities, alleen het aantal satellieten. Er ligt dus geen looproute van het kind op de server.
-- Alles staat achter het wachtwoord (zie `05-api-en-toegang.md`). De back-ups staan op de eigen server.
+- Beheer staat achter het wachtwoord; de speler komt met de code van 4 cijfers alleen bij het controlescherm en de kaart, zonder adres of coördinaten (zie `05-api-en-toegang.md`). De code zelf staat leesbaar in de database. De back-ups staan op de eigen server.
 
 ## Hosting
 

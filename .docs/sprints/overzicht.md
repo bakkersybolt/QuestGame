@@ -13,7 +13,7 @@ sprint-<nr>-<onderwerp>/
 
 Vink een plak af als hij gebouwd en getest is, en een sprint als hij op `main` staat. De link naar de sprintmap komt bij de kop zodra de sprint is voorbereid.
 
-De testhardware is gekozen: een DFRobot FireBeetle 2 ESP32-S3-U met losse modules (`.docs/hardware/design-docs/componenten.md`). Sprint 4 brengt de communicatie op dat bord aan de praat, nog zonder sensoren. Sprints 5 en 6 werken met de simulator (`tools/simulate_device.py`) en nepdata. Sprint 7 sluit de sensoren aan. Hij hangt alleen af van plak 1, 10 en 16 en mag naar voren als de modules eerder binnen zijn: rennen herkennen is het grootste risico van de PoC.
+De testhardware is gekozen: een DFRobot FireBeetle 2 ESP32-S3-U met losse modules (`.docs/hardware/design-docs/componenten.md`). Sprint 4 brengt de communicatie op dat bord aan de praat, nog zonder sensoren. Sprints 5 en 6 bouwen de onboarding (herzien 2026-11-07) en werken met de simulator (`tools/simulate_device.py`) en nepdata. Sprint 7 sluit de sensoren aan. Hij hangt alleen af van plak 1, 10 en 27 en mag naar voren: rennen herkennen is het grootste risico van de PoC. Daarna volgen het verhaal met Claude (sprint 8) en de luchtfoto (sprint 3).
 
 ## [x] Sprint 1: [`sprint-1-basis-speelveld`](sprint-1-basis-speelveld/bouwplan.md)
 
@@ -103,47 +103,57 @@ De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ES
   - Berichten: geen nieuwe (`reset_reason` in `info`, plak 10)
   - Firmware: `ota_link` (ArduinoOTA met wachtwoord uit NVS), `boot_guard` (rollback), omgeving `ota` in `platformio.ini`
 
-## [ ] Sprint 5: `sprint-5-verhaal`
+## [ ] Sprint 5: `sprint-5-onboarding`
 
-- [ ] **13. Eerste hoofdstuk:** met één klik schrijft Claude een hoofdstuk met een geldige quest uit de catalogus. Hiermee is succescriterium 2 gehaald.
-  - Entiteiten: `players`, `chapters`, `quests`; de questcatalogus in de code (`run_intervals`, `stand_still`, `be_outside`)
-  - Endpoints: `GET`/`PUT /player`, `GET /chapters`, `POST /chapters` (Claude API met structured output, controle tegen de catalogus, hooguit twee nieuwe pogingen), `GET /quest-types`
-  - Schermen: #2 Avontuur (standen "geen quest" en "quest open"), #8 Instellingen
-  - Berichten: geen
+Herzien op 2026-11-07 na het onboardingbesluit (`.docs/game-design/brainstorm/onboarding/besluit.md`) en de mockups in het canvas "Onboarding schermen". De eerdere plakken 13–15 (hoofdstuk, teruglezen, quest naar de controller) zijn vervangen; het verhaal met Claude komt in sprint 8. Elke plak eerst met de simulator, dan in de firmware; de gebruiker test op het apparaat.
+
+- [ ] **23. Communicator verbinden:** het kind scant de QR-code, tikt de code van 4 cijfers en de communicator is gekoppeld; de kop gaat van rood knipperen naar rustig grijs.
+  - Entiteiten: `devices.login_code`, `devices.player_id`, `devices.mode`; `players.comm_energy`, `buddy_element`, `onboarded_at`
+  - Endpoints: `POST /auth/player-login` (rol in het cookie, rem per communicator), `GET /auth/me` met rol, 403 voor de speler buiten zijn endpoints; `PUT /devices/{id}/login-code`, `POST /devices/{id}/unlink`, `POST /player/reset-onboarding`; `provision_device.py --code`
+  - Schermen: #10 Communicator verbinden; #9 Apparaten (blok Koppeling); #8 Instellingen ("Onboarding opnieuw starten"); `/` zonder cookie ("Scan de QR-code")
+  - Berichten: retained topic `mode` (`unlinked`, `low_energy`, `connected`)
+  - Firmware: `mode` ontvangen en in NVS bewaren; de kop (led-ring) rood knipperend of grijs met gouden randje
+- [ ] **24. Controlescherm:** na het koppelen ziet het kind het wachtersnet met vier offline wachters, de meters, 5% energie en de eerste opdracht "Laad op door buiten te rennen".
+  - Entiteiten: `guardians`, `meters`, `messages`, `quests` (los van hoofdstukken, `source` `onboarding`, `energy_reward`); de questcatalogus in de code
+  - Endpoints: `GET /console`, `POST /messages/{id}/read`; WebSocket `/console/stream`
+  - Schermen: #2 Controlescherm (standen "eerste opdracht" en "op pad")
+  - Berichten: geen nieuwe (de meterwaarden komen uit de bestaande telemetrie)
   - Firmware: geen
-- [ ] **14. Verhaal teruglezen:** de speler leest eerdere hoofdstukken terug.
+- [ ] **25. Computerstem:** de communicator zegt "Niet verbonden. Log in." bij aanzetten en "Verbonden. Energie laag." na het koppelen.
+  - Entiteiten: geen
+  - Endpoints: geen nieuwe (de backend stuurt `play_phrase` bij het koppelen)
+  - Schermen: geen
+  - Berichten: commando `play_phrase` met de lijst zinnen in het contract, foutcode `not_found`
+  - Firmware: WAV-bestanden in LittleFS afspelen via de MAX98357; een upload van het bestandssysteem (USB en OTA); `tools/make_phrases.py` maakt de bestanden; de simulator meldt de zin als logregel
+- [ ] **26. Kaart voor de speler:** het kind bekijkt zijn erf in kleur met de plekken en het grauwe laatste beeld uit Overzij.
   - Entiteiten: geen nieuwe
-  - Endpoints: `GET /chapters/{id}`
-  - Schermen: #3 Verhaal, #4 Hoofdstuk
+  - Endpoints: `GET /player-map`; `GET /play-area/map.svg` ook voor de speler
+  - Schermen: #11 Kaart van het erf
   - Berichten: geen
   - Firmware: geen
-- [ ] **15. Quest naar de controller:** de speler stuurt de quest naar de controller, die hem bewaart en bevestigt.
-  - Entiteiten: `quests.status` (`open` → `sent`), `quests.command_id`
-  - Endpoints: `POST /quests/{id}/send`; het WebSocket-bericht `quest`
-  - Schermen: #2 Avontuur (knop "Stuur naar controller", stand "Ga naar buiten!")
-  - Berichten: commando `start_quest`
-  - Firmware: de handler voor `start_quest` (de quest bewaren in NVS, een dubbel commando-id negeren) en de led-stand "quest bezig"
 
-## [ ] Sprint 6: `sprint-6-rondjes`
+## [ ] Sprint 6: `sprint-6-buiten-energie`
 
-- [ ] **16. Rondje synchroniseren:** na een rondje buiten stuurt de controller (of de simulator) zijn log in stukken naar de backend, zonder dat er iets verloren gaat of dubbel binnenkomt.
-  - Entiteiten: `outings`, `outing_chunks`
-  - Endpoints: `GET /outings`; het WebSocket-bericht `outing`; via MQTT de ontvangst en bevestiging van de logstukken
-  - Schermen: #6 Rondjes; #2 Avontuur (stand "Wachten op controller…")
-  - Berichten: nieuw bericht met een logstuk (`session_id`, `seq`, regels), een bevestiging van de backend, `battery_pct` in de telemetrie, de foutcode `storage_full`
-  - Firmware: stand-alone loggen naar flash (een rondje begint als de wifi wegvalt), het log in stukken versturen bij terugkomst, alleen bevestigde stukken wissen; de simulator speelt een heel rondje na met nepdata
-- [ ] **17. Tijd buiten berekenen:** de backend berekent uit de buiten-signalen en het weer hoelang de speler buiten was.
-  - Entiteiten: `outing_results`
-  - Endpoints: `GET /outings/{id}` (met de tijdlijn), `POST /outings/{id}/evaluate`; Open-Meteo voor het weer
-  - Schermen: #7 Rondje (resultaat, tijdlijn per minuut)
-  - Berichten: geen nieuwe (de buiten-signalen zitten in de logstukken van plak 16)
+Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator.
+
+- [ ] **27. Continu log synchroniseren:** de communicator (of de simulator) logt zolang hij aanstaat en stuurt het log in stukken zodra er wifi is, zonder dat er iets verloren gaat of dubbel binnenkomt.
+  - Entiteiten: `log_sessions`, `log_chunks`
+  - Endpoints: via MQTT de ontvangst en bevestiging van de logstukken
+  - Schermen: #2 (stand "Wachten op de communicator…")
+  - Berichten: nieuw bericht met een logstuk (`session_id` per opstart, `seq`, regels met `activity`, `steps` en buiten-signalen), een bevestiging van de backend, `battery_pct` in het log, de foutcode `storage_full`
+  - Firmware: continu loggen naar flash, in stukken versturen bij wifi, alleen bevestigde stukken wissen; de simulator speelt een middag na met nepdata (binnen, buiten rennen, terug)
+- [ ] **28. Buiten-periodes:** de backend knipt de buiten-periodes uit het log en berekent de tijd buiten, de stappen en de renstukken.
+  - Entiteiten: `outings` (afgeleid), `outing_results`
+  - Endpoints: `GET /outings`, `GET /outings/{id}` (met de tijdlijn), `POST /outings/{id}/evaluate`; Open-Meteo voor het weer
+  - Schermen: #6 Rondjes, #7 Rondje
+  - Berichten: geen nieuwe
   - Firmware: geen
-- [ ] **18. Quest beoordelen:** de backend beoordeelt het rondje tegen de quest, en de speler ziet of hij hem heeft gehaald.
-  - Entiteiten: `quests.status` (`sent` → `completed`/`failed`), `outing_results.passed` en `details`
-  - Endpoints: beoordeling na `evaluate`; `POST /quests/{id}/send` opnieuw na `failed`
-  - Schermen: #2 Avontuur (standen "gehaald" met "Volgend hoofdstuk" en "niet gehaald" met "Opnieuw proberen"), #4 Hoofdstuk (pogingen)
-  - Berichten: geen
-  - Firmware: geen
+- [ ] **29. Energie en eerste contact:** de opdracht wordt beoordeeld, de energie stijgt naar rato, en bij 35% meldt Wian zich met een half bericht terwijl de kop lavendel flitst.
+  - Entiteiten: `quests.status` (`completed`/`partial`), vervolgopdrachten (`parent_quest_id`), `outing_results.energy_gained`, `guardians.revealed_at`, het vaste bericht `onboarding_first_contact`
+  - Endpoints: beoordeling na het afsluiten van een periode; de WebSocket meldt `console` en `message`
+  - Schermen: #2 (standen "deels gehaald" en "eerste contact")
+  - Berichten: commando `signal` (`pattern` `contact`, `color`)
+  - Firmware: het lichtpatroon `contact` in de kop
 
 ## [ ] Sprint 7: `sprint-7-sensoren`
 
@@ -162,7 +172,7 @@ Begint pas als de hardware gekozen en binnen is.
   - Schermen: #9 Apparaten (tab Kalibratie, met een grafiek)
   - Berichten: commando `record_raw` (`seconds` 10–60), bericht met ruwe IMU-data, foutcode `sensor_unavailable`
   - Firmware: de IMU-driver (I2C) en een opname op 50 Hz
-- [ ] **20. Rennen herkennen:** de controller deelt elke seconde in als stil, lopen of rennen. Getest met 10 proefrondjes (succescriterium 4).
+- [ ] **20. Rennen herkennen:** de controller deelt elke seconde in als stil, lopen of rennen, en telt de stappen. Getest met 10 proefrondjes (succescriterium 4).
   - Entiteiten: geen nieuwe
   - Endpoints: geen nieuwe
   - Schermen: #7 Rondje (renstukken uit echte data)
@@ -174,3 +184,7 @@ Begint pas als de hardware gekozen en binnen is.
   - Schermen: #7 Rondje (buiten-score uit echte data)
   - Berichten: `lux`, `uv_index`, `gps_sats`, `temp_c`, `humidity`, `wifi_rssi` en `battery_pct` uit echte sensoren
   - Firmware: drivers voor licht/UV (I2C), GPS (UART), temperatuur/vocht (I2C) en de batterijspanning; het bord in `platformio.ini` volgens de hardwarekeuze
+
+## [ ] Sprint 8: `sprint-8-verhaal` (voorlopig)
+
+Na de onboarding: het verhaal met Claude, in de vorm van berichten van wachters op het controlescherm. Wordt uitgewerkt in een volgende ontwerpronde; de eerdere plakken 13 (hoofdstuk door Claude) en 14 (teruglezen) zijn het vertrekpunt.

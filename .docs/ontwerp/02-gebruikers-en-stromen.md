@@ -2,14 +2,16 @@
 
 ## Rollen
 
-In de proof-of-concept zijn er geen accounts en geen inlog. De app is open voor wie hem opent. Er is één beheerder en één speler.
+Er zijn twee ingangen (besluit 2026-11-07, na het onboardingbesluit `.docs/game-design/brainstorm/onboarding/besluit.md`). Er is één beheerder en één speler.
 
-| Rol | Wie | Wat ze met de applicatie doen |
-| :--- | :--- | :--- |
-| Beheerder | De ouder (ontwikkelaar) | Maakt het speelveld en de game-map, beheert de questdoelen, koppelt de controller en volgt de resultaten |
-| Speler | Eén kind (8–12 jaar) | Leest binnen het hoofdstuk en de quest, gaat met de controller naar buiten en bekijkt na terugkomst het resultaat |
+| Rol | Wie | Hoe binnen | Wat ze met de applicatie doen |
+| :--- | :--- | :--- | :--- |
+| Beheerder | De ouder (ontwikkelaar) | Het wachtwoord (`APP_PASSWORD`) | Maakt het speelveld en de game-map, beheert de questdoelen, koppelt de communicator en volgt de resultaten; ziet alle schermen |
+| Speler | Eén kind (8–12 jaar) | De code van 4 cijfers onder de schroefdop van zijn communicator | Ziet alleen de spelerschermen: het controlescherm en de kaart. Gaat met de communicator naar buiten en ziet daarna de energie en de berichten |
 
-Aannames: één speler met één verhaal en één controller. Meerdere spelers, accounts en rollen in de app komen pas na de PoC.
+Waarom twee ingangen: een code van 4 cijfers is te raden, dus die mag geen toegang geven tot het speelveld (in feite het huisadres), de apparaten of de instellingen.
+
+Aannames: één speler met één verhaal en één communicator. Meerdere spelers en accounts komen pas na de PoC.
 
 ## Stromen
 
@@ -30,7 +32,26 @@ Uitzonderingen:
 - "Voorstel maken" opnieuw overschrijft geen doelen die de beheerder heeft aangepast, en brengt verwijderde OSM-doelen niet terug.
 - Geen basisgebouw gevonden: de basis is dan alleen het adrespunt.
 
+### D. De vondst: de onboarding (rol: speler, één keer)
+
+De opening uit het onboardingbesluit, met de schermen uit het canvas "Onboarding schermen" (https://claude.ai/artifact/AcxifNp9pjSyaUuSBrvXPw). Dit is het eerste deel dat de PoC test.
+
+1. **Aanzetten.** Het kind vindt de communicator en draait de schroefdop eraf: daar zitten de aan/uit-knop en de code van 4 cijfers. Aangezet en nog niet gekoppeld knippert de kop **rood** en zegt de computerstem: "Niet verbonden. Log in."
+2. **Scannen.** De QR-code op de zijkant opent de inlogpagina van precies deze communicator (`/c/<apparaat>`).
+3. **Inloggen.** Het kind tikt de 4 cijfers en "Verbinden". De speler is nu aan deze communicator gekoppeld. De kop wordt **rustig grijs met een zwak gouden randje** en de stem zegt: "Verbonden. Energie laag."
+4. **Het controlescherm.** Vier wachters als avatar, zonder naam, alleen element en "offline". De meter communicatie-energie staat op **5%**. Een melding: "Communicatie-energie laag! Laad op door buiten te rennen." met de vaste eerste opdracht: **3 keer kort rennen, telkens 20 tellen** (`run_intervals`). Deze opdracht komt van de communicator zelf, niet van Claude.
+5. **Op pad.** Het kind tikt "Ik ga rennen!" en gaat met alleen de communicator naar buiten. Buiten start de **duimknop** het rondje; nog een keer drukken stopt het.
+6. Verder met stroom C.
+
+Uitzonderingen:
+
+- **Foute code:** de vakjes schudden en worden leeg; geen rode foutmelding. Hooguit 10 pogingen per minuut, daarna "Wacht even en probeer het opnieuw".
+- **Communicator offline bij het inloggen:** inloggen lukt gewoon (de code staat in de backend). De kop wordt grijs zodra de communicator weer online is.
+- **Al gekoppeld:** scant het kind later opnieuw, dan gaat hij na de code direct naar het controlescherm.
+
 ### B. Hoofdstuk en quest maken (rol: speler of beheerder, binnen)
+
+> **Na de onboarding.** Deze stroom begint pas als stroom D en het eerste rondje achter de rug zijn. De verhaalvorm verschuift van hoofdstukken naar berichten van wachters op het controlescherm; dat werken we uit als de onboarding staat.
 
 1. De speler opent "Avontuur" en klikt "Nieuw hoofdstuk".
 2. De backend vraagt Claude om een kort hoofdstuk plus één quest uit de vaste catalogus, en geeft daarbij de questdoelen uit het speelveld mee (soort, naam, afstand en richting vanaf de basis; geen coördinaten). Bijvoorbeeld: "Ren drie keer 20 seconden, en sta daarna 30 seconden stil bij het bankje".
@@ -41,14 +62,16 @@ Uitzonderingen: de controller is niet verbonden bij versturen, dan volgt een mel
 
 ### C. Buiten spelen en terugkomen (rol: speler)
 
-1. De speler pakt de controller en gaat naar buiten. De controller logt beweging, buiten-signalen en tijd.
-2. Terug thuis maakt de controller weer verbinding met de wifi en stuurt zijn log naar de backend.
+1. De speler gaat met alleen de communicator naar buiten en start het rondje met de duimknop. De communicator logt beweging, buiten-signalen en tijd.
+2. Terug thuis maakt de communicator weer verbinding met de wifi en stuurt zijn log naar de backend.
 3. De backend berekent hoelang de speler buiten was en hoe vaak en hoelang hij heeft gerend.
-4. Op het scherm verschijnt het resultaat, bijvoorbeeld: "22 minuten buiten, 3× gerend (18, 24 en 21 s), quest gehaald ✅". Daarna kan het volgende hoofdstuk.
+4. **Energie naar rato:** elk gemeten renstuk dat aan de opdracht voldoet levert communicatie-energie op. Bij de eerste opdracht gaat de meter bij 3 van 3 van 5% naar **35%**.
+5. **Het eerste contact** (zodra de meter 35% haalt): het maatje (in de herfst Wian) knippert een paar keer **online** en krijgt zijn naam, het videoscherm ruist even, en er komt een **vast, half leesbaar bericht** binnen. De kop van de communicator flitst een paar keer **lavendel**.
 
 Uitzonderingen:
 
-- **Quest niet gehaald:** het resultaat toont wat ontbrak, en de speler kan de quest opnieuw proberen.
-- **Controller synchroniseert niet:** de app toont "wachten op controller" met het tijdstip van het laatste contact.
+- **Opdracht deels gehaald:** de meter stijgt een stukje, en er verschijnt een vervolgopdracht voor wat ontbrak (bijv. "nog 1× rennen"). Nooit dezelfde opdracht opnieuw (falen-besluit). Wian meldt zich pas als de 35% gehaald is.
+- **Communicator synchroniseert niet:** het controlescherm toont "Wachten op de communicator…" met het tijdstip van het laatste contact.
+- De details per rondje (tijdlijn, renstukken) ziet alleen de beheerder.
 
 Aanname: in de PoC beoordeelt de backend het resultaat met vaste regels (gemeten tegenover gevraagd). Claude verwerkt het resultaat nog niet in het verhaal; dat hoort bij het verhaalgeheugen, na de PoC.

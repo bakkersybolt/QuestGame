@@ -1,10 +1,13 @@
 # API en toegang
 
-- **Inloggen:** geen accounts, wel één wachtwoord. Het wachtwoord staat in de omgevingsvariabele `APP_PASSWORD` (in productie via het GitHub-secret `APP_SECRETS`). `POST /auth/login` controleert het en zet een `httpOnly`-cookie dat 30 dagen geldig is. Er is geen gebruikerstabel en geen registratie.
+- **Twee ingangen (besluit 2026-11-07):** de beheerder logt in met het wachtwoord (hieronder), de speler met de code van 4 cijfers van zijn communicator (zie "Inloggen als speler"). Het cookie zegt welke rol iemand heeft.
+- **Inloggen als beheerder:** geen accounts, wel één wachtwoord. Het wachtwoord staat in de omgevingsvariabele `APP_PASSWORD` (in productie via het GitHub-secret `APP_SECRETS`). `POST /auth/login` controleert het en zet een `httpOnly`-cookie dat 30 dagen geldig is. Er is geen gebruikerstabel en geen registratie.
   - **Cookie (besluit sprint 1):** naam `questgame_session`, waarde `<verloopmoment-unix>.<hmac-sha256-hex>`. De sleutel is `sha256("questgame-session:" + APP_PASSWORD)`, dus er is geen extra geheim nodig en een ander wachtwoord logt iedereen uit. Vlaggen: `httpOnly`, `SameSite=Lax`, `path=/`, `Max-Age` 30 dagen, `Secure` als `DEBUG` uit staat. Wachtwoord en handtekening worden vergeleken met `hmac.compare_digest`.
   - **Rem:** hooguit 10 mislukte pogingen per minuut, voor alle clients samen (in het geheugen). Daarna geeft elke poging 429, ook die met het goede wachtwoord, tot de oudste fout een minuut oud is. Een rem per IP werkt niet goed achter Traefik, en er is maar één gebruiker.
 - **Waarom:** de app draait live op <https://aaronbakker.nl>. Zonder beveiliging kan iedereen hoofdstukken laten genereren (kosten van de Claude API), het speelveld zien (in feite het huisadres) en de controller bedienen.
-- **Rechten:** beheerder en speler gebruiken hetzelfde wachtwoord en mogen alles. Alle endpoints onder `/api/v1` vragen het cookie, behalve `/health` en `/auth/*`; zonder geldig cookie volgt 401 "Log opnieuw in". Dat geldt ook voor de WebSocket `/devices/stream`: die accepteert de verbinding eerst en sluit dan met code `4401`, want een weigering vóór het accepteren komt in de browser aan als 1006. De frontend verbindt daarna niet opnieuw en gaat naar het inlogscherm.
+- **Inloggen als speler:** de QR-code op de communicator opent `/c/<device_id>`. `POST /auth/player-login` met `device_id` en `code` vergelijkt de code met `devices.login_code` (`hmac.compare_digest`) en zet een cookie van 30 dagen met de rol `player` en de `player_id`. Is de communicator nog niet gekoppeld, dan koppelt de backend hem nu (stroom D, stap 3): `devices.player_id`, `players.onboarded_at` en `buddy_element`, vier `guardians`, negen `meters`, de eerste opdracht (`source` `onboarding`) en het bericht "Energie laag!"; daarna `mode` = `low_energy` (retained) en `play_phrase` `connected_low_energy`. Rem: hooguit 10 foute pogingen per minuut **per communicator**, daarna 429.
+  - **Cookie:** dezelfde vorm als hierboven, uitgebreid met de rol: `<verloopmoment>.<rol>.<player_id of 0>.<hmac>`. Een cookie van vóór deze wijziging geldt als beheerder tot het verloopt.
+- **Rechten:** de beheerder mag alles. De speler mag alleen de endpoints onder "Speler: controlescherm en kaart" en `/auth/*`; de rest geeft 403 "Dit mag alleen de beheerder". Vroeger mochten beheerder en speler met hetzelfde wachtwoord alles. Alle endpoints onder `/api/v1` vragen het cookie, behalve `/health` en `/auth/*`; zonder geldig cookie volgt 401 "Log opnieuw in". Dat geldt ook voor de WebSocket `/devices/stream`: die accepteert de verbinding eerst en sluit dan met code `4401`, want een weigering vóór het accepteren komt in de browser aan als 1006. De frontend verbindt daarna niet opnieuw en gaat naar het inlogscherm.
 - **Lokaal:** is `APP_PASSWORD` leeg en staat `DEBUG` aan, dan staat de beveiliging uit. Is `APP_PASSWORD` leeg terwijl `DEBUG` uit staat, dan start de backend niet.
 - **Controller:** gebruikt MQTT met een eigen broker-account en merkt niets van het wachtwoord.
 
@@ -16,7 +19,8 @@ Alle paden staan onder `/api/v1`. "Wie mag" is overal: ingelogd (met het wachtwo
 | :--- | :--- | :--- |
 | POST | /auth/login | Wachtwoord controleren en het cookie zetten |
 | POST | /auth/logout | Het cookie wissen |
-| GET | /auth/me | Ingelogd of niet, en of het wachtwoord aan staat (voor de frontend); nooit 401 |
+| GET | /auth/me | Ingelogd of niet, de rol (`admin`/`player`) en of het wachtwoord aan staat (voor de frontend); nooit 401 |
+| POST | /auth/player-login | Inloggen met `device_id` en `code`; koppelt de communicator bij de eerste keer (zie boven) |
 
 ## Speelveld (stroom A)
 
@@ -52,19 +56,30 @@ Er is één speelveld, dus de paden hebben geen id. De backend maakt het bij het
 | POST | /play-area/yard-features/accept-suggestions | Alle AI-voorstellen accepteren (`needs_check` uit) |
 | DELETE | /play-area/yard-features/suggestions | Alle AI-voorstellen die nog `needs_check` hebben weggooien |
 
-## Speler en verhaal (stroom B)
+## Speler: controlescherm en kaart (stroom D en C)
+
+Rol: speler en beheerder. Altijd de speler uit het cookie (de beheerder: de ene speler).
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
-| GET | /player | De ene speler (de backend maakt hem aan als hij ontbreekt) |
+| GET | /console | Alles voor het controlescherm: `comm_energy`, de wachters (element, status, naam als `revealed_at` gevuld), de meters (stand en, als ze werken, de laatste waarde uit de telemetrie), de open opdracht, de laatste 20 berichten, en de communicator (online, laatste contact) |
+| POST | /messages/{id}/read | Een bericht als gelezen markeren |
+| GET | /player-map | De plekken (naam, soort, afstand en richting vanaf de basis; geen adres of coördinaten) en de kleur van het laatste beeld uit Overzij (afgeleid van de energie). De kaart zelf is `GET /play-area/map.svg`, die de speler ook mag ophalen |
+| WS | /console/stream | Live: `console` (energie, wachters, meters, opdracht), `message` (nieuw bericht), `device` (online/offline) |
+
+## Speler en verhaal (stroom B, na de onboarding)
+
+| Methode | Pad | Doel |
+| :--- | :--- | :--- |
+| GET | /player | De ene speler (de backend maakt hem aan als hij ontbreekt), met energie en maatje |
+| POST | /player/reset-onboarding | Beheer en tests: speler en communicator terug naar de start (koppeling los, `mode` `unlinked`, wachters, meters, berichten en opdrachten weg, energie 5). Voor het steeds opnieuw testen van stroom D, ook in E2E-tests |
 | PUT | /player | Naam en leeftijd wijzigen |
 | GET | /chapters | Alle hoofdstukken, met de quest en de status |
 | GET | /chapters/{id} | Eén hoofdstuk met de quest en de pogingen (rondjes) |
 | POST | /chapters | Nieuw hoofdstuk en quest laten schrijven door Claude; de quest wordt gecontroleerd tegen de catalogus, met hooguit twee nieuwe pogingen |
-| POST | /quests/{id}/send | `start_quest` naar de controller sturen; mag opnieuw na `failed` |
 | GET | /quest-types | De questcatalogus met de schema's, voor weergave |
 
-## Rondjes en resultaat (stroom C)
+## Buiten-periodes en resultaat (stroom C, beheer)
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
@@ -73,6 +88,13 @@ Er is één speelveld, dus de paden hebben geen id. De backend maakt het bij het
 | POST | /outings/{id}/evaluate | Opnieuw berekenen, bijv. na het aanpassen van de formule |
 
 De logstukken zelf komen binnen via MQTT, niet via de REST-API.
+
+## Communicator (beheer)
+
+| Methode | Pad | Doel |
+| :--- | :--- | :--- |
+| PUT | /devices/{device_id}/login-code | De code van 4 cijfers kiezen of wijzigen (precies 4 cijfers, uniek); het scherm toont hem daarna |
+| POST | /devices/{device_id}/unlink | De koppeling met de speler losmaken; `mode` wordt `unlinked` |
 
 ## Kalibratie
 

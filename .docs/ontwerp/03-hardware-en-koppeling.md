@@ -4,7 +4,7 @@ De basis (firmware, broker, contract, instellen via USB) staat in `docs/onderdel
 
 ## Uitgangspunt: stand-alone
 
-De controller werkt **stand-alone, zonder wifi**. Buiten logt hij alles in zijn eigen flashgeheugen. Zodra hij weer wifi-bereik heeft, synchroniseert hij het log met de backend.
+De controller (in het verhaal: de communicator) werkt **stand-alone, zonder wifi**. Hij **logt continu** zolang hij aanstaat, binnen en buiten, in zijn eigen flashgeheugen. Zodra hij wifi-bereik heeft, synchroniseert hij het nieuwe deel van het log met de backend. De backend bepaalt achteraf wanneer de speler buiten was (besluit 2026-11-07, na het onboardingbesluit).
 
 ## Hardware-stack
 
@@ -19,8 +19,9 @@ De onderdelen zijn gekozen; de bron met aansluitingen, stroom, maten en prijzen 
 | Temperatuur/vocht | Adafruit SHT41 | I2C | Buiten-score, vergeleken met het echte weer |
 | Batterijmeter | Adafruit MAX17048 | I2C | `battery_pct` |
 | Wifi-signaal thuis | ingebouwd (RSSI) | | Buiten-score |
-| Led | ingebouwde led (pin 21) voor de status; later een SK6812-ring | GPIO | Status (verbonden, bijwerken, quest bezig, geheugen vol) |
-| Knop | duimknop (zie ook `.docs/open-vragen/knop-op-controller.md`) | GPIO | Rondje zelf starten en stoppen |
+| Led | SK6812-ring in de kop (en de ingebouwde led, pin 21, voor ontwikkelen) | GPIO | De kop vertelt het verhaal: niet gekoppeld (rood), energie laag (grijs met goud), contact (lavendel); ook bijwerken en geheugen vol |
+| Speaker | MAX98357 (I2S) met een speaker van 8 Ω | I2S | De computerstem: vaste zinnen als WAV in LittleFS |
+| Knop | duimknop (zie ook `.docs/open-vragen/knop-op-controller.md`) | GPIO | Nog geen functie in de PoC; vrij voor later (bijv. een bericht opnieuw afspelen). Een rondje start niet met de knop |
 
 - **Voeding:** een 18650-cel (XTAR 3500 mAh), geladen via USB-C op de FireBeetle. De controller slaapt buiten niet diep, want hij meet continu beweging. Het doel is 1 à 2 uur speeltijd.
 - **Plek:** draagbaar, buiten in het speelveld. Thuis is er wifi-bereik.
@@ -34,21 +35,36 @@ De onderdelen zijn gekozen; de bron met aansluitingen, stroom, maten en prijzen 
 
 ## Functies
 
-### Een rondje buiten
+### Continu loggen en buiten-periodes
 
-1. De controller ontvangt de quest thuis als commando `start_quest` en bevestigt dat met een ack.
-2. Een rondje begint als de thuis-wifi wegvalt. Vanaf dat moment schrijft de controller het log naar zijn flashgeheugen.
-3. Het rondje eindigt als de controller weer verbinding heeft.
-4. Daarna stuurt hij het log in genummerde stukken naar de backend. De backend bevestigt elk stuk, en pas daarna wist de controller het. Valt de verbinding halverwege weg, dan gaat de volgende keer verder waar het gebleven was.
-5. De backend berekent de buiten-tijd en de renstukken, en beoordeelt de quest.
+1. Zolang de communicator aanstaat, schrijft hij het log naar zijn flashgeheugen: binnen en buiten, met of zonder wifi. Er is geen start- of stopmoment.
+2. Heeft hij wifi, dan stuurt hij het nieuwe deel van het log in genummerde stukken naar de backend. De backend bevestigt elk stuk, en pas daarna wist de communicator het. Valt de verbinding halverwege weg, dan gaat de volgende keer verder waar het gebleven was.
+3. De backend knipt uit het log de **buiten-periodes** (met de buiten-score uit GPS-satellieten, temperatuur en vocht tegenover het weer, het wifi-signaal van thuis en licht) en telt daarin de **renstukken en stappen**.
+4. De backend beoordeelt daarmee de open opdracht en verhoogt de communicatie-energie (zie `02-gebruikers-en-stromen.md`, stroom C).
 
-Is er bij vertrek geen quest ontvangen, dan logt de controller toch. Het rondje telt dan als "vrij buiten spelen", en de backend koppelt het aan de quest die openstaat.
+De communicator kent de opdracht niet: die bestaat alleen in de backend. Het commando `start_quest` uit het eerdere ontwerp vervalt daarmee.
+
+### De kop en de stem
+
+De backend bepaalt in welke toestand de communicator staat en publiceert die **retained** op het topic `mode`. De communicator bewaart de laatste toestand in NVS, zodat de kop ook na aanzetten zonder wifi meteen klopt. Zonder bewaarde toestand geldt `unlinked`.
+
+| Toestand (`mode`) | Kop | Stem |
+| :--- | :--- | :--- |
+| `unlinked` | Knippert rood | Bij aanzetten en bij het wisselen naar deze toestand: "Niet verbonden. Log in." |
+| `low_energy` | Rustig grijs met een zwak gouden randje (voorstel uit de mockup) | Bij het wisselen: "Verbonden. Energie laag." |
+| `connected` | Rustig in de kleur van het maatje (later) | volgt |
+
+Een **eenmalige gebeurtenis** zoals het eerste contact (de kop flitst een paar keer lavendel) gaat als commando, niet als toestand.
+
+- **Stem:** vaste zinnen als WAV (mono, 16 kHz, 16 bit; ± 32 kB per seconde) in LittleFS (± 3,9 MB). De zinnen worden één keer op de laptop gemaakt (tekst-naar-spraak, robotachtig bewerkt) en met een upload van het bestandssysteem op de communicator gezet (USB of OTA). De lijst zinnen staat in het contract; een ontbrekend bestand geeft een korte piep en een logregel.
+- **Volume:** vast in de PoC.
 
 ### Wat er in het log komt
 
 | Meting | Sleutel (voorlopig) | Eenheid | Hoe vaak |
 | :--- | :--- | :--- | :--- |
 | Activiteit (beslist op de controller) | `activity` | `still` / `walk` / `run` | 1× per seconde (IMU gemeten op 50 Hz) |
+| Stappen | `steps` | aantal sinds de vorige regel (stappenteller van de IMU) | 1× per seconde |
 | Licht / UV | `lux`, `uv_index` | lux, index | elke 10 s |
 | GPS-satellieten | `gps_sats` | aantal | elke 10 s |
 | Temperatuur | `temp_c` | °C | elke 10 s |
@@ -62,7 +78,8 @@ Elke regel heeft een tijdstempel. De controller haalt de tijd thuis op via NTP; 
 
 | Commando | Argumenten (grenzen) | Wat het apparaat doet | Bevestiging |
 | :--- | :--- | :--- | :--- |
-| `start_quest` | `quest_id` (string); verdere velden volgen uit de questcatalogus | Bewaart de quest en zet de led op "quest bezig" | ack direct |
+| `play_phrase` | `phrase`: een sleutel uit de lijst zinnen in het contract (bijv. `not_connected_log_in`, `connected_low_energy`) | Speelt de zin af | ack direct; `not_found` als het bestand ontbreekt |
+| `signal` | `pattern`: `contact` (later meer); `color`: een wachterkleur | Eenmalig lichtpatroon in de kop, bijv. een paar keer lavendel flitsen bij het eerste contact | ack direct |
 | `record_raw` | `seconds`: 10–60, standaard 30 | Kalibratiemodus: neemt ruwe IMU-data op en stuurt die direct door, om de drempels voor rennen af te stellen | ack direct, data na afloop |
 
 Voor beheer en ontwikkeling (sprint 4):
@@ -80,6 +97,7 @@ Voor beheer en ontwikkeling (sprint 4):
 | `status`, `info` | apparaat → backend (retained) | Online/offline; firmware, bord, IP en de reden van de laatste opstart (`reset_reason`, ook `ota_rollback`) |
 | `log`, `ack` | apparaat → backend | Logregels en bevestigingen van commando's |
 | `cmd` | backend → apparaat | Commando's |
+| `mode` | backend → apparaat (retained) | De toestand van de communicator (`unlinked`, `low_energy`, `connected`) |
 
 ### Wat het apparaat zelf beslist
 
@@ -89,7 +107,7 @@ Voor beheer en ontwikkeling (sprint 4):
 ## Zonder verbinding
 
 - De controller logt stand-alone naar zijn flashgeheugen, zonder verbinding met de backend.
-- **Geheugen vol** (na ongeveer 8 uur log): hij stopt met opslaan en knippert de led oranje. Hij overschrijft niets.
+- **Geheugen vol** (na ongeveer 8 uur log die nog niet is gesynchroniseerd; thuis wordt het log steeds verstuurd en gewist): hij stopt met opslaan en knippert de led oranje. Hij overschrijft niets.
 - **Batterij onder 10%:** hij sluit het log netjes af, zodat er niets verloren gaat.
 - Er zijn geen actuatoren die iets gevaarlijks kunnen doen (alleen de led). Een veilige stand is niet nodig.
 
@@ -103,7 +121,8 @@ Voor beheer en ontwikkeling (sprint 4):
 ## Fouten en veiligheid
 
 - **Een stuk log komt dubbel binnen:** de backend herkent het aan rondje-id plus volgnummer en slaat het één keer op.
-- **`start_quest` komt dubbel binnen:** de controller herkent het commando-id en voert het niet nog eens uit.
+- **`play_phrase` of `signal` komt dubbel binnen:** de communicator herkent het commando-id en voert het niet nog eens uit.
+- **`mode` komt opnieuw binnen met dezelfde waarde** (bijv. na een herverbinding): geen stem, de kop blijft gelijk.
 - **Een stuk log komt niet aan:** de controller wist alleen bevestigde stukken en stuurt de rest bij de volgende verbinding opnieuw.
 
 ## Contractwijzigingen
@@ -114,10 +133,12 @@ De precieze vorm (topic, velden) bepaalt de skill `device-koppeling` per plak. H
 | :--- | :--- | :--- |
 | `ping`, `live` en het topic `live`; foutcode `busy` | commando's + topic | 11 (gebouwd, sprint 4) |
 | `psram_free` in de telemetrie; `ip` en `reset_reason` in `info` | meting + velden | 10 en 12 (gebouwd, sprint 4) |
-| Stuk van een rondje-log (`session_id`, `seq`, regels met tijdstempel, `activity` en buiten-signalen) | nieuw bericht/topic, apparaat naar backend | volgt |
+| Stuk van het log (`session_id` per opstart, `seq`, regels met tijdstempel, `activity`, `steps` en buiten-signalen) | nieuw bericht/topic, apparaat naar backend | volgt |
+| Topic `mode` (retained) | topic, backend naar apparaat | volgt (onboarding) |
+| `play_phrase` met de lijst zinnen; `signal` | commando's | volgt (onboarding) |
 | Bevestiging van een logstuk door de backend | bericht, backend naar apparaat | volgt |
 | Topic `components` (stand per onderdeel); sensorsleutels in de telemetrie (`temp_c`, `humidity`, `battery_pct`, `battery_v`, `gps_sats`, `steps`, `accel_g`, `heading_deg`, `mic_db`, `keypad_key`, `keypad_mv`, `button_pressed`); `test_led_ring`, `test_speaker`; `sensor_unavailable` | topic + metingen + commando's | 22 (gebouwd, 2026-11-03) |
 | `battery_pct` in het log van een rondje | meting | volgt |
-| `start_quest` | commando | volgt |
+| ~~`start_quest`~~ | vervalt (de opdracht bestaat alleen in de backend) | — |
 | `record_raw` met ruwe IMU-data | commando + bericht | volgt |
 | `storage_full` | foutcode | volgt |
