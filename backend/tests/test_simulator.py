@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import simulate_device  # noqa: E402 - lives in tools/, found through the path above
@@ -49,6 +51,36 @@ async def test_clear_retained_publishes_empty_retained_status_info_and_component
         ("devices/sim-x/info", b"", 1, True),
         ("devices/sim-x/components", b"", 1, True),
     ]
+
+
+def components(client: "FakeClient") -> dict[str, dict[str, str]]:
+    """The parts in the last `components` message the simulator published ({} when none)."""
+    for topic, raw, *_ in reversed(client.published):
+        if topic.endswith("/components"):
+            return contract.Components.model_validate_json(raw).model_dump()["components"]
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("calibrated", "aligned", "detail"),
+    [
+        (False, False, "niet gekalibreerd"),
+        (True, False, "gekalibreerd, niet uitgelijnd"),
+        (True, True, "gekalibreerd en uitgelijnd"),
+        (False, True, "uitgelijnd, niet gekalibreerd"),
+    ],
+)
+def test_compass_detail_like_the_firmware(calibrated: bool, aligned: bool, detail: str):
+    assert simulate_device.compass_detail(calibrated, aligned) == detail
+
+
+def test_simulated_compass_diagnosis_is_upright_and_still():
+    data = simulate_device.compass_diagnosis()
+    assert set(data) <= set(contract.MEASUREMENTS)
+    contract.Live.model_validate({"v": 1, "uptime_ms": 1, "data": data})
+    assert 9.7 < data["acc_x"] < 9.9 and data["tilt_deg"] < 2
+    field = (data["mag_x_ut"] ** 2 + data["mag_y_ut"] ** 2 + data["mag_z_ut"] ** 2) ** 0.5
+    assert 45 < field < 55  # the field of the earth in the Netherlands
 
 
 def test_simulated_components_are_valid_and_complete():
@@ -243,8 +275,10 @@ async def test_simulator_calibrates_the_compass():
         "Kalibratie gestart: 20 s rondjes en achtjes",
     ]
     await simulator.calibration_loop(client, 0)  # the time is up
-    assert logs(client)[-1] == "kalibratie klaar"
+    assert logs(client)[-1].startswith("Kompas gekalibreerd: ")  # like the firmware
     assert simulator.calibration is None
+    # Like the firmware: components again, with the new detail of the compass
+    assert components(client)["compass"] == {"state": "ok", "detail": "gekalibreerd, niet uitgelijnd"}
 
 
 async def test_simulator_aligns_the_ring():
@@ -267,6 +301,7 @@ async def test_simulator_aligns_the_ring():
     assert (await align("f", {"step": "start"}))["ok"] is True
     assert (await align("g", {"step": "confirm"}))["ok"] is True
     assert simulator.aligned and simulator.alignment is None
+    assert components(client)["compass"]["detail"] == "uitgelijnd, niet gekalibreerd"
     compass_logs = [log for log in logs(client) if not log.startswith("Commando")]
     assert compass_logs == [
         "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden",
