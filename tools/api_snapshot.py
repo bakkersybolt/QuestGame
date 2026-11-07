@@ -1,9 +1,12 @@
 """Snapshot API answers of a running test backend and compare them with the frontend fixtures.
 
 Reads a scenario (JSON, e.g. tools/snapshots/compass.json): `setup` steps that create what the requests
-need, the `requests` to snapshot and `teardown` steps that clean up. Writes status and JSON body per request
-to --out, and with --compare checks per request with a `fixture` the keys and value types against that
-export of a fixture file (frontend/src/test/fixtures/*.ts, loaded with vite-node, or a JSON object).
+need, the `requests` to snapshot and `teardown` steps that clean up. A setup step with `run` (a list of
+arguments, run from the project root) starts a program instead of a request, e.g. the simulator with a
+scenario; `{base_url}` is the API address. It must exit with 0 within `timeout` seconds (default 120).
+Writes status and JSON body per request to --out, and with --compare checks per request with a `fixture` the
+keys and value types against that export of a fixture file (frontend/src/test/fixtures/*.ts, loaded with
+vite-node, or a JSON object).
 
     backend/.venv/bin/python tools/api_snapshot.py tools/snapshots/compass.json \\
         --base-url http://localhost:8204/api/v1 --compare frontend/src/test/fixtures/compass.ts
@@ -33,6 +36,7 @@ DEFAULT_BASE_URL = "http://localhost:8201/api/v1"
 ROLES = ("admin", "player", "anon")
 SECRET_KEYS = re.compile(r"password|secret|token", re.IGNORECASE)
 VAR = re.compile(r"\{(\w+)\}")
+RUN_TIMEOUT_S = 120
 DUMP_FIXTURES = ROOT / "tools" / "snapshots" / "dump_fixtures.ts"
 VITE_NODE = ROOT / "frontend" / "node_modules" / ".bin" / "vite-node"
 
@@ -71,6 +75,11 @@ def load_scenario(path: Path) -> dict[str, Any]:
     scenario = json.loads(path.read_text(encoding="utf-8"))
     for section in ("setup", "requests", "teardown"):
         for step in scenario.get(section, []):
+            if "run" in step:
+                if section != "setup" or "name" not in step or not isinstance(step["run"], list):
+                    name = step.get("name", "?")
+                    raise SnapshotError(f"{section}: stap {name}: 'run' alleen in setup, als lijst")
+                continue
             missing = {"name", "method", "path"} - step.keys()
             if missing:
                 raise SnapshotError(
@@ -150,6 +159,20 @@ class Session:
                 self.variables[name] = _dig(data, dotted)
         return result
 
+    async def run(self, step: dict[str, Any]) -> int:
+        """Runs the program of a `run` step from the project root; returns its exit code (124 = too slow)."""
+        command = [str(part) for part in substitute(step["run"], self.variables)]
+        process = await asyncio.create_subprocess_exec(
+            *command, cwd=ROOT, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+        )
+        try:
+            await asyncio.wait_for(process.communicate(), timeout=step.get("timeout", RUN_TIMEOUT_S))
+        except TimeoutError:
+            process.kill()
+            await process.wait()
+            return 124
+        return process.returncode or 0
+
 
 async def login_admin(client: httpx.AsyncClient, password: str) -> None:
     """POST /auth/login; without a password (login off, DEBUG on) nothing is needed."""
@@ -187,12 +210,19 @@ async def run_scenario(
     base = base_url.rstrip("/") + "/"
     factory = client_factory or (lambda url: httpx.AsyncClient(base_url=url, timeout=15))
     clients = {role: factory(base) for role in ROLES}
-    session = Session(clients, {**scenario.get("vars", {}), **(variables or {})})
+    known = {"base_url": base.rstrip("/"), **scenario.get("vars", {}), **(variables or {})}
+    session = Session(clients, known)
     results: list[Result] = []
     try:
         await login_admin(clients["admin"], password)
         if setup:
             for step in scenario.get("setup", []):
+                if "run" in step:
+                    code = await session.run(step)
+                    log(f"  setup {step['name']}: exit {code}")
+                    if code != 0:
+                        raise SnapshotError(f"setup-stap '{step['name']}' stopte met exitcode {code}")
+                    continue
                 result = await session.call(step)
                 log(f"  setup {result.name}: {result.status}")
                 if not result.status_ok:

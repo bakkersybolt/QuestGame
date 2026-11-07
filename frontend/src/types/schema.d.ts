@@ -2508,13 +2508,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (sprint 6, track A) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     get_outing_api_v1_outings__outing_id__get: {
@@ -2552,13 +2545,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-            /** @description Nog niet gebouwd (sprint 6, track A) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -2604,13 +2590,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-            /** @description Nog niet gebouwd (sprint 6, track A) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
