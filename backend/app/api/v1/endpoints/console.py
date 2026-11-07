@@ -126,6 +126,6 @@ async def console_stream(websocket: WebSocket, db: DbSession, iot: Iot) -> None:
             error = task.exception()
             if error is not None and not isinstance(error, WebSocketDisconnect | RuntimeError):
                 logger.warning("Controlescherm-stream gestopt: %s", error)
-    with contextlib.suppress(RuntimeError):
-        # Already closed by the browser in the normal case
+    with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+        # Already closed by the browser in the normal case (RuntimeError), or gone while sending (Disconnect)
         await websocket.close()
