@@ -124,4 +124,14 @@ code, ziet de koppeling en kan de onboarding opnieuw starten.
 6. **`TEST_DATABASE_URL` in de hoofd-`backend/.env`** (bijv. `questgame_test`). *Waarom:* de pre-commit-hook slaat daar de
    Postgres-migratietests over. *Effect:* migraties bij elke commit echt getest.
 
-Status per voorstel: wordt ingevuld na de keuze van de gebruiker.
+**Status na de keuze van de gebruiker**
+
+1. Doorgevoerd (`69e9c04`): `tools/watch_device.py` (watch/mode/cmd, `--until`, `--seconds`), sectie in de skill `esp32-development`.
+2. Doorgevoerd (`005888b`): `npm run lint` draait `vue-tsc --build`.
+3. Doorgevoerd (`005888b`): skill `sprint-plan`, "Who may, per endpoint" in het fundament.
+4. Doorgevoerd (`005888b`): skill `sprint-plan`, prompt verbiedt wijzigingen in `.claude/`/`CLAUDE.md`, noemt de
+   testnaamconventie; `FIRMWARE_VERSION` is van de track die de firmware wijzigt.
+5. Todo: `.todos/frontend/e2e/specs-onafhankelijk-maken.md`.
+6. Doorgevoerd (lokaal, niet in git): `TEST_DATABASE_URL` naar `questgame_test` in `backend/.env`; migratietests 6/6 groen.
+
+De regel over de elementtokens in `.claude/rules/design-rules.md` (fase 3) is door de gebruiker goedgekeurd.
