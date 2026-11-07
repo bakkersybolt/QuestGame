@@ -515,6 +515,87 @@ Alleen de nieuwe endpoints; 401/403 werken als altijd ("Log opnieuw in" / "Dit m
 
 - De precieze grenzen per logsleutel in het contract (bijv. `temp_c` −40…85).
 
+## Stand na fase 1 (Fundament) – klaar
+
+Commits `0ab661f`…`4fbceb8` op `sprint/6-buiten-energie`. Controles op `4fbceb8`: pytest 1044 groen, ruff groen,
+frontend lint/build/test (619) groen, firmware dev/prod/ota en native (98) groen (flash 18,1 %).
+
+### Besluiten
+
+- **Gat van 3–4 binnenminuten** (herzien in fase 1, leider): het rondje eindigt bij de laatste buitenminuut en wordt
+  `closed` zodra er na meer dan 2 binnenminuten weer een buitenminuut komt; die buitenminuut begint een nieuw rondje.
+  Na 5 binnenminuten op rij sluit het ook zonder nieuwe buitenminuut.
+- Contractgrenzen (Te beslissen in fase 1): `session_id` `^[0-9a-f]{8}$`; `boot_epoch` 1700000000…2147483647 of
+  `null` (sleutel verplicht); `start_ms` uint32; `activity` `^[swr-]{1,60}$`; `steps` 0…15 per seconde, even lang;
+  `signals` hooguit 6, `t` oplopend en < lengte. Signaalsleutels optioneel: `gps_sats` 0…50, `temp_c` −40…85,
+  `humidity` 0…100, `wifi_rssi` −127…−1 of `null` (= gezocht, niet zichtbaar; ontbreekt = niet gemeten),
+  `battery_pct` 0…100, `target_distance_m` 0…100000. Constanten `LOG_CHUNK_MAX_SECONDS` 60, `LOG_CHUNK_WINDOW` 4,
+  `LOG_CHUNK_RESEND_AFTER_S` 30, `LOG_SIGNAL_INTERVAL_S` 10, `LOG_CHUNK_MAX_SIGNALS` 6, `ACTIVITY_CODES` `"swr-"`.
+
+### Datamodel
+
+- Migratie `0008_outings`. `backend/app/models/log.py`: `LogSession` (`session_id` String(36), `boot_epoch`
+  BigInteger), `LogChunk` (`start_ms` BigInteger, `payload` = ruwe JSON, `received_at` met index; geen
+  `created_at`/`updated_at`). `backend/app/models/outing.py`: `Outing` (+ `log_session_id` nullable SET NULL,
+  index `(device_pk, started_at)`), `OutingResult` (`fraction`, `timeline`, `weather_used`). `Device.log_sessions`,
+  `Device.outings` (cascade via de database).
+
+### Backend
+
+- Contract: `LogChunk`, `LogSignal` (`home_wifi_visible`), `LogChunkAck`, `SignalArgs`, `KIND_LOG_CHUNK(_ACK)`,
+  `LOG_CHUNK_ACK_QOS/RETAIN` in `backend/app/iot/contract.py`. De handler valideert een `log_chunk` en publiceert
+  voorlopig alleen een event `{"type":"log_chunk",…}` (track A vervangt dit). **Sla de ruwe payload op**, geen
+  `model_dump`.
+- `backend/app/services/device_commands.py`: `send_device_command(db, iot, device, name, args) -> Command`
+  (`UnknownCommandError`/`InvalidCommandArgsError` vóór opslaan; `BrokerUnavailable` → commando `failed` en
+  opnieuw opgegooid; controleert `device.online` niet).
+- Stubs: `services/outings.py` `measure_outing(db, outing) -> OutingMeasurement`; `services/evaluation.py`
+  `evaluate_outing(db, iot, outing, measurement, *, first_time) -> OutingResult`; `endpoints/outings.py`
+  (`list_outings`, `get_outing`, `reevaluate_outing`; constanten `OUTING_NOT_FOUND`, `OUTING_RECEIVING`; `limit`
+  20/max 100, filter `device`).
+- `quest_catalog.py`: `ONBOARDING_SERIES` (`SeriesStep`), `series_step(type, params) -> int|None`,
+  `FIRST_CONTACT_ENERGY`, `MAX_COMM_ENERGY`, `FIRST_CONTACT_TEMPLATE/_TEXT/_CLARITY` (45),
+  `FIRST_CONTACT_VIDEO_TEMPLATE` (`onboarding_first_contact_video`, `first_contact_video_text(name)`),
+  `FULLY_CHARGED_TEMPLATE/_CLARITY`, `fully_charged_text(name)`, `follow_up_instruction(type, params)` (alleen
+  `PARTIAL_QUEST_TYPES`). Let op: `BeOutsideParams` vereist minimaal 5 minuten.
+- Instellingen `LOG_KEEP_DAYS`, `OPEN_METEO_URL`, `OUTING_CLOSE_INDOOR_MINUTES`.
+- Testdata `backend/tests/fixtures/log_chunks/`: `afternoon`, `partial`, `one_run`, `go_to_place`, `no_time`,
+  `expected.json` (weer 12 °C/80 %), `make_fixtures.py` (`Session(...).minutes()/.put()/.run()/.target()/.chunks()`,
+  alleen stdlib), gecontroleerd door `test_log_chunk_fixtures.py`. Factories: `log_chunk_payload`,
+  `make_log_session`, `make_outing`, `load_log_chunks`, `load_expected_outings`.
+
+### API
+
+- `GET /outings`, `GET /outings/{id}`, `POST /outings/{id}/evaluate` (501, admin). Schema's in
+  `schemas/outing.py`: `OutingListItem` (`run_count`, `device_id`, `device_name`), `OutingList`, `OutingRead`
+  (`timeline`, `chunks_received`, `result`, `quest`), `OutingRunRead`, `Requirement`, `RequirementResult`,
+  `TimelineMinute`, `ActivityCounts`, `OutingMeasurement` (+ `weather_used`; `runs` = alle renstukken, B filtert).
+- `ConsoleRead.sync` (`ConsoleSync`), `.series` (`ConsoleSeries`), `.fully_charged`; `QuestRead.parent_quest_id`
+  (stubwaarden in `build_console_read`).
+
+### Frontend
+
+- `components/ui/table/`, `types/outing.ts` (incl. `OutingEvent`), `services/outings.ts`, routes `/rondjes`,
+  `/rondjes/:id` met lege `views/outings/OutingsView.vue`/`OutingView.vue`, help `beheer/rondjes.md`, `rondje.md`.
+- Fixtures `test/fixtures/console.ts` (`consoleReceiving`, `consolePartial`, `consoleFirstContact`,
+  `consoleSeriesStep2`, `consoleFullyCharged`, …) en `test/fixtures/outings.ts`. Unovis-stub:
+  `vi.mock('@unovis/vue', () => import('@/test/unovisStub'))` (incl. `VisStackedBar`).
+
+### Firmware
+
+- `firmware/lib/contract/`: `buildLogChunk` (0 bij structurele fout; signaalwaarde buiten grenzen wordt
+  weggelaten), `LogChunk`, `emptyLogSignal(t)`, `LOG_WIFI_NOT_VISIBLE`/`LOG_WIFI_NOT_MEASURED`,
+  `LOG_CHUNK_PAYLOAD_SIZE` 1536, `parseLogChunkAck`, `isSessionId`, `Command.signalPattern/signalColor`,
+  `isSignalColor`. Versie ongewijzigd (0.6.2).
+
+### Todo's
+
+- `.todos/frontend/src/test/grafiek-testhulpen-in-fundament.md`: deels afgerond (unovis-stub), rest blijft open.
+
+### Nog open
+
+- `tools/README.md` mist `watch_device` `log_chunk`/`ack`/`signal`: track D.
+
 ## Fase 2 – Tracks (parallel)
 
 **Doel**: de vijf onderdelen tegelijk bouwen tegen het contract en de fixtures uit fase 1.
