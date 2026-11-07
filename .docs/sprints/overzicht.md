@@ -107,25 +107,25 @@ De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ES
 
 Herzien op 2026-11-07 na het onboardingbesluit (`.docs/game-design/brainstorm/onboarding/besluit.md`) en de mockups in het canvas "Onboarding schermen". De eerdere plakken 13–15 (hoofdstuk, teruglezen, quest naar de controller) zijn vervangen; het verhaal met Claude komt in sprint 8. Elke plak eerst met de simulator, dan in de firmware; de gebruiker test op het apparaat.
 
-- [ ] **23. Communicator verbinden:** het kind scant de QR-code, tikt de code van 4 cijfers en de communicator is gekoppeld; de kop gaat van rood knipperen naar rustig grijs.
+- [x] **23. Communicator verbinden:** het kind scant de QR-code, tikt de code van 4 cijfers en de communicator is gekoppeld; de kop gaat van rood knipperen naar rustig grijs.
   - Entiteiten: `devices.login_code`, `devices.player_id`, `devices.mode`; `players.comm_energy`, `buddy_element`, `onboarded_at`
   - Endpoints: `POST /auth/player-login` (rol in het cookie, rem per communicator), `GET /auth/me` met rol, 403 voor de speler buiten zijn endpoints; `PUT /devices/{id}/login-code`, `POST /devices/{id}/unlink`, `POST /player/reset-onboarding`; `provision_device.py --code`
   - Schermen: #10 Communicator verbinden; #9 Apparaten (blok Koppeling); #8 Instellingen ("Onboarding opnieuw starten"); `/` zonder cookie ("Scan de QR-code")
   - Berichten: retained topic `mode` (`unlinked`, `low_energy`, `connected`)
   - Firmware: `mode` ontvangen en in NVS bewaren; de kop (led-ring) rood knipperend of grijs met gouden randje
-- [ ] **24. Controlescherm:** na het koppelen ziet het kind het wachtersnet met vier offline wachters, de meters, 5% energie en de eerste opdracht "Laad op door buiten te rennen".
+- [x] **24. Controlescherm:** na het koppelen ziet het kind het wachtersnet met vier offline wachters, de meters, 5% energie en de eerste opdracht "Laad op door buiten te rennen".
   - Entiteiten: `guardians`, `meters`, `messages`, `quests` (los van hoofdstukken, `source` `onboarding`, `energy_reward`); de questcatalogus in de code
   - Endpoints: `GET /console`, `POST /messages/{id}/read`; WebSocket `/console/stream`
   - Schermen: #2 Controlescherm (standen "eerste opdracht" en "op pad")
   - Berichten: geen nieuwe (de meterwaarden komen uit de bestaande telemetrie)
   - Firmware: geen
-- [ ] **25. Computerstem:** de communicator zegt "Niet verbonden. Log in." bij aanzetten en "Verbonden. Energie laag." na het koppelen.
+- [x] **25. Computerstem:** de communicator zegt "Niet verbonden. Log in." bij aanzetten en "Verbonden. Energie laag." na het koppelen.
   - Entiteiten: geen
-  - Endpoints: geen nieuwe (de backend stuurt `play_phrase` bij het koppelen)
+  - Endpoints: geen nieuwe (de communicator spreekt zelf bij een wisseling van `mode`; `play_phrase` is voor beheer en tests)
   - Schermen: geen
   - Berichten: commando `play_phrase` met de lijst zinnen in het contract, foutcode `not_found`
   - Firmware: WAV-bestanden in LittleFS afspelen via de MAX98357; een upload van het bestandssysteem (USB en OTA); `tools/make_phrases.py` maakt de bestanden; de simulator meldt de zin als logregel
-- [ ] **26. Kaart voor de speler:** het kind bekijkt zijn erf in kleur met de plekken en het grauwe laatste beeld uit Overzij.
+- [x] **26. Kaart voor de speler:** het kind bekijkt zijn erf in kleur met de plekken en het grauwe laatste beeld uit Overzij.
   - Entiteiten: geen nieuwe
   - Endpoints: `GET /player-map`; `GET /play-area/map.svg` ook voor de speler
   - Schermen: #11 Kaart van het erf
