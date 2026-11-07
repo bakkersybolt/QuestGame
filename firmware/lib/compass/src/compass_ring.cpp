@@ -25,6 +25,7 @@ void fill(Rgb color, Rgb out[LEDS]) {
 
 View choose(const State& s) {
     if (s.calibrating) return View::Calibrating;
+    if (s.aligning) return View::Aligning;
     if (s.unlinked || s.mode == Mode::Off) return View::None;
     if (s.mode == Mode::North) return s.headingKnown ? View::North : View::Searching;
     if (!s.fix) return View::Searching;
@@ -70,6 +71,11 @@ void arrived(unsigned long ms, Rgb out[LEDS]) {
     float phase = static_cast<float>(ms % ARRIVED_PERIOD_MS) / ARRIVED_PERIOD_MS;
     float tri = phase < 0.5f ? phase * 2.0f : (1.0f - phase) * 2.0f;
     fill(dim(GREEN, 0.15f + 0.85f * tri), out);
+}
+
+void aligning(Rgb out[LEDS]) {
+    fill(OFF, out);
+    out[0] = ALIGN;
 }
 
 void calibrating(float fraction, unsigned long ms, Rgb out[LEDS]) {

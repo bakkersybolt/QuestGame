@@ -168,7 +168,7 @@ void checkCamera() {
 void startMissing() {
     if (!imuOk) imuOk = start(Id::Imu, Wire, pins::ADDR_IMU, startImu, "LSM6DS3TR-C");
     if (!compassOk) compassOk = start(Id::Compass, Wire, pins::ADDR_COMPASS, startCompass,
-                                       ::compass::calibrationDetail());
+                                       ::compass::detail());
     if (!climateOk) climateOk = start(Id::Climate, Wire, pins::ADDR_CLIMATE, startClimate, "SHT41");
     if (!gpsOk) gpsOk = start(Id::Gps, Wire, pins::ADDR_GPS, startGps, "L76K");
     if (!batteryOk) batteryOk = start(Id::Battery, Wire1, pins::ADDR_BATTERY, startBattery, "MAX17048",

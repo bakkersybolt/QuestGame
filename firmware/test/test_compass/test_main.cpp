@@ -79,6 +79,63 @@ int brightest(const compass_ring::Rgb* leds) {
     return best;
 }
 
+/**
+ * How the board sits in the tube: its x, y and z axes in the coordinates of the ring (led 0, 90 degrees
+ * counterclockwise from led 0 seen from the head, up = the axis of the tube towards the head).
+ */
+struct Mount {
+    Vec3 x, y, z;
+};
+
+const Mount AXIS_X = {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}};    // upright, +x along the tube
+const Mount AXIS_Y = {{0, 1, 0}, {0, 0, 1}, {1, 0, 0}};    // upright, +y along the tube
+const Mount AXIS_MZ = {{1, 0, 0}, {0, -1, 0}, {0, 0, -1}};  // flat, upside down: -z along the tube
+const Mount FLAT = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};      // flat, z up, +x on led 0
+
+Vec3 combine(const Vec3& led0, const Vec3& ccw, const Vec3& up, const Vec3& c) {
+    return {led0.x * c.x + ccw.x * c.y + up.x * c.z, led0.y * c.x + ccw.y * c.y + up.y * c.z,
+            led0.z * c.x + ccw.z * c.y + up.z * c.z};
+}
+
+/**
+ * What the sensors read when led 0 points to `trueDeg` (clockwise from geographic north) with the tube upright, then
+ * tilted by `tiltDeg` around the horizontal axis at azimuth `tiltAzimuthDeg`. World frame: east, north, up.
+ */
+void tubeReading(const Mount& mount, float trueDeg, float tiltDeg, float tiltAzimuthDeg, Vec3& mag, Vec3& accel) {
+    float magDeg = trueDeg - compass_math::DECLINATION_DEG;  // magnetic north lies 2.5 degrees east
+    Vec3 led0 = {sinf(magDeg * DEG), cosf(magDeg * DEG), 0};
+    Vec3 up = {0, 0, 1};
+    Vec3 ccw = cross(up, led0);
+    if (tiltDeg != 0) {
+        Vec3 axis = {cosf(tiltAzimuthDeg * DEG), sinf(tiltAzimuthDeg * DEG), 0};
+        led0 = rotate(led0, axis, tiltDeg);
+        up = rotate(up, axis, tiltDeg);
+        ccw = rotate(ccw, axis, tiltDeg);
+    }
+    Vec3 x = combine(led0, ccw, up, mount.x), y = combine(led0, ccw, up, mount.y), z = combine(led0, ccw, up, mount.z);
+    const Vec3 field = {0, FIELD_UT * cosf(INCLINATION_DEG * DEG), -FIELD_UT * sinf(INCLINATION_DEG * DEG)};
+    const Vec3 gravityUp = {0, 0, 9.81f};
+    mag = {dot(field, x), dot(field, y), dot(field, z)};
+    accel = {dot(gravityUp, x), dot(gravityUp, y), dot(gravityUp, z)};
+}
+
+/** Aligns with led 0 to geographic north and the tube upright. */
+compass_math::Alignment alignedAtNorth(const Mount& mount) {
+    Vec3 m, a;
+    tubeReading(mount, 0, 0, 0, m, a);
+    compass_math::Alignment al = {};
+    TEST_ASSERT_TRUE(compass_math::align(m, a, al) == compass_math::AlignResult::Ok);
+    TEST_ASSERT_TRUE(compass_math::valid(al));
+    return al;
+}
+
+float ledZeroHeading(const Mount& mount, const compass_math::Alignment& al, float trueDeg, float tiltDeg = 0,
+                     float tiltAzimuthDeg = 0) {
+    Vec3 m, a;
+    tubeReading(mount, trueDeg, tiltDeg, tiltAzimuthDeg, m, a);
+    return compass_math::trueHeading(m, a, al);
+}
+
 int litCount(const compass_ring::Rgb* leds) {
     int n = 0;
     for (int i = 0; i < LEDS; i++) n += leds[i] != compass_ring::OFF;
@@ -149,6 +206,134 @@ static void test_wrap360() {
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, compass_math::wrap360(720.0f));
     float w = compass_math::wrap360(-1e-7f);
     TEST_ASSERT_TRUE(w >= 0.0f && w < 360.0f);
+}
+
+// --- ring alignment ---
+
+static void test_aligned_heading_follows_led0_for_any_mounting() {
+    const Mount* mounts[] = {&AXIS_X, &AXIS_Y, &AXIS_MZ, &FLAT};
+    const float headings[] = {0, 45, 90, 135, 180, 270, 300};
+    for (const Mount* mount : mounts) {
+        compass_math::Alignment al = alignedAtNorth(*mount);
+        for (float h : headings) {
+            TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, angleDiff(ledZeroHeading(*mount, al, h), h));
+        }
+    }
+}
+
+static void test_alignment_stores_the_tube_axis() {
+    // Upright board with +x along the tube: up = +x, led 0 = +y (see AXIS_X)
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, al.up.x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, al.led0.y);
+    al = alignedAtNorth(AXIS_MZ);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, -1.0f, al.up.z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, al.led0.x);
+}
+
+static void test_flat_alignment_matches_the_old_heading() {
+    // A flat board with led 0 on +x: the aligned heading is the heading of +x
+    compass_math::Alignment al = alignedAtNorth(FLAT);
+    const float headings[] = {10, 100, 250};
+    for (float h : headings) {
+        Vec3 m, a;
+        tubeReading(FLAT, h, 0, 0, m, a);
+        float aligned = compass_math::trueHeading(m, a, al);
+        TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, angleDiff(aligned, compass_math::trueHeading(m, a)));
+    }
+}
+
+static void test_tilting_the_tube_20_degrees_moves_the_needle_less_than_3() {
+    const Mount* mounts[] = {&AXIS_X, &AXIS_Y, &AXIS_MZ};
+    const float headings[] = {0, 90, 200, 315};
+    const float azimuths[] = {0, 45, 90, 200, 300};
+    for (const Mount* mount : mounts) {
+        compass_math::Alignment al = alignedAtNorth(*mount);
+        for (float h : headings) {
+            for (float az : azimuths) {
+                TEST_ASSERT_LESS_THAN_FLOAT(3.0f, angleDiff(ledZeroHeading(*mount, al, h, 20, az), h));
+            }
+        }
+    }
+}
+
+static void test_tilted_beyond_50_degrees_has_no_direction() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_Y);
+    Vec3 m, a;
+    tubeReading(AXIS_Y, 90, 45, 30, m, a);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 45.0f, compass_math::tiltDeg(al, a));
+    TEST_ASSERT_FALSE(isnan(compass_math::trueHeading(m, a, al)));
+    tubeReading(AXIS_Y, 90, 60, 30, m, a);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 60.0f, compass_math::tiltDeg(al, a));
+    TEST_ASSERT_TRUE(isnan(compass_math::trueHeading(m, a, al)));
+    // Upside down
+    tubeReading(AXIS_Y, 90, 180, 0, m, a);
+    TEST_ASSERT_TRUE(isnan(compass_math::trueHeading(m, a, al)));
+    // Without an accelerometer reading the tube counts as upright
+    tubeReading(AXIS_Y, 90, 0, 0, m, a);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 90.0f, compass_math::trueHeading(m, Vec3{0, 0, 0}, al));
+    TEST_ASSERT_TRUE(isnan(compass_math::tiltDeg(al, Vec3{0, 0, 0})));
+}
+
+static void test_turning_90_degrees_moves_the_needle_two_leds() {
+    const Layout clockwise = {0.0f, true}, counterclockwise = {0.0f, false};
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_ring::Rgb leds[LEDS];
+    // Aligned: north on led 0
+    compass_ring::north(ledZeroHeading(AXIS_X, al, 0), clockwise, leds);
+    TEST_ASSERT_EQUAL(0, brightest(leds));
+    // Turned 90 degrees clockwise (seen from the head): led 0 points east, north lies 90 degrees counterclockwise.
+    // Numbered clockwise that is led 6 (two leds back), numbered counterclockwise led 2.
+    float h = ledZeroHeading(AXIS_X, al, 90);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 90.0f, h);
+    compass_ring::north(h, clockwise, leds);
+    TEST_ASSERT_EQUAL(6, brightest(leds));
+    TEST_ASSERT_TRUE(leds[6] == compass_ring::ICE_BLUE);
+    compass_ring::north(h, counterclockwise, leds);
+    TEST_ASSERT_EQUAL(2, brightest(leds));
+    // The target goes through the same angle: target in the south with led 0 east = 90 degrees clockwise = led 2
+    compass_ring::target(h, 180.0f, clockwise, leds);
+    TEST_ASSERT_EQUAL(2, brightest(leds));
+}
+
+static void test_aligned_wrap_around_359_to_1() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_Y);
+    float a = ledZeroHeading(AXIS_Y, al, 359), b = ledZeroHeading(AXIS_Y, al, 1);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, angleDiff(a, 359));
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, angleDiff(b, 1));
+    float wa[LEDS], wb[LEDS];
+    const Layout clockwise = {0.0f, true};
+    compass_ring::needleWeights(compass_math::wrap360(-a), clockwise, wa);
+    compass_ring::needleWeights(compass_math::wrap360(-b), clockwise, wb);
+    // Both mostly on led 0; the rest on led 1 (north 1 degree clockwise) or led 7
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 44.0f / 45.0f, wa[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f / 45.0f, wa[1]);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 44.0f / 45.0f, wb[0]);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f / 45.0f, wb[7]);
+}
+
+static void test_alignment_needs_gravity_and_field() {
+    compass_math::Alignment al = {{1, 0, 0}, {0, 1, 0}};
+    Vec3 m, a;
+    tubeReading(AXIS_X, 0, 0, 0, m, a);
+    TEST_ASSERT_TRUE(compass_math::align(m, Vec3{0, 0, 0}, al) == compass_math::AlignResult::NoGravity);
+    TEST_ASSERT_TRUE(compass_math::align(a, a, al) == compass_math::AlignResult::NoField);  // field along gravity
+    TEST_ASSERT_TRUE(compass_math::align(Vec3{0, 0, 0}, a, al) == compass_math::AlignResult::NoField);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, al.up.x);  // untouched
+    TEST_ASSERT_TRUE(compass_math::valid(al));
+    compass_math::Alignment bad = {{1, 0, 0}, {1, 0, 0}};  // not perpendicular
+    TEST_ASSERT_FALSE(compass_math::valid(bad));
+    bad = {{2, 0, 0}, {0, 1, 0}};  // not a unit vector
+    TEST_ASSERT_FALSE(compass_math::valid(bad));
+    bad = {{NAN, 0, 0}, {0, 1, 0}};
+    TEST_ASSERT_FALSE(compass_math::valid(bad));
+}
+
+static void test_aligning_lights_led0_only() {
+    compass_ring::Rgb leds[LEDS];
+    compass_ring::aligning(leds);
+    TEST_ASSERT_EQUAL(1, litCount(leds));
+    TEST_ASSERT_TRUE(leds[0] == compass_ring::ALIGN);
 }
 
 // --- calibration ---
@@ -367,7 +552,7 @@ static void test_calibrating_fills_up() {
 }
 
 static void test_choose_order() {
-    compass_ring::State s = {Mode::Target, false, false, true, true, 50.0, 10};
+    compass_ring::State s = {Mode::Target, false, false, false, true, true, 50.0, 10};
     TEST_ASSERT_TRUE(compass_ring::choose(s) == View::Target);
     s.distanceM = 9.0;
     TEST_ASSERT_TRUE(compass_ring::choose(s) == View::Arrived);
@@ -381,10 +566,13 @@ static void test_choose_order() {
     // unlinked wins over the compass, a calibration wins over unlinked
     s.unlinked = true;
     TEST_ASSERT_TRUE(compass_ring::choose(s) == View::None);
+    // an alignment wins over unlinked, a calibration over an alignment
+    s.aligning = true;
+    TEST_ASSERT_TRUE(compass_ring::choose(s) == View::Aligning);
     s.calibrating = true;
     TEST_ASSERT_TRUE(compass_ring::choose(s) == View::Calibrating);
     // north needs no fix; off leaves the ring to the head
-    s = {Mode::North, false, false, true, false, 0.0, 0};
+    s = {Mode::North, false, false, false, true, false, 0.0, 0};
     TEST_ASSERT_TRUE(compass_ring::choose(s) == View::North);
     s.headingKnown = false;
     TEST_ASSERT_TRUE(compass_ring::choose(s) == View::Searching);
@@ -400,6 +588,15 @@ int main(int, char**) {
     RUN_TEST(test_no_field_gives_nan);
     RUN_TEST(test_true_heading_adds_declination);
     RUN_TEST(test_wrap360);
+    RUN_TEST(test_aligned_heading_follows_led0_for_any_mounting);
+    RUN_TEST(test_alignment_stores_the_tube_axis);
+    RUN_TEST(test_flat_alignment_matches_the_old_heading);
+    RUN_TEST(test_tilting_the_tube_20_degrees_moves_the_needle_less_than_3);
+    RUN_TEST(test_tilted_beyond_50_degrees_has_no_direction);
+    RUN_TEST(test_turning_90_degrees_moves_the_needle_two_leds);
+    RUN_TEST(test_aligned_wrap_around_359_to_1);
+    RUN_TEST(test_alignment_needs_gravity_and_field);
+    RUN_TEST(test_aligning_lights_led0_only);
     RUN_TEST(test_calibration_from_min_max);
     RUN_TEST(test_calibration_rejected_without_turning);
     RUN_TEST(test_calibration_rejected_when_unbalanced);

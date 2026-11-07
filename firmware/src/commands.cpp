@@ -72,6 +72,26 @@ void handle(const char* json, size_t len) {
             ack(cmd.id, false, contract::ERROR_SENSOR_UNAVAILABLE);
             return;
         }
+    } else if (strcmp(cmd.name, contract::CMD_ALIGN_RING) == 0) {
+        if (strcmp(cmd.alignStep, contract::ALIGN_RING_STEP_START) == 0) {
+            if (!compass::startAlignment()) {
+                LOG_WARN("Commando align_ring geweigerd: het kompas werkt niet");
+                ack(cmd.id, false, contract::ERROR_SENSOR_UNAVAILABLE);
+                return;
+            }
+        } else if (strcmp(cmd.alignStep, contract::ALIGN_RING_STEP_CONFIRM) == 0) {
+            compass::ConfirmResult confirmed = compass::confirmAlignment();
+            if (confirmed != compass::ConfirmResult::Ok) {
+                bool notStarted = confirmed == compass::ConfirmResult::NotStarted;
+                if (notStarted) LOG_WARN("Commando align_ring confirm geweigerd: uitlijnen is niet gestart");
+                ack(cmd.id, false, notStarted ? contract::ERROR_INVALID_ARGS : contract::ERROR_SENSOR_UNAVAILABLE);
+                return;
+            }
+        } else if (!compass::cancelAlignment()) {
+            LOG_WARN("Commando align_ring cancel geweigerd: uitlijnen is niet gestart");
+            ack(cmd.id, false, contract::ERROR_INVALID_ARGS);
+            return;
+        }
     } else if (strcmp(cmd.name, contract::CMD_TEST_SPEAKER) == 0) {
         if (!audio::playTestTone(cmd.testSeconds)) {
             LOG_WARN("Commando test_speaker geweigerd: de speaker is niet gestart");

@@ -18,6 +18,22 @@ float length(const Vec3& v) {
     return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
+float dot(const Vec3& a, const Vec3& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+Vec3 scaled(const Vec3& v, float f) {
+    return {v.x * f, v.y * f, v.z * f};
+}
+
+Vec3 sum(const Vec3& a, const Vec3& b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+bool finite(const Vec3& v) {
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
 }  // namespace
 
 Calibration identity() {
@@ -102,6 +118,62 @@ float magneticHeading(const Vec3& mag, const Vec3& accel) {
 
 float trueHeading(const Vec3& mag, const Vec3& accel) {
     float h = magneticHeading(mag, accel);
+    return isnan(h) ? h : wrap360(h + DECLINATION_DEG);
+}
+
+AlignResult align(const Vec3& mag, const Vec3& accel, Alignment& out) {
+    float al = length(accel);
+    if (!(al > 1e-6f) || !finite(accel)) return AlignResult::NoGravity;
+    Vec3 up = scaled(accel, 1.0f / al);
+    Vec3 east = cross(mag, up);
+    float el = length(east);
+    if (!(el > 1e-9f)) return AlignResult::NoField;
+    east = scaled(east, 1.0f / el);
+    Vec3 north = cross(up, east);  // magnetic north, horizontal, unit
+    // Geographic north lies DECLINATION_DEG west (counterclockwise seen from above) of magnetic north
+    float d = DECLINATION_DEG / RAD_TO_DEG_F;
+    Vec3 led0 = sum(scaled(north, cosf(d)), scaled(east, -sinf(d)));
+    out.up = up;
+    out.led0 = scaled(led0, 1.0f / length(led0));
+    return AlignResult::Ok;
+}
+
+bool valid(const Alignment& alignment) {
+    if (!finite(alignment.up) || !finite(alignment.led0)) return false;
+    if (fabsf(length(alignment.up) - 1.0f) > 0.01f || fabsf(length(alignment.led0) - 1.0f) > 0.01f) return false;
+    return fabsf(dot(alignment.up, alignment.led0)) < 0.01f;
+}
+
+float tiltDeg(const Alignment& alignment, const Vec3& accel) {
+    float al = length(accel);
+    if (!(al > 1e-6f)) return NAN;
+    float c = dot(alignment.up, accel) / al;
+    if (c > 1.0f) c = 1.0f;
+    if (c < -1.0f) c = -1.0f;
+    return acosf(c) * RAD_TO_DEG_F;
+}
+
+float magneticHeading(const Vec3& mag, const Vec3& accel, const Alignment& alignment) {
+    Vec3 up = alignment.up;
+    float al = length(accel);
+    if (al > 1e-6f) {
+        if (!(tiltDeg(alignment, accel) <= MAX_RING_TILT_DEG)) return NAN;
+        up = scaled(accel, 1.0f / al);
+    }
+    Vec3 east = cross(mag, up);  // horizontal, towards magnetic east
+    float el = length(east);
+    if (!(el > 1e-9f)) return NAN;
+    // The ring basis: e0 = led 0, e1 = 90 degrees counterclockwise seen from the head. The north-pointing direction
+    // in the ring plane is up x east = (-east.e1, east.e0); led 0 lies that angle clockwise from north.
+    Vec3 e1 = cross(alignment.up, alignment.led0);
+    float east0 = dot(east, alignment.led0);
+    float east1 = dot(east, e1);
+    if (!(fabsf(east0) + fabsf(east1) > 1e-9f)) return NAN;
+    return wrap360(atan2f(east0, -east1) * RAD_TO_DEG_F);
+}
+
+float trueHeading(const Vec3& mag, const Vec3& accel, const Alignment& alignment) {
+    float h = magneticHeading(mag, accel, alignment);
     return isnan(h) ? h : wrap360(h + DECLINATION_DEG);
 }
 

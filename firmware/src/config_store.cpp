@@ -9,6 +9,7 @@ constexpr const char* NAMESPACE = "device";
 constexpr const char* MODE_KEY = "mode";
 constexpr const char* COMPASS_KEY = "compass";
 constexpr const char* COMPASS_CAL_KEY = "compass_cal";
+constexpr const char* RING_ALIGN_KEY = "ring_align";
 
 void readString(Preferences& prefs, const char* key, char* dst, size_t size) {
     size_t n = prefs.getString(key, dst, size);
@@ -129,6 +130,28 @@ bool saveCompassCalibration(const compass_math::Calibration& cal) {
         return false;
     }
     bool ok = prefs.putBytes(COMPASS_CAL_KEY, &cal, sizeof(cal)) == sizeof(cal);
+    prefs.end();
+    return ok;
+}
+
+bool loadRingAlignment(compass_math::Alignment& out) {
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, true)) {
+        return false;
+    }
+    bool ok = prefs.isKey(RING_ALIGN_KEY) &&
+              prefs.getBytesLength(RING_ALIGN_KEY) == sizeof(compass_math::Alignment) &&
+              prefs.getBytes(RING_ALIGN_KEY, &out, sizeof(out)) == sizeof(out);
+    prefs.end();
+    return ok;
+}
+
+bool saveRingAlignment(const compass_math::Alignment& alignment) {
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, false)) {
+        return false;
+    }
+    bool ok = prefs.putBytes(RING_ALIGN_KEY, &alignment, sizeof(alignment)) == sizeof(alignment);
     prefs.end();
     return ok;
 }

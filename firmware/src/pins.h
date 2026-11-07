@@ -41,9 +41,11 @@ constexpr int PDM_DATA = 11;
 constexpr int LED_RING = 18;  // SK6812, 8 leds, through RMT
 constexpr int LED_RING_COUNT = 8;
 
-// Compass needle on the ring (lib/compass, compass_ring::Layout): where led 0 points, in degrees clockwise from
-// +x of the compass board (seen from above, z up), and whether the led numbers run clockwise. Starting values:
-// they are set at the hardware stop of sprint 5b (compare with the compass of a phone) and flashed over OTA.
+// Compass needle on the ring (lib/compass, compass_ring::Layout). RING_CLOCKWISE: whether the led numbers run
+// clockwise seen from the head (from above, the communicator upright); checked at the hardware stop of sprint 5b.
+// RING_LED0_DEG is only the fallback without an alignment: where led 0 points, in degrees clockwise from +x of a
+// flat compass board (z up). Once the admin has run align_ring ("Ring uitlijnen" on #9), the stored alignment
+// (NVS key ring_align) replaces it and the mounting of the board no longer matters.
 constexpr float RING_LED0_DEG = 0.0f;
 constexpr bool RING_CLOCKWISE = true;
 

@@ -6,6 +6,7 @@
 // The maths of the compass, free of Arduino code (native tests in test/test_compass/):
 //   calibration   hard-iron offset and soft-iron scale per axis, from the min/max seen while turning
 //   heading       tilt compensated with the accelerometer, plus the declination (geographic north)
+//   alignment     the led ring against the sensor board (align_ring): the heading of led 0 at any mounting
 //   geo           distance and bearing between two points in micro-degrees, GPS registers -> micro-degrees
 // Axes: the body frame of the sensor board (x, y, z right-handed, z up when the board lies flat). The heading is the
 // direction of +x, clockwise from north. The magnetometer must be given in the same axes as the accelerometer.
@@ -66,6 +67,45 @@ float wrap360(float deg);
 float magneticHeading(const Vec3& mag, const Vec3& accel);
 /** Heading towards geographic north: magnetic heading + DECLINATION_DEG, wrapped. NaN stays NaN. */
 float trueHeading(const Vec3& mag, const Vec3& accel);
+
+// --- ring alignment (command align_ring) ---
+//
+// The ring lies across the tube of the communicator; the sensor board may sit in any position (e.g. upright in the
+// tube). Aligning stores two unit vectors in the body frame of the board, measured while the tube is held upright
+// with led 0 towards geographic north:
+//   up     the axis of the tube, towards the head (opposite to gravity)
+//   led0   the direction of led 0: geographic north, perpendicular to `up`
+// The heading of led 0 is then the direction in the plane of the ring (perpendicular to `up`) whose horizontal
+// part has no east component: up x east, in the ring basis (led0, up x led0). Seen from the head, up x led0 lies
+// 90 degrees counterclockwise from led 0. The heading is tilt compensated with the current accelerometer reading.
+
+/** Beyond this angle between the tube and the stored `up` the needle has no reliable direction. */
+constexpr float MAX_RING_TILT_DEG = 50.0f;
+
+struct Alignment {
+    Vec3 up;    // unit vector, the axis of the tube towards the head
+    Vec3 led0;  // unit vector perpendicular to `up`: where led 0 points
+};
+
+enum class AlignResult { Ok, NoGravity, NoField };
+
+/**
+ * The alignment from a (calibrated, averaged) magnetometer reading and the accelerometer while led 0 points to
+ * geographic north. NoGravity: no accelerometer reading (IMU missing); NoField: the field is zero or parallel to
+ * gravity. Anything but Ok leaves `out` untouched.
+ */
+AlignResult align(const Vec3& mag, const Vec3& accel, Alignment& out);
+/** Plausible: finite unit vectors, perpendicular to each other (e.g. after loading from NVS). */
+bool valid(const Alignment& alignment);
+/** Angle in degrees between the stored `up` and the current accelerometer reading; NaN without a reading. */
+float tiltDeg(const Alignment& alignment, const Vec3& accel);
+/**
+ * Magnetic heading of led 0 (0..360, clockwise from magnetic north). A zero `accel` counts as upright (the stored
+ * `up`). NaN when the tube is tilted more than MAX_RING_TILT_DEG, or the field is zero or parallel to gravity.
+ */
+float magneticHeading(const Vec3& mag, const Vec3& accel, const Alignment& alignment);
+/** Heading of led 0 towards geographic north: magnetic heading + DECLINATION_DEG, wrapped. NaN stays NaN. */
+float trueHeading(const Vec3& mag, const Vec3& accel, const Alignment& alignment);
 
 /** Distance in metres between two points in micro-degrees (equirectangular, fine within a play area). */
 double distanceM(int32_t fromLatE6, int32_t fromLonE6, int32_t toLatE6, int32_t toLonE6);
