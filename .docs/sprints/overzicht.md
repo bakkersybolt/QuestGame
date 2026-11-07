@@ -149,7 +149,7 @@ Tussensprint (2026-11-07): de led-ring als kompasnaald. Een eerste antwoord op d
   - Berichten: `compass` met `target` (`lat_e6`, `lon_e6`, `radius_m`); metingen `target_distance_m`, `target_bearing_deg`
   - Firmware: GPS-positie alleen in het geheugen, peiling en afstand, het bericht in NVS
 
-## [ ] Sprint 6: `sprint-6-buiten-energie`
+## [ ] Sprint 6: [`sprint-6-buiten-energie`](sprint-6-buiten-energie/bouwplan.md)
 
 Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator.
 
