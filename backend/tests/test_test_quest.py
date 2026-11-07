@@ -163,3 +163,14 @@ async def test_reset_brings_the_onboarding_quest_back_after_a_test_quest(client,
     login = await anon_client.post(LOGIN, json={"device_id": "comm-1", "code": "3751"})
     assert login.status_code == 204
     assert await _quests(db, player.id) == [(QuestSource.ONBOARDING, "run_intervals", QuestStatus.OPEN)]
+
+
+async def test_linking_again_points_the_compass_at_the_open_test_quest(client, anon_client, db, iot):
+    """Unlinking keeps the quest; the next player login links again and publishes the compass (auth.py)."""
+    _, _, place = await make_linked_player_with_place(db)
+    await client.post(TEST_QUEST, json={"place_id": place.id})
+    assert (await client.post("/api/v1/devices/comm-1/unlink")).status_code == 204
+    assert compasses(iot.broker)[-1] == ("comm-1", OFF)
+    login = await anon_client.post(LOGIN, json={"device_id": "comm-1", "code": "3751"})
+    assert login.status_code == 204
+    assert compasses(iot.broker)[-1] == ("comm-1", target())
