@@ -93,6 +93,26 @@ bool valid(const Calibration& cal) {
     return true;
 }
 
+bool valid(const AxisMap& map) {
+    return axesHandedness(map.axis[0], map.axis[1], map.axis[2]) == 1;
+}
+
+Vec3 remap(const AxisMap& map, const Vec3& v) {
+    const float in[3] = {v.x, v.y, v.z};
+    float out[3];
+    for (int i = 0; i < 3; i++) {
+        int index = axisIndex(map.axis[i]);
+        out[i] = index < 0 ? NAN : axisSign(map.axis[i]) * in[index];
+    }
+    return {out[0], out[1], out[2]};
+}
+
+float wrap180(float deg) {
+    if (!isfinite(deg)) return deg;
+    float w = wrap360(deg + 180.0f) - 180.0f;
+    return w;
+}
+
 float wrap360(float deg) {
     if (!isfinite(deg)) return deg;
     float w = fmodf(deg, 360.0f);

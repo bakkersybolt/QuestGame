@@ -2,6 +2,7 @@
 #include <math.h>
 #include <unity.h>
 
+#include "compass_filter.h"
 #include "compass_math.h"
 #include "compass_ring.h"
 
@@ -447,6 +448,291 @@ static void test_gps_registers_to_micro_degrees() {
     TEST_ASSERT_FALSE(compass_math::toMicroDegrees(5, 0, 100000, 'E', v));
 }
 
+// --- axes of the magnetometer ---
+
+namespace {
+
+/** What a LIS3MDL rotated by `map` reads when the field is `field` in the axes of the accelerometer. */
+Vec3 rawOf(const compass_math::AxisMap& map, const Vec3& field) {
+    const float f[3] = {field.x, field.y, field.z};
+    float raw[3] = {0, 0, 0};
+    for (int i = 0; i < 3; i++) {
+        raw[compass_math::axisIndex(map.axis[i])] = compass_math::axisSign(map.axis[i]) * f[i];
+    }
+    return {raw[0], raw[1], raw[2]};
+}
+
+}  // namespace
+
+static void test_axis_map_handedness() {
+    TEST_ASSERT_EQUAL(1, compass_math::axesHandedness(1, 2, 3));
+    TEST_ASSERT_EQUAL(1, compass_math::axesHandedness(2, 3, 1));
+    TEST_ASSERT_EQUAL(1, compass_math::axesHandedness(2, -1, 3));  // turned 90 degrees around z
+    TEST_ASSERT_EQUAL(1, compass_math::axesHandedness(-1, -2, 3));  // turned 180 degrees around z
+    TEST_ASSERT_EQUAL(-1, compass_math::axesHandedness(2, 1, 3));  // x and y swapped: a mirror
+    TEST_ASSERT_EQUAL(-1, compass_math::axesHandedness(1, 2, -3));
+    TEST_ASSERT_EQUAL(0, compass_math::axesHandedness(1, 1, 3));
+    TEST_ASSERT_EQUAL(0, compass_math::axesHandedness(0, 2, 3));
+    TEST_ASSERT_EQUAL(0, compass_math::axesHandedness(4, 2, 3));
+    // Of the 48 signed permutations, 24 are rotations
+    int rotations = 0, mirrors = 0;
+    for (int a = -3; a <= 3; a++)
+        for (int b = -3; b <= 3; b++)
+            for (int c = -3; c <= 3; c++) {
+                int h = compass_math::axesHandedness(a, b, c);
+                rotations += h == 1;
+                mirrors += h == -1;
+            }
+    TEST_ASSERT_EQUAL(24, rotations);
+    TEST_ASSERT_EQUAL(24, mirrors);
+    TEST_ASSERT_TRUE(compass_math::valid(compass_math::SAME_AXES));
+    TEST_ASSERT_FALSE(compass_math::valid(compass_math::AxisMap{{2, 1, 3}}));
+}
+
+static void test_remap_takes_axis_and_sign() {
+    Vec3 v = compass_math::remap(compass_math::AxisMap{{-2, 1, 3}}, Vec3{1, 2, 3});
+    TEST_ASSERT_EQUAL_FLOAT(-2, v.x);
+    TEST_ASSERT_EQUAL_FLOAT(1, v.y);
+    TEST_ASSERT_EQUAL_FLOAT(3, v.z);
+    Vec3 same = compass_math::remap(compass_math::SAME_AXES, Vec3{1, 2, 3});
+    TEST_ASSERT_EQUAL_FLOAT(1, same.x);
+    TEST_ASSERT_EQUAL_FLOAT(2, same.y);
+    TEST_ASSERT_EQUAL_FLOAT(3, same.z);
+}
+
+static void test_rotated_magnetometer_needs_the_axis_map() {
+    // The LIS3MDL turned 90 degrees around z against the accelerometer: tilting breaks the heading without the map
+    const compass_math::AxisMap map = {{2, -1, 3}};
+    float worstRaw = 0, worstMapped = 0;
+    const float headings[] = {0, 90, 200};
+    for (float h : headings) {
+        Vec3 m, a, flatM, flatA;
+        reading(h, 0, 0, flatM, flatA);
+        reading(h, 20, 0, m, a);
+        Vec3 raw = rawOf(map, m);
+        float truth = compass_math::magneticHeading(flatM, flatA);
+        float rawErr = angleDiff(compass_math::magneticHeading(raw, a), truth);
+        float mappedErr = angleDiff(compass_math::magneticHeading(compass_math::remap(map, raw), a), truth);
+        if (rawErr > worstRaw) worstRaw = rawErr;
+        if (mappedErr > worstMapped) worstMapped = mappedErr;
+    }
+    TEST_ASSERT_GREATER_THAN_FLOAT(30.0f, worstRaw);
+    TEST_ASSERT_LESS_THAN_FLOAT(3.0f, worstMapped);
+}
+
+// --- filter (gyroscope and smoothing) ---
+
+namespace {
+
+constexpr float STEP_S = 0.025f;  // 40 readings per second, like sensors.cpp
+
+/**
+ * One reading of all sensors with the tube in the pose of tubeReading(), turning `turnDegS` degrees per second
+ * around the vertical (positive = clockwise seen from above, so the heading rises).
+ */
+compass_filter::Reading tubeSample(const Mount& mount, float trueDeg, float turnDegS, float tiltDeg = 0,
+                                   float tiltAzimuthDeg = 0) {
+    float magDeg = trueDeg - compass_math::DECLINATION_DEG;
+    Vec3 led0 = {sinf(magDeg * DEG), cosf(magDeg * DEG), 0};
+    Vec3 up = {0, 0, 1};
+    Vec3 ccw = cross(up, led0);
+    if (tiltDeg != 0) {
+        Vec3 axis = {cosf(tiltAzimuthDeg * DEG), sinf(tiltAzimuthDeg * DEG), 0};
+        led0 = rotate(led0, axis, tiltDeg);
+        up = rotate(up, axis, tiltDeg);
+        ccw = rotate(ccw, axis, tiltDeg);
+    }
+    Vec3 x = combine(led0, ccw, up, mount.x), y = combine(led0, ccw, up, mount.y), z = combine(led0, ccw, up, mount.z);
+    const Vec3 field = {0, FIELD_UT * cosf(INCLINATION_DEG * DEG), -FIELD_UT * sinf(INCLINATION_DEG * DEG)};
+    const Vec3 gravityUp = {0, 0, 9.81f};
+    const Vec3 spin = {0, 0, -turnDegS * DEG};  // right-handed around up: clockwise from above is negative
+    compass_filter::Reading r;
+    r.mag = {dot(field, x), dot(field, y), dot(field, z)};
+    r.accel = {dot(gravityUp, x), dot(gravityUp, y), dot(gravityUp, z)};
+    r.gyro = {dot(spin, x), dot(spin, y), dot(spin, z)};
+    r.hasGyro = true;
+    r.hasMag = true;
+    return r;
+}
+
+/** Feeds `seconds` of a still tube at `trueDeg`; returns the heading. */
+float settle(compass_filter::Estimator& est, const compass_math::Alignment& al, float trueDeg, float seconds,
+             float tiltDeg = 0, float tiltAzimuthDeg = 0) {
+    float h = NAN;
+    for (float t = 0; t < seconds; t += STEP_S) {
+        h = est.update(tubeSample(AXIS_X, trueDeg, 0, tiltDeg, tiltAzimuthDeg), STEP_S, &al);
+    }
+    return h;
+}
+
+}  // namespace
+
+static void test_filter_follows_a_steady_turn_without_lag() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    settle(est, al, 10, 2);
+    float truth = 10, worst = 0;
+    for (float t = 0; t < 4; t += STEP_S) {
+        truth = compass_math::wrap360(truth + 90 * STEP_S);
+        float h = est.update(tubeSample(AXIS_X, truth, 90), STEP_S, &al);
+        if (t > 0.5f && angleDiff(h, truth) > worst) worst = angleDiff(h, truth);
+    }
+    TEST_ASSERT_LESS_THAN_FLOAT(1.0f, worst);
+
+    // Without the gyroscope the compass alone lags behind (rate x tau): the gyroscope is what helps
+    compass_filter::Estimator plain;
+    settle(plain, al, 10, 2);
+    truth = 10;
+    float lag = 0;
+    for (float t = 0; t < 2; t += STEP_S) {
+        truth = compass_math::wrap360(truth + 90 * STEP_S);
+        compass_filter::Reading r = tubeSample(AXIS_X, truth, 90);
+        r.hasGyro = false;
+        lag = angleDiff(plain.update(r, STEP_S, &al), truth);
+    }
+    TEST_ASSERT_GREATER_THAN_FLOAT(10.0f, lag);
+}
+
+static void test_one_wild_compass_reading_moves_the_needle_less_than_5() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    float before = settle(est, al, 100, 3);
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 100.0f, before);
+    compass_filter::Reading wild = tubeSample(AXIS_X, 280, 0);  // the field says the opposite way, the gyro says still
+    wild.gyro = tubeSample(AXIS_X, 100, 0).gyro;
+    wild.accel = tubeSample(AXIS_X, 100, 0).accel;
+    float after = est.update(wild, STEP_S, &al);
+    TEST_ASSERT_LESS_THAN_FLOAT(5.0f, angleDiff(after, before));
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 100.0f, settle(est, al, 100, 1));
+}
+
+static void test_gyro_clockwise_from_above_raises_the_heading() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    const float rates[] = {60.0f, -60.0f};
+    for (float rate : rates) {
+        compass_filter::Estimator est;
+        settle(est, al, 100, 2);
+        // No compass for half a second (e.g. tilted too far): only the gyroscope turns the needle
+        float truth = 100, h = NAN;
+        for (int i = 0; i < 20; i++) {
+            truth += rate * STEP_S;
+            compass_filter::Reading r = tubeSample(AXIS_X, truth, rate);
+            r.hasMag = false;
+            h = est.update(r, STEP_S, &al);
+        }
+        TEST_ASSERT_FLOAT_WITHIN(1.0f, 100.0f + rate * 0.5f, h);
+    }
+}
+
+static void test_short_dropout_holds_the_heading_for_a_second() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    settle(est, al, 200, 2);
+    compass_filter::Reading r = tubeSample(AXIS_X, 200, 0);
+    r.hasMag = false;
+    float h = NAN;
+    for (int i = 0; i < 36; i++) h = est.update(r, STEP_S, &al);  // 0.9 s
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 200.0f, h);
+    for (int i = 0; i < 8; i++) h = est.update(r, STEP_S, &al);  // 1.1 s
+    TEST_ASSERT_TRUE(isnan(h));
+    // The compass back: the heading is there again at once
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 200.0f, est.update(tubeSample(AXIS_X, 200, 0), STEP_S, &al));
+}
+
+static void test_filter_wraps_around_359_to_1() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    settle(est, al, 350, 2);
+    float truth = 350, worst = 0;
+    for (int i = 0; i < 40; i++) {  // 350 -> 20 at 30 degrees per second
+        truth = compass_math::wrap360(truth + 30 * STEP_S);
+        float h = est.update(tubeSample(AXIS_X, truth, 30), STEP_S, &al);
+        TEST_ASSERT_FALSE(isnan(h));
+        TEST_ASSERT_TRUE(h >= 0 && h < 360);
+        if (angleDiff(h, truth) > worst) worst = angleDiff(h, truth);
+    }
+    TEST_ASSERT_LESS_THAN_FLOAT(1.0f, worst);
+    // A compass that jumps between 359 and 1 averages to 0, not 180
+    compass_filter::Estimator plain;
+    float h = NAN;
+    for (int i = 0; i < 80; i++) {
+        compass_filter::Reading r = tubeSample(AXIS_X, i % 2 ? 359 : 1, 0);
+        r.hasGyro = false;
+        h = plain.update(r, STEP_S, &al);
+    }
+    TEST_ASSERT_LESS_THAN_FLOAT(1.5f, angleDiff(h, 0));
+}
+
+static void test_filter_tilting_20_degrees_with_the_right_axes_stays_within_3() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    const float headings[] = {0, 90, 200, 300};
+    const float azimuths[] = {0, 90, 225};
+    for (float h : headings) {
+        for (float az : azimuths) {
+            compass_filter::Estimator est;
+            settle(est, al, h, 1);
+            float tilted = settle(est, al, h, 2, 20, az);
+            TEST_ASSERT_LESS_THAN_FLOAT(3.0f, angleDiff(tilted, h));
+            TEST_ASSERT_FLOAT_WITHIN(0.5f, 20.0f, est.tiltDeg(&al));
+        }
+    }
+}
+
+static void test_shaking_barely_moves_gravity() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    settle(est, al, 100, 2);
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 0.0f, est.tiltDeg(&al));
+    compass_filter::Reading jolt = tubeSample(AXIS_X, 100, 0);
+    jolt.accel = {jolt.accel.x + 9.81f, jolt.accel.y, jolt.accel.z};  // 1 g sideways for one reading
+    est.update(jolt, STEP_S, &al);
+    TEST_ASSERT_LESS_THAN_FLOAT(2.0f, est.tiltDeg(&al));
+}
+
+static void test_gyro_offset_is_learnt_while_still() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    const Vec3 offset = {0.05f, -0.03f, 0.04f};  // rad/s, ~3 degrees per second
+    float h = NAN;
+    for (float t = 0; t < 12; t += STEP_S) {
+        compass_filter::Reading r = tubeSample(AXIS_X, 100, 0);
+        r.gyro = {r.gyro.x + offset.x, r.gyro.y + offset.y, r.gyro.z + offset.z};
+        h = est.update(r, STEP_S, &al);
+    }
+    Vec3 bias = est.gyroBias();
+    TEST_ASSERT_FLOAT_WITHIN(0.005f, offset.x, bias.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.005f, offset.y, bias.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.005f, offset.z, bias.z);
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 100.0f, h);
+}
+
+static void test_filter_without_gyro_follows_the_compass_like_before() {
+    compass_math::Alignment al = alignedAtNorth(AXIS_X);
+    compass_filter::Estimator est;
+    float h = NAN;
+    for (float t = 0; t < 1; t += STEP_S) {
+        compass_filter::Reading r = tubeSample(AXIS_X, 100, 0);
+        r.hasGyro = false;
+        h = est.update(r, STEP_S, &al);
+    }
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 100.0f, h);
+    for (float t = 0; t < 1; t += STEP_S) {
+        compass_filter::Reading r = tubeSample(AXIS_X, 160, 0);
+        r.hasGyro = false;
+        h = est.update(r, STEP_S, &al);
+    }
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 160.0f, h);
+    // Without accelerometer and gyroscope: flat, unaligned, still a heading
+    compass_filter::Estimator bare;
+    compass_filter::Reading r = {};
+    Vec3 m, a;
+    reading(90, 0, 0, m, a);
+    r.mag = m;
+    r.hasMag = true;
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 92.5f, bare.update(r, STEP_S, nullptr));
+    TEST_ASSERT_TRUE(isnan(bare.tiltDeg(nullptr)));
+}
+
 // --- ring ---
 
 static void test_north_at_heading_0_90_180_270() {
@@ -603,6 +889,18 @@ int main(int, char**) {
     RUN_TEST(test_calibration_validity);
     RUN_TEST(test_distance_and_bearing_between_known_points);
     RUN_TEST(test_gps_registers_to_micro_degrees);
+    RUN_TEST(test_axis_map_handedness);
+    RUN_TEST(test_remap_takes_axis_and_sign);
+    RUN_TEST(test_rotated_magnetometer_needs_the_axis_map);
+    RUN_TEST(test_filter_follows_a_steady_turn_without_lag);
+    RUN_TEST(test_one_wild_compass_reading_moves_the_needle_less_than_5);
+    RUN_TEST(test_gyro_clockwise_from_above_raises_the_heading);
+    RUN_TEST(test_short_dropout_holds_the_heading_for_a_second);
+    RUN_TEST(test_filter_wraps_around_359_to_1);
+    RUN_TEST(test_filter_tilting_20_degrees_with_the_right_axes_stays_within_3);
+    RUN_TEST(test_shaking_barely_moves_gravity);
+    RUN_TEST(test_gyro_offset_is_learnt_while_still);
+    RUN_TEST(test_filter_without_gyro_follows_the_compass_like_before);
     RUN_TEST(test_north_at_heading_0_90_180_270);
     RUN_TEST(test_layout_parameters);
     RUN_TEST(test_interpolation_at_22_5_degrees);

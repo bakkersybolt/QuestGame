@@ -9,7 +9,8 @@
 //   alignment     the led ring against the sensor board (align_ring): the heading of led 0 at any mounting
 //   geo           distance and bearing between two points in micro-degrees, GPS registers -> micro-degrees
 // Axes: the body frame of the sensor board (x, y, z right-handed, z up when the board lies flat). The heading is the
-// direction of +x, clockwise from north. The magnetometer must be given in the same axes as the accelerometer.
+// direction of +x, clockwise from north. The magnetometer must be given in the same axes as the accelerometer
+// (remap with an AxisMap when the chips sit rotated against each other).
 namespace compass_math {
 
 // Declination in the Netherlands (2026): magnetic north lies about 2.5 degrees east of geographic north
@@ -56,8 +57,43 @@ CalResult finish(const MinMax& mm, Calibration& out);
 /** Plausible: finite values, scales between 0.2 and 5 (e.g. after loading from NVS). */
 bool valid(const Calibration& cal);
 
+// --- axes of the magnetometer against the accelerometer ---
+//
+// The heading needs the field in the axes of the accelerometer (LSM6DS3TR-C). If the LIS3MDL sits rotated on the
+// board, an axis map turns its reading into those axes: output axis i (x, y, z) = sign * source axis, written as
+// 1 = x, 2 = y, 3 = z of the LIS3MDL and negative for a flipped axis. {1, 2, 3} = the same axes. The map is applied
+// after the calibration (hard/soft iron stay in the own axes of the LIS3MDL). tools/compass_axes.py measures it.
+
+struct AxisMap {
+    int8_t axis[3];
+};
+
+constexpr AxisMap SAME_AXES = {{1, 2, 3}};
+
+/** 0..2 for a source axis 1..3 or -1..-3; -1 when out of range. */
+constexpr int axisIndex(int a) {
+    return (a >= 1 && a <= 3) ? a - 1 : ((a <= -1 && a >= -3) ? -a - 1 : -1);
+}
+constexpr int axisSign(int a) {
+    return a < 0 ? -1 : 1;
+}
+/** +1 for a rotation, -1 for a mirror (determinant), 0 when it is not a signed permutation of x, y, z. */
+constexpr int axesHandedness(int a, int b, int c) {
+    return (axisIndex(a) < 0 || axisIndex(b) < 0 || axisIndex(c) < 0 || axisIndex(a) == axisIndex(b) ||
+            axisIndex(b) == axisIndex(c) || axisIndex(a) == axisIndex(c))
+               ? 0
+               : ((axisIndex(b) - axisIndex(a) + 3) % 3 == 1 ? 1 : -1) * axisSign(a) * axisSign(b) * axisSign(c);
+}
+
+/** True for a rotation of the axes (a mirror would turn the heading the wrong way round). */
+bool valid(const AxisMap& map);
+/** The reading in the axes of the accelerometer. */
+Vec3 remap(const AxisMap& map, const Vec3& v);
+
 /** Wraps an angle into [0, 360). */
 float wrap360(float deg);
+/** Wraps an angle difference into [-180, 180). */
+float wrap180(float deg);
 
 /**
  * Magnetic heading of +x in degrees (0..360, clockwise from magnetic north), tilt compensated with the
