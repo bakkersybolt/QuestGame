@@ -46,6 +46,8 @@ MIN_SAMPLES = 50
 MIN_TILT_DEG = 25.0  # the largest tilt from the mean "up" needed for a fit
 MIN_SIDEWAYS = math.sin(math.radians(8))  # tilted in two directions: the smaller spread across "up"
 MIN_TURN_DEG = 180.0  # turned round at least this far (in steps of 30 degrees)
+MAX_FIELD_SPREAD = 0.06  # the strength of the field may vary this much (share) with a good calibration
+MAX_BEST_SPREAD_DEG = 4.0  # the best map must keep the angle this constant, else the calibration is off
 CLEAR_GAP = 1.5  # the second best must spread at least this many times more than the best
 MIRROR_BETTER = 0.5  # a mirror is reported when it spreads less than this times the best rotation
 SHOW = 5
@@ -83,6 +85,8 @@ class Report:
     ranking: list[Fit]  # the 24 rotations, best first
     best_mirror: Fit | None  # only when it fits clearly better than the best rotation
     motion: Motion | None
+    field_ut: float  # mean strength of the field (the same in any axes)
+    field_spread: float  # its standard deviation as a share of the mean: large = calibration off
     clear: bool
     problems: list[str]
 
@@ -194,7 +198,7 @@ def analyse(samples: list[Sample]) -> Report:
             f"te weinig bruikbare metingen ({len(good)} van {len(samples)}, minstens {MIN_SAMPLES}): "
             "beweeg rustiger, of zet firmware 0.6.2 of nieuwer op het apparaat"
         )
-        return Report(len(samples), len(good), [], None, None, False, problems)
+        return Report(len(samples), len(good), [], None, None, 0.0, 0.0, False, problems)
     # The mirror -P of every map P has the same spread (angle 180 - a): only a field below the horizon (mean
     # angle with "up" above 90 degrees) is real, so those come first
     ranking = sorted((fit(a, good) for a in ROTATIONS), key=lambda f: (f.mean_deg < 90, f.spread_deg))
@@ -204,6 +208,20 @@ def analyse(samples: list[Sample]) -> Report:
     )
     best_mirror = mirrors[0] if mirrors and mirrors[0].spread_deg < MIRROR_BETTER * best.spread_deg else None
     moved = motion(good, best.axes)
+    # The strength of the field does not depend on the axes: if it varies while turning, the calibration (hard
+    # and soft iron) is off or there is metal nearby, and no axis map can help
+    strengths = [_norm(s.mag) for s in good]
+    field = sum(strengths) / len(strengths)
+    field_spread = math.sqrt(sum((f - field) ** 2 for f in strengths) / len(strengths)) / field
+    if field_spread > MAX_FIELD_SPREAD:
+        problems.append(
+            f"de sterkte van het veld wisselt {field_spread * 100:.0f}% (gemiddeld {field:.0f} µT): "
+            "kalibreer het kompas opnieuw, verder van metaal"
+        )
+    elif best.spread_deg > MAX_BEST_SPREAD_DEG:
+        problems.append(
+            f"zelfs de beste omzetting spreidt {best.spread_deg:.1f}°: kalibreer opnieuw, verder van metaal"
+        )
     if moved.tilt_deg < MIN_TILT_DEG or moved.sideways < MIN_SIDEWAYS:
         problems.append(
             f"te weinig gekanteld (hoogstens {moved.tilt_deg:.0f}°, "
@@ -222,7 +240,9 @@ def analyse(samples: list[Sample]) -> Report:
             f"het veld wijst omhoog (gemiddeld {best.mean_deg:.0f}° met omhoog, verwacht ~157°): "
             "klopt het teken van de versnelling?"
         )
-    return Report(len(samples), len(good), ranking, best_mirror, moved, not problems, problems)
+    return Report(
+        len(samples), len(good), ranking, best_mirror, moved, field, field_spread, not problems, problems
+    )
 
 
 def format_axes(axes: Axes) -> str:
@@ -242,6 +262,10 @@ def format_report(report: Report) -> list[str]:
             f"rondgedraaid {m.turn_deg:.0f}°"
         )
     if report.ranking:
+        lines.append(
+            f"Veld: gemiddeld {report.field_ut:.1f} µT, wisselt {report.field_spread * 100:.1f}% "
+            f"(verwacht ~49 µT, goed onder {MAX_FIELD_SPREAD * 100:.0f}%)"
+        )
         lines.append(
             f"Rangorde van de 24 draaiingen (spreiding van de hoek tussen veld en omhoog; "
             f"verwacht gemiddeld ~{EXPECTED_ANGLE_DEG:.0f}°):"

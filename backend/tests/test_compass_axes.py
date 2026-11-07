@@ -137,6 +137,17 @@ def test_a_mirror_that_fits_better_is_reported():
     assert any("spiegeling {+2, +1, +3}" in line for line in compass_axes.format_report(report))
 
 
+def test_a_bad_calibration_is_reported_instead_of_axes():
+    # A hard-iron offset left over (15 uT on x): the strength of the field varies while turning
+    samples = [Sample((s.mag[0] + 15, s.mag[1], s.mag[2]), s.acc) for s in recording((1, 2, 3))]
+    report = compass_axes.analyse(samples)
+    assert not report.clear
+    assert any("kalibreer het kompas opnieuw" in p for p in report.problems)
+    assert report.field_spread > compass_axes.MAX_FIELD_SPREAD
+    good = compass_axes.analyse(recording((1, 2, 3)))
+    assert abs(good.field_ut - 49) < 1 and good.field_spread < 0.02
+
+
 def test_sample_of_needs_the_whole_diagnosis():
     data: dict[str, object] = {"mag_x_ut": -45.1, "mag_y_ut": 17.6, "mag_z_ut": -7, "acc_x": 9.8, "acc_y": 0}
     assert compass_axes.sample_of(data) is None  # acc_z missing (older firmware)
