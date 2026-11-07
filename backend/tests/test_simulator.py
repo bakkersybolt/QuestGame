@@ -72,3 +72,33 @@ async def test_simulator_acks_the_test_commands():
         assert ack["ok"] is ok, name
         if not ok:
             assert ack["error"] == contract.ERROR_INVALID_ARGS
+
+
+def test_simulated_diag_is_valid_and_has_no_position():
+    for data in (simulate_device.gps_diag(5, 6), simulate_device.mic_diag(5)):
+        contract.Diag.model_validate({"v": 1, "component": "gps", "uptime_ms": 1, "data": data})
+    gps = simulate_device.gps_diag(5, 6)
+    for sentence in gps["nmea"]:
+        fields = sentence.split("*")[0].split(",")
+        if fields[0].endswith("GGA"):
+            assert fields[2:6] == ["", "", "", ""] and fields[9] == "", sentence
+        if fields[0].endswith("RMC"):
+            assert fields[3:9] == ["", "", "", "", "", ""], sentence
+
+
+async def test_simulator_starts_and_stops_diag():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    for args, ok in (({"component": "gps", "seconds": 2}, True), ({"component": "imu"}, False)):
+        raw = json.dumps({"v": 1, "id": "d", "name": "diag", "args": args}).encode()
+        await simulator.handle_command(client, raw)
+        ack = json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+        assert ack["ok"] is ok, args
+    assert "gps" in simulator.diag
+
+    args = {"component": "gps", "seconds": 0}
+    stop = json.dumps({"v": 1, "id": "s", "name": "diag", "args": args}).encode()
+    await simulator.handle_command(client, stop)
+    assert simulator.diag == {}
+    logs = [json.loads(p) for t, p, *_ in client.published if t.endswith("/log")]
+    assert any(log.get("component") == "gps" and "gestopt" in log["msg"] for log in logs)

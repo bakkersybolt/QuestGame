@@ -8,7 +8,8 @@
 Creates the device through the API (or gives an existing one a new password), connects to the broker with
 its own account and then sends status, info, telemetry and logs, and answers commands with an ack.
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
-`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change).
+`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), and `diag`
+(a diag message per second about the GPS or the microphone, with NMEA sentences without position).
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
 there is no SD card; the keypad is turned off (KEYPAD_ENABLED=0).
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
@@ -16,6 +17,7 @@ Keep it in step with the firmware: a new message or command works here first (sk
 
 import argparse
 import asyncio
+import functools
 import json
 import random
 import sys
@@ -50,6 +52,78 @@ def payload(**fields: object) -> str:
     return json.dumps({"v": contract.VERSION, **fields}, separators=(",", ":"))
 
 
+def nmea(body: str) -> str:
+    """A sentence with its checksum, like the firmware sends it after lib/nmea removed the position."""
+    checksum = functools.reduce(lambda acc, char: acc ^ ord(char), body, 0)
+    return f"${body}*{checksum:02X}"
+
+
+def gps_diag(seconds: int, sats_used: int) -> dict[str, object]:
+    """Like sensors::gpsDiag() in the firmware: never a position, also not in the NMEA sentences."""
+    utc = time.strftime("%H%M%S", time.gmtime())
+    in_view = [(5, 40, 83, 30), (13, 22, 301, 41), (15, 67, 190, 25), (18, 5, 40, 0), (24, 55, 250, 33)]
+    gsv = ",".join(f"{sat:02d},{elev:02d},{az:03d},{snr or ''}" for sat, elev, az, snr in in_view[:4])
+    fix = 1 if sats_used >= 4 else 0
+    sentences = [
+        nmea(f"GNGGA,{utc}.000,,,,,{fix},{sats_used:02d},1.2,,,,,,"),
+        nmea(f"GNGSA,A,{3 if fix else 1},05,13,15,24,,,,,,,,,1.8,1.2,1.5,1"),
+        nmea(f"GPGSV,2,1,{len(in_view):02d},{gsv}"),
+        nmea(f"GNRMC,{utc}.000,{'A' if fix else 'V'},,,,,,,{time.strftime('%d%m%y', time.gmtime())},,,A"),
+    ]
+    return {
+        "started": 1,
+        "i2c_answers": 1,
+        "module_id": 32,
+        "sats_used": sats_used,
+        "gnss_mode": 7,
+        "utc": time.strftime("%H:%M:%S", time.gmtime()),
+        "date": time.strftime("%Y-%m-%d", time.gmtime()),
+        "reads": 40 + seconds * 6,
+        "read_errors": 0,
+        "nmea_cycles": seconds,
+        "nmea_empty": 0,
+        "nmea_bytes": sum(len(line) + 2 for line in sentences),
+        "nmea_dropped": seconds,
+        "sats_in_view": len(in_view),
+        "max_snr": 41,
+        "fix_quality": fix,
+        "fix_mode": 3 if fix else 1,
+        "hdop": 1.2,
+        "nmea_utc": f"{utc[:2]}:{utc[2:4]}:{utc[4:]}",
+        "test_running": 0,
+        "nmea": sentences,
+    }
+
+
+def mic_diag(seconds: int) -> dict[str, object]:
+    """Like audio::micDiag() in the firmware, for a microphone that works on the expected pins."""
+    low, high = random.randint(-900, -300), random.randint(300, 900)
+    return {
+        "running": 1,
+        "clk_pin": 47,
+        "data_pin": 11,
+        "channel": "L",
+        "swapped": 0,
+        "level_dbfs": round(random.uniform(-70, -45), 1),
+        "mean": round(random.uniform(-40, 40), 1),
+        "min": low,
+        "max": high,
+        "window_samples": 32000,
+        "silent_windows": 0,
+        "i2s_reads": 2000 + seconds * 130,
+        "i2s_errors": 0,
+        "i2s_bytes": 64000 * (seconds + 10),
+        "probes": 1,
+        "last_probe_s": 10 + seconds,
+        "probe_1": "CLK 47 DATA 11: L~812 R=0, klok 3984, data 1873 wisselingen",
+        "probe_1_l_range": 812,
+        "probe_1_r_range": 0,
+        "probe_1_clk_toggles": 3984,
+        "probe_1_data_toggles": 1873,
+        "probe_2": "nog niet gedaan",
+    }
+
+
 class Simulator:
     def __init__(self, device_id: str, interval: float, rollback: bool = False) -> None:
         self.device_id = device_id
@@ -61,6 +135,7 @@ class Simulator:
         self.battery_pct = 87.0
         self.steps = 0
         self.live: asyncio.Task[None] | None = None
+        self.diag: dict[str, asyncio.Task[None]] = {}
 
     def topic(self, kind: str) -> str:
         return contract.topic(self.device_id, kind)
@@ -68,9 +143,10 @@ class Simulator:
     def uptime_ms(self) -> int:
         return int((time.monotonic() - self.started) * 1000)
 
-    async def log(self, client: aiomqtt.Client, level: str, msg: str) -> None:
-        print(f"[{level}] {msg}")
-        await client.publish(self.topic(contract.KIND_LOG), payload(level=level, msg=msg))
+    async def log(self, client: aiomqtt.Client, level: str, msg: str, component: str | None = None) -> None:
+        print(f"[{level}] {f'({component}) ' if component else ''}{msg}")
+        fields = {"level": level, "msg": msg, **({"component": component} if component else {})}
+        await client.publish(self.topic(contract.KIND_LOG), payload(**fields))
 
     async def run(self, client: aiomqtt.Client) -> None:
         await client.publish(
@@ -89,6 +165,9 @@ class Simulator:
         finally:
             telemetry.cancel()
             self.stop_live()  # like the firmware: live stops when the connection is lost
+            for task in self.diag.values():
+                task.cancel()
+            self.diag.clear()
 
     async def telemetry_loop(self, client: aiomqtt.Client) -> None:
         while True:
@@ -151,6 +230,26 @@ class Simulator:
         self.live = None
         await self.log(client, "info", f"Live gestopt na {seconds} s ({sent} metingen)")
 
+    def start_diag(self, client: aiomqtt.Client, component: str, seconds: int) -> None:
+        """A new diag command for a part replaces its running one; seconds 0 only stops."""
+        running = self.diag.pop(component, None)
+        if running is not None:
+            running.cancel()
+        if seconds > 0:
+            task = asyncio.create_task(self.diag_loop(client, component, seconds), name="diag")
+            self.diag[component] = task
+
+    async def diag_loop(self, client: aiomqtt.Client, component: str, seconds: int) -> None:
+        await self.log(client, "info", f"Diagnose gestart: {seconds} s", component)
+        for second in range(seconds):
+            data = gps_diag(second, min(9, second // 3)) if component == "gps" else mic_diag(second)
+            message = payload(component=component, uptime_ms=self.uptime_ms(), data=data)
+            await client.publish(self.topic(contract.KIND_DIAG), message, qos=0)
+            await asyncio.sleep(1)
+        self.diag.pop(component, None)
+        text = f"Diagnose gestopt (tijd voorbij), {seconds} berichten verstuurd"
+        await self.log(client, "info", text, component)
+
     async def command_loop(self, client: aiomqtt.Client) -> None:
         async for message in client.messages:
             await self.handle_command(client, bytes(message.payload))
@@ -163,6 +262,7 @@ class Simulator:
             return
         ok, error = True, None
         live_args: contract.LiveArgs | None = None
+        diag_args: contract.DiagArgs | None = None
         args_model = contract.COMMAND_ARGS.get(command.name)
         if args_model is None:
             ok, error = False, contract.ERROR_UNKNOWN_COMMAND
@@ -186,7 +286,9 @@ class Simulator:
                         if args.minutes
                         else "Satelliettest gestopt"
                     )
-                    await self.log(client, "info", text)
+                    await self.log(client, "info", text, "gps")
+                elif command.name == contract.CMD_DIAG:
+                    diag_args = args
         if not ok:
             await self.log(client, "warn", f"Commando '{command.name}' geweigerd: {error}")
         # The ack goes out at once (a ping is only this ack); live starts right after it
@@ -199,6 +301,10 @@ class Simulator:
             else:
                 text = "Live gestopt"
             await self.log(client, "info", text)
+        if diag_args is not None:
+            if diag_args.seconds == 0 and diag_args.component in self.diag:
+                await self.log(client, "info", "Diagnose gestopt (stopcommando)", diag_args.component)
+            self.start_diag(client, diag_args.component, diag_args.seconds)
 
 
 async def clear_retained(host: str, port: int, creds: dict[str, str]) -> None:

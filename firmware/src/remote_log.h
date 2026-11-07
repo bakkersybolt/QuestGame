@@ -8,6 +8,8 @@
 namespace remote_log {
 
 void logf(contract::LogLevel level, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+/** The same, about one part (a COMPONENT_* id): the app files the line under that part on the Debug tab. */
+void logc(const char* component, contract::LogLevel level, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
 
 }  // namespace remote_log
 
@@ -15,3 +17,9 @@ void logf(contract::LogLevel level, const char* fmt, ...) __attribute__((format(
 #define LOG_INFO(...) remote_log::logf(contract::LogLevel::Info, __VA_ARGS__)
 #define LOG_WARN(...) remote_log::logf(contract::LogLevel::Warn, __VA_ARGS__)
 #define LOG_ERROR(...) remote_log::logf(contract::LogLevel::Error, __VA_ARGS__)
+
+// About one part, e.g. LOGC_INFO(contract::COMPONENT_GPS, "...")
+#define LOGC_DEBUG(component, ...) remote_log::logc(component, contract::LogLevel::Debug, __VA_ARGS__)
+#define LOGC_INFO(component, ...) remote_log::logc(component, contract::LogLevel::Info, __VA_ARGS__)
+#define LOGC_WARN(component, ...) remote_log::logc(component, contract::LogLevel::Warn, __VA_ARGS__)
+#define LOGC_ERROR(component, ...) remote_log::logc(component, contract::LogLevel::Error, __VA_ARGS__)

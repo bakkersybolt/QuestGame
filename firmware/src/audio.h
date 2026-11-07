@@ -16,5 +16,7 @@ void maintain();
 /** Plays a soft tone for `seconds` (1-3, also limited here); false when the speaker did not start. */
 bool playTestTone(int seconds);
 size_t measurements(contract::Measurement* out, size_t max);
+/** Diagnosis of the microphone for the diag message; the texts stay valid until the next call. */
+size_t micDiag(contract::DiagField* out, size_t max);
 
 }  // namespace audio

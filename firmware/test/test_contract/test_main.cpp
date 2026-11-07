@@ -164,6 +164,43 @@ static void test_parse_test_gps() {
                       parse("{\"v\":1,\"id\":\"g\",\"name\":\"test_gps\",\"args\":{\"minutes\":-1}}", cmd));
 }
 
+static void test_parse_diag() {
+    Command cmd;
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"d\",\"name\":\"diag\",\"args\":{\"component\":\"gps\"}}", cmd));
+    TEST_ASSERT_EQUAL_STRING("gps", cmd.diagComponent);
+    TEST_ASSERT_EQUAL(DIAG_SECONDS_DEFAULT, cmd.diagSeconds);
+    TEST_ASSERT_EQUAL(
+        ParseResult::Ok,
+        parse("{\"v\":1,\"id\":\"d\",\"name\":\"diag\",\"args\":{\"component\":\"microphone\",\"seconds\":0}}", cmd));
+    TEST_ASSERT_EQUAL_STRING("microphone", cmd.diagComponent);
+    TEST_ASSERT_EQUAL(0, cmd.diagSeconds);
+    // Unknown part, no part, too long
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"d\",\"name\":\"diag\",\"args\":{\"component\":\"imu\"}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parse("{\"v\":1,\"id\":\"d\",\"name\":\"diag\"}", cmd));
+    TEST_ASSERT_EQUAL(
+        ParseResult::InvalidArgs,
+        parse("{\"v\":1,\"id\":\"d\",\"name\":\"diag\",\"args\":{\"component\":\"gps\",\"seconds\":601}}", cmd));
+}
+
+static void test_build_diag_and_log_component() {
+    char buf[512];
+    const char* lines[] = {"$GPGSV,1,1,01,05,40,083,30*45"};
+    DiagField fields[] = {{"sats_used", 3, nullptr}, {"utc", 0, "12:00:01"}, {"hdop", NAN, nullptr}};
+    TEST_ASSERT_TRUE(buildDiag(buf, sizeof(buf), "gps", 1500, fields, 3, "nmea", lines, 1) > 0);
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"v\":1,\"component\":\"gps\",\"uptime_ms\":1500,\"data\":{\"sats_used\":3,\"utc\":\"12:00:01\","
+        "\"nmea\":[\"$GPGSV,1,1,01,05,40,083,30*45\"]}}",
+        buf);
+    TEST_ASSERT_EQUAL(0, buildDiag(buf, 20, "gps", 1, fields, 3));
+
+    TEST_ASSERT_TRUE(buildLog(buf, sizeof(buf), LogLevel::Info, "hallo", COMPONENT_GPS) > 0);
+    TEST_ASSERT_EQUAL_STRING("{\"v\":1,\"level\":\"info\",\"msg\":\"hallo\",\"component\":\"gps\"}", buf);
+    TEST_ASSERT_TRUE(buildLog(buf, sizeof(buf), LogLevel::Info, "hallo") > 0);
+    TEST_ASSERT_EQUAL_STRING("{\"v\":1,\"level\":\"info\",\"msg\":\"hallo\"}", buf);
+}
+
 static void test_parse_errors() {
     Command cmd;
     TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parse("{kapot", cmd));
@@ -205,6 +242,8 @@ int main() {
     RUN_TEST(test_telemetry_flags_and_nan);
     RUN_TEST(test_parse_test_commands);
     RUN_TEST(test_parse_test_gps);
+    RUN_TEST(test_parse_diag);
+    RUN_TEST(test_build_diag_and_log_component);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);
     return UNITY_END();

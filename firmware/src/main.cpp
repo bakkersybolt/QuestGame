@@ -11,6 +11,7 @@
 //   sensors           I2C sensors + camera   inputs            thumb button and keypad
 //   audio             microphone + speaker   led_ring          SK6812 ring
 //   storage           microSD                gps_test          satellite test on the led ring
+//   diag              diagnosis per part     lib/nmea          NMEA sentences without position
 #include <Arduino.h>
 
 #include "audio.h"
@@ -20,6 +21,7 @@
 #include "commands.h"
 #include "components.h"
 #include "config_store.h"
+#include "diag.h"
 #include "gps_test.h"
 #include "inputs.h"
 #include "led_ring.h"
@@ -145,6 +147,7 @@ void loop() {
         commands::handle(command, len);
     }
     live_stream::maintain();
+    diag::maintain();
     components::maintain();
 
     unsigned long sinceTelemetry = millis() - lastTelemetry;

@@ -19,6 +19,7 @@ KIND_ACK = "ack"
 KIND_CMD = "cmd"
 KIND_LIVE = "live"
 KIND_COMPONENTS = "components"
+KIND_DIAG = "diag"
 
 # Published by the devices (the backend subscribes to these), with their QoS
 DEVICE_KINDS = {
@@ -29,6 +30,7 @@ DEVICE_KINDS = {
     KIND_ACK: 1,
     KIND_LIVE: 0,
     KIND_COMPONENTS: 1,
+    KIND_DIAG: 0,
 }
 CMD_QOS = 1
 
@@ -118,6 +120,12 @@ CMD_TEST_GPS = "test_gps"
 TEST_GPS_MINUTES_MIN = 0  # 0 stops a running test
 TEST_GPS_MINUTES_MAX = 60
 TEST_GPS_MINUTES_DEFAULT = 15
+CMD_DIAG = "diag"
+DIAG_SECONDS_MIN = 0  # 0 stops the diagnosis of that part
+DIAG_SECONDS_MAX = 600
+DIAG_SECONDS_DEFAULT = 120
+# Parts that can send a diag message (diag_components in the contract)
+DIAG_COMPONENTS = ("gps", "microphone")
 
 ERROR_UNKNOWN_COMMAND = "unknown_command"
 ERROR_INVALID_ARGS = "invalid_args"
@@ -179,6 +187,8 @@ class Info(Message):
 class Log(Message):
     level: Literal["debug", "info", "warn", "error"]
     msg: str = Field(max_length=500)
+    # Optional (one of COMPONENT_IDS): the part the line is about; older firmware leaves it out
+    component: str | None = Field(default=None, max_length=16)
 
 
 class Ack(Message):
@@ -208,6 +218,18 @@ class Components(Message):
     components: dict[str, ComponentState] = Field(max_length=32)
 
 
+DiagValue = float | int | str | bool | list[str]
+
+
+class Diag(Message):
+    """Diagnosis of one part during the command `diag`; passed on and kept in the journal, never stored."""
+
+    # A plain string (one of DIAG_COMPONENTS), so a new part from newer firmware keeps the message valid
+    component: str = Field(max_length=16)
+    uptime_ms: int = Field(ge=0)
+    data: dict[str, DiagValue] = Field(max_length=64)
+
+
 class Command(Message):
     id: str
     name: str
@@ -222,6 +244,7 @@ DEVICE_MESSAGES: dict[str, type[Message]] = {
     KIND_ACK: Ack,
     KIND_LIVE: Live,
     KIND_COMPONENTS: Components,
+    KIND_DIAG: Diag,
 }
 
 
@@ -254,6 +277,11 @@ class TestGpsArgs(BaseModel):
     minutes: int = Field(default=TEST_GPS_MINUTES_DEFAULT, ge=TEST_GPS_MINUTES_MIN, le=TEST_GPS_MINUTES_MAX)
 
 
+class DiagArgs(BaseModel):
+    component: Literal["gps", "microphone"]
+    seconds: int = Field(default=DIAG_SECONDS_DEFAULT, ge=DIAG_SECONDS_MIN, le=DIAG_SECONDS_MAX)
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
@@ -262,4 +290,5 @@ COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_TEST_LED_RING: TestLedRingArgs,
     CMD_TEST_SPEAKER: TestSpeakerArgs,
     CMD_TEST_GPS: TestGpsArgs,
+    CMD_DIAG: DiagArgs,
 }

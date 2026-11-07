@@ -153,3 +153,27 @@ def test_commands_and_arguments():
                 if key in rules:
                     assert schema[arg][schema_key] == rules[key], f"backend {name}.{arg} {key}"
                     assert FW[f"{prefix}_{suffix}"] == rules[key], f"firmware {prefix}_{suffix}"
+
+
+def test_diag_components():
+    assert list(contract.DIAG_COMPONENTS) == list(SPEC["diag_components"])
+    assert set(contract.DIAG_COMPONENTS) <= set(contract.COMPONENT_IDS)
+    assert SPEC["commands"]["diag"]["args"]["component"]["enum"] == list(contract.DIAG_COMPONENTS)
+    schema = contract.DiagArgs.model_json_schema()["properties"]["component"]
+    assert schema["enum"] == list(contract.DIAG_COMPONENTS)
+    assert [v for k, v in FW.items() if k.startswith("DIAG_COMPONENT_")] == list(contract.DIAG_COMPONENTS)
+
+
+def test_diag_message():
+    data = {"sats_used": 3, "utc": "12:00:01", "nmea": ["$GPGSV"]}
+    message = contract.Diag.model_validate({"v": 1, "component": "gps", "uptime_ms": 5, "data": data})
+    assert message.data["nmea"] == ["$GPGSV"]
+    with pytest.raises(ValidationError):
+        nested = {"pos": {"lat": 52.1}}
+        contract.Diag.model_validate({"v": 1, "component": "gps", "uptime_ms": 5, "data": nested})
+
+
+def test_log_component_is_optional():
+    assert contract.Log.model_validate({"v": 1, "level": "info", "msg": "x"}).component is None
+    log = contract.Log.model_validate({"v": 1, "level": "info", "msg": "x", "component": "gps"})
+    assert log.component == "gps"

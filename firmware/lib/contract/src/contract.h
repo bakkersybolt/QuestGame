@@ -18,6 +18,7 @@ constexpr const char* KIND_ACK = "ack";
 constexpr const char* KIND_CMD = "cmd";
 constexpr const char* KIND_LIVE = "live";
 constexpr const char* KIND_COMPONENTS = "components";
+constexpr const char* KIND_DIAG = "diag";
 
 constexpr const char* STATE_ONLINE = "online";
 constexpr const char* STATE_OFFLINE = "offline";
@@ -82,6 +83,14 @@ constexpr const char* CMD_TEST_GPS = "test_gps";
 constexpr int TEST_GPS_MINUTES_MIN = 0;  // 0 stops a running test
 constexpr int TEST_GPS_MINUTES_MAX = 60;
 constexpr int TEST_GPS_MINUTES_DEFAULT = 15;
+constexpr const char* CMD_DIAG = "diag";
+constexpr int DIAG_SECONDS_MIN = 0;  // 0 stops the diagnosis of that part
+constexpr int DIAG_SECONDS_MAX = 600;
+constexpr int DIAG_SECONDS_DEFAULT = 120;
+
+// Parts that can send a diag message, in the order of diag_components
+constexpr const char* DIAG_COMPONENT_GPS = "gps";
+constexpr const char* DIAG_COMPONENT_MICROPHONE = "microphone";
 
 // Error codes in an ack
 constexpr const char* ERROR_UNKNOWN_COMMAND = "unknown_command";

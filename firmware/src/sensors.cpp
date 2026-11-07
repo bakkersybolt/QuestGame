@@ -8,9 +8,11 @@
 #include <DFRobot_GNSS.h>
 #include <Wire.h>
 #include <math.h>
+#include <string.h>
 
 #include "components.h"
 #include "gps_test.h"
+#include "nmea.h"
 #include "pins.h"
 #include "remote_log.h"
 
@@ -37,6 +39,28 @@ bool imuOk = false, compassOk = false, climateOk = false, batteryOk = false, gps
 float tempC = NAN, humidity = NAN, batteryPct = NAN, batteryV = NAN, gpsSats = NAN, steps = NAN;
 float accelG = NAN, headingDeg = NAN;
 unsigned long lastRead = 0, lastFast = 0, lastGps = 0, lastRetry = 0;
+
+// GPS diagnosis (diag message): register reads and the NMEA sentences, without position
+uint32_t gpsReads = 0, gpsReadErrors = 0;
+int gpsModuleId = -1, gpsMode = -1;
+char gpsUtc[9] = "", gpsDate[11] = "";
+
+// NMEA reading, only while the diag of the GPS runs (it keeps the bus busy): ask the module to collect
+// (START_GET), wait 100 ms, read the length, then read 32 bytes at a time spread over several loops.
+enum class Raw { Off, Idle, Waiting, Reading };
+Raw raw = Raw::Off;
+constexpr unsigned long RAW_EVERY_MS = 1000;
+constexpr unsigned long RAW_WAIT_MS = 100;
+constexpr uint16_t RAW_MAX = 1024 + 200;  // the limit of the DFRobot library
+constexpr int RAW_CHUNKS_PER_LOOP = 4;
+char rawBuf[RAW_MAX + 1];
+uint16_t rawLen = 0, rawPos = 0;
+unsigned long rawAt = 0, rawDoneAt = 0;
+uint32_t rawCycles = 0, rawEmpty = 0, rawDropped = 0;
+constexpr size_t MAX_SENTENCES = 16;
+char sentences[MAX_SENTENCES][nmea::MAX_SENTENCE];
+size_t sentenceCount = 0;
+nmea::Summary summary;
 
 bool answers(TwoWire& bus, uint8_t address) {
     bus.beginTransmission(address);
@@ -199,6 +223,19 @@ void readFast() {
     }
 }
 
+/** Reads registers of the GPS; false (and counted) when the module does not answer completely. */
+bool readGpsRegs(uint8_t reg, uint8_t* data, uint8_t len) {
+    gpsReads++;
+    Wire.beginTransmission(pins::ADDR_GPS);
+    Wire.write(reg);
+    if (Wire.endTransmission() != 0 || Wire.requestFrom(static_cast<int>(pins::ADDR_GPS), static_cast<int>(len)) != len) {
+        gpsReadErrors++;
+        return false;
+    }
+    for (uint8_t i = 0; i < len; i++) data[i] = Wire.read();
+    return true;
+}
+
 void readGps() {
     if (!gpsOk) return;
     if (!answers(Wire, pins::ADDR_GPS)) {
@@ -206,7 +243,99 @@ void readGps() {
         return;
     }
     // Only the number of satellites: never the position (privacy, aansluitschema.md §5)
-    gpsSats = gnss.getNumSatUsed();
+    uint8_t used = 0;
+    if (readGpsRegs(I2C_USE_STAR, &used, 1)) gpsSats = used;
+}
+
+/** Time, date, mode and id of the module: tells "module talks" apart from "module receives". */
+void readGpsStatus() {
+    uint8_t b[4];
+    if (readGpsRegs(I2C_ID, b, 1)) gpsModuleId = b[0];
+    if (readGpsRegs(I2C_GNSS_MODE, b, 1)) gpsMode = b[0];
+    if (readGpsRegs(I2C_HOUR, b, 3)) snprintf(gpsUtc, sizeof(gpsUtc), "%02u:%02u:%02u", b[0], b[1], b[2]);
+    if (readGpsRegs(I2C_YEAR_H, b, 4)) {
+        snprintf(gpsDate, sizeof(gpsDate), "%04u-%02u-%02u", (static_cast<unsigned>(b[0]) << 8) | b[1], b[2], b[3]);
+    }
+}
+
+void finishRaw() {
+    char* lines[24];
+    size_t count = nmea::splitLines(rawBuf, rawLen, lines, 24);
+    nmea::Summary next;
+    sentenceCount = 0;
+    for (size_t i = 0; i < count; i++) {
+        char clean[nmea::MAX_SENTENCE];
+        if (!nmea::sanitize(lines[i], clean, sizeof(clean))) {
+            rawDropped++;
+            continue;
+        }
+        nmea::addToSummary(clean, next);
+        if (sentenceCount < MAX_SENTENCES) {
+            strncpy(sentences[sentenceCount], clean, nmea::MAX_SENTENCE);
+            sentences[sentenceCount][nmea::MAX_SENTENCE - 1] = '\0';
+            sentenceCount++;
+        }
+    }
+    summary = next;
+    // The raw text held the position: do not keep it longer than needed
+    memset(rawBuf, 0, sizeof(rawBuf));
+}
+
+void maintainRaw(unsigned long now) {
+    switch (raw) {
+        case Raw::Off:
+            return;
+        case Raw::Idle: {
+            if (!gpsOk || now - rawDoneAt < RAW_EVERY_MS) return;
+            readGpsStatus();
+            uint8_t start = 0x55;  // "collect the sentences" (DFRobot_GNSS::getGnssLen)
+            Wire.beginTransmission(pins::ADDR_GPS);
+            Wire.write(I2C_START_GET);
+            Wire.write(start);
+            if (Wire.endTransmission() != 0) {
+                gpsReadErrors++;
+                rawDoneAt = now;
+                return;
+            }
+            rawAt = now;
+            raw = Raw::Waiting;
+            return;
+        }
+        case Raw::Waiting: {
+            if (now - rawAt < RAW_WAIT_MS) return;
+            uint8_t b[2];
+            rawCycles++;
+            rawDoneAt = now;
+            raw = Raw::Idle;
+            if (!readGpsRegs(I2C_DATA_LEN_H, b, 2)) return;
+            uint16_t len = (static_cast<uint16_t>(b[0]) << 8) | b[1];
+            if (len == 0 || len > RAW_MAX) {
+                rawEmpty++;
+                rawLen = len;
+                return;
+            }
+            rawLen = len;
+            rawPos = 0;
+            raw = Raw::Reading;
+            return;
+        }
+        case Raw::Reading: {
+            for (int i = 0; i < RAW_CHUNKS_PER_LOOP && rawPos < rawLen; i++) {
+                uint8_t n = static_cast<uint8_t>(rawLen - rawPos < 32 ? rawLen - rawPos : 32);
+                if (!readGpsRegs(I2C_ALL_DATA, reinterpret_cast<uint8_t*>(rawBuf) + rawPos, n)) {
+                    raw = Raw::Idle;
+                    return;
+                }
+                rawPos += n;
+            }
+            if (rawPos >= rawLen) {
+                finishRaw();
+                rawDoneAt = now;
+                raw = Raw::Idle;
+            }
+            return;
+        }
+    }
 }
 
 }  // namespace
@@ -237,10 +366,57 @@ void maintain() {
         lastRead = now;
         readSlow();
     }
-    if (now - lastGps >= (gps_test::active() ? GPS_TEST_MS : GPS_MS)) {
+    // No other GPS registers between START_GET and the last chunk of the NMEA text
+    bool rawBusy = raw == Raw::Waiting || raw == Raw::Reading;
+    if (!rawBusy && now - lastGps >= (gps_test::active() ? GPS_TEST_MS : GPS_MS)) {
         lastGps = now;
         readGps();
     }
+    maintainRaw(now);
+}
+
+void setGpsRaw(bool on) {
+    if (on && raw == Raw::Off) {
+        raw = Raw::Idle;
+        rawDoneAt = millis() - RAW_EVERY_MS;
+        sentenceCount = 0;
+        summary = nmea::Summary();
+    } else if (!on) {
+        raw = Raw::Off;
+        memset(rawBuf, 0, sizeof(rawBuf));
+    }
+}
+
+size_t gpsDiag(contract::DiagField* out, size_t max, const char** lines, size_t& lineCount, size_t maxLines) {
+    contract::DiagField fields[] = {
+        {"started", gpsOk ? 1.0 : 0.0, nullptr},
+        {"i2c_answers", answers(Wire, pins::ADDR_GPS) ? 1.0 : 0.0, nullptr},
+        {"module_id", gpsModuleId < 0 ? NAN : static_cast<double>(gpsModuleId), nullptr},
+        {"sats_used", gpsSats, nullptr},
+        {"gnss_mode", gpsMode < 0 ? NAN : static_cast<double>(gpsMode), nullptr},
+        {"utc", 0, gpsUtc[0] ? gpsUtc : nullptr},
+        {"date", 0, gpsDate[0] ? gpsDate : nullptr},
+        {"reads", static_cast<double>(gpsReads), nullptr},
+        {"read_errors", static_cast<double>(gpsReadErrors), nullptr},
+        {"nmea_cycles", static_cast<double>(rawCycles), nullptr},
+        {"nmea_empty", static_cast<double>(rawEmpty), nullptr},
+        {"nmea_bytes", static_cast<double>(rawLen), nullptr},
+        {"nmea_dropped", static_cast<double>(rawDropped), nullptr},
+        {"sats_in_view", summary.satsInView < 0 ? NAN : static_cast<double>(summary.satsInView), nullptr},
+        {"max_snr", summary.maxSnr < 0 ? NAN : static_cast<double>(summary.maxSnr), nullptr},
+        {"fix_quality", summary.fixQuality < 0 ? NAN : static_cast<double>(summary.fixQuality), nullptr},
+        {"fix_mode", summary.fixMode < 0 ? NAN : static_cast<double>(summary.fixMode), nullptr},
+        {"hdop", summary.hdop < 0 ? NAN : static_cast<double>(summary.hdop), nullptr},
+        {"nmea_utc", 0, summary.utc[0] ? summary.utc : nullptr},
+        {"test_running", gps_test::active() ? 1.0 : 0.0, nullptr},
+    };
+    size_t n = 0;
+    for (const auto& field : fields) {
+        if (n < max) out[n++] = field;
+    }
+    lineCount = 0;
+    for (size_t i = 0; i < sentenceCount && lineCount < maxLines; i++) lines[lineCount++] = sentences[i];
+    return n;
 }
 
 size_t measurements(contract::Measurement* out, size_t max) {
