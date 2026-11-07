@@ -812,6 +812,49 @@ testen en het ontwerp bijwerken.
   - De drie open vragen afsluiten met het besluit (skill `open-vragen`).
   - Hardwarechecklist voor de gebruiker (zie hieronder).
 
+## Stand na fase 3 (Integratie) – klaar, op de hardwarestop na
+
+Commits `23d4228`…`39c86ac`. Controles op `39c86ac`: pytest 1275, ruff, frontend lint/build/test (654), e2e 35/35,
+firmware dev/prod/ota en native 115/115 – alles groen.
+
+### Besluiten
+
+- **`sync.receiving`** (herzien in fase 3): alleen waar als er een rondje `receiving` is. "Een stuk in de laatste
+  3 minuten" viel weg: de communicator stuurt thuis elke minuut een stuk, dus #2 bleef anders altijd op "Log komt
+  binnen…". `chunks_pending` komt uit `log_sync.sync_state` (gelijk aan #7).
+- **Simulator:** `retime` verschuift in hele minuten (anders knipt de backend per klokminuut soms 4 i.p.v. 5
+  binnenminuten en bleef een rondje `receiving`).
+
+### Backend en tools
+
+- `conftest.py`: autouse `weather_offline` (Open-Meteo 503 in alle tests).
+- `tools/api_snapshot.py`: setup-/teardownstap `run`; scenario `tools/snapshots/outings.json`.
+
+### Frontend
+
+- `FakeWebSocket.emit` accepteert `OutingEvent`, plus `emitRaw`. `OutingEvent.device_id`.
+- E2E `frontend/e2e/outings.spec.ts` (project `flows`, na compass); `onboarding.spec.ts` in nieuw project
+  `flows-last`. `support/simulator.ts` `runScenario`.
+- Mobiel: questknop mag over twee regels; #6 toont Duur/Opdracht vanaf `md`, Tijd buiten vanaf `sm`.
+
+### Firmware
+
+- `compass::calibrating()`/`aligning()`; `commands.cpp` gebruikt ze. Versie 0.7.0, via OTA op het dev-bord: logstukken
+  elke minuut met ack, `signal` geeft ack, heap ~223 KB.
+
+### Ontwerp en open vragen
+
+- Ontwerp 01–06 bijgewerkt (`499025b`). Open vragen `rondje-log-op-sd-of-flash`, `buiten-score-zonder-uv`,
+  `energie-na-eerste-contact` gesloten (`2a6f39f`).
+
+### Todo's
+
+- Nieuw: `.todos/backend/app/services/vervallen-rondje-melden.md`, `.todos/tools/scenariostappen-na-elkaar-in-de-tijd.md`.
+
+### Nog open
+
+- Hardwarestop door de gebruiker (hieronder).
+
 ### Hardwarestop (gebruiker, na fase 3)
 
 1. `appcreator dev` draait; `appcreator flash --env ota` zet 0.7.0 op de communicator (`GET /devices/<id>` toont
