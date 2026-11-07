@@ -4,7 +4,7 @@ categorie: onderdeel
 trefwoorden: [firmware, kop, stem, mode, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden, sensor, onderdelen, pinnen, i2c, i2s, keypad, led-ring, speaker, microfoon, sd]
 code:
   - firmware/
-bijgewerkt: sprint-5-kop-en-stem
+bijgewerkt: sprint-5
 ---
 
 # Firmware

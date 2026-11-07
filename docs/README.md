@@ -12,7 +12,7 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe ik de tests en de documentatiecontroles draai | [testen.md](testen.md) |
 | Welke instellingen en omgevingsvariabelen er zijn | [configuratie.md](configuratie.md) |
 | Welke beheertaken er zijn | [beheer.md](beheer.md) |
-| Hoe inloggen, het sessiecookie en de WebSocket-controle werken | [onderdelen/inloggen.md](onderdelen/inloggen.md) |
+| Hoe inloggen, de rollen (beheerder, speler), het sessiecookie en de WebSocket-controle werken | [onderdelen/inloggen.md](onderdelen/inloggen.md) |
 | Hoe het speelveld en de plekken werken (datamodel, regels, geometrie) | [onderdelen/speelveld.md](onderdelen/speelveld.md) |
 | Hoe adres zoeken en het voorstel bij OpenStreetMap werken (time-outs, reserveserver, rem) | [onderdelen/openstreetmap.md](onderdelen/openstreetmap.md) |
 | Hoe de game-map, het voorstel van doelen en playfield.json werken | [onderdelen/game-map.md](onderdelen/game-map.md) |
@@ -23,7 +23,7 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe de ESP32's met de backend praten (broker, contract, accounts) | [onderdelen/koppeling.md](onderdelen/koppeling.md) |
 | Hoe de firmware in elkaar zit en hoe ik flash | [onderdelen/firmware.md](onderdelen/firmware.md) |
 | Hoe ik zie welke berichten van en naar een controller gaan (Debug-tab) | [onderdelen/debug-logboek.md](onderdelen/debug-logboek.md) |
-| Hoe een kind de communicator verbindt en het controlescherm werkt (rollen, koppelen, `mode`) | [onderdelen/onboarding.md](onderdelen/onboarding.md) |
+| Hoe een kind de communicator verbindt en het controlescherm en de spelerkaart werken (koppelen, `mode`, reset) | [onderdelen/onboarding.md](onderdelen/onboarding.md) |
 | Hoe de communicator spreekt (vaste zinnen, WAV, LittleFS) | [onderdelen/stem.md](onderdelen/stem.md) |
 
 Nieuwe onderdelen (inloggen, een koppeling, een rekenregel) krijgen een eigen bestand in `onderdelen/` volgens het sjabloon van de skill `documentatie`.

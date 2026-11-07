@@ -1,14 +1,14 @@
 ---
 onderwerp: Koppeling met de hardware
 categorie: onderdeel
-trefwoorden: [debug, hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
+trefwoorden: [debug, mode, play_phrase, hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
 code:
   - contract/messages.json
   - backend/app/iot/
   - backend/app/api/v1/endpoints/devices.py
   - mosquitto/
   - tools/
-bijgewerkt: onderdelen-overzicht
+bijgewerkt: sprint-5
 ---
 
 # Koppeling met de hardware
@@ -42,8 +42,8 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd|
 | `test_gps` (`minutes` 0–60, standaard 15, `0` stopt) | doorsturen; de uitslag komt later in `components` (`detail` van `gps`) |
 | `diag` (`component` `gps` of `microphone`, `seconds` 0–600, standaard 120, `0` stopt) | doorsturen; het apparaat stuurt elke seconde een bericht op `diag` |
 | `diag` (topic, QoS 0) | alleen doorsturen als event `{type: "diag", component, uptime_ms, data}` en in het berichtenlogboek; geen database |
-| `mode` (backend → apparaat, retained, QoS 1) | `devices.mode` (`unlinked`, `low_energy`, `connected`) publiceren met `publish_mode` na elke wijziging en na elke verbinding; het apparaat logt `mode=<waarde>` |
-| `play_phrase` (`phrase` uit `phrases`) | doorsturen; de stem komt in sprint 5 (track E), tot dan antwoorden firmware en simulator `not_found` |
+| `mode` (backend → apparaat, retained, QoS 1) | `devices.mode` (`unlinked`, `low_energy`, `connected`) publiceren met `publish_mode` na koppelen, ontkoppelen, reset, een nieuw apparaat en elke brokerverbinding; het apparaat logt `mode=<waarde>`, zet de kop en spreekt bij een wisseling (zie [Onboarding](onboarding.md)) |
+| `play_phrase` (`phrase` uit `phrases`) | doorsturen; onbekende zin `invalid_args`, zin zonder WAV `not_found` (zie [Stem](stem.md)). De backend stuurt hem zelf niet |
 
 De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 
@@ -66,7 +66,7 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 ## Beheer en valkuilen
 
 - Het wachtwoord van een apparaat wordt één keer getoond. Kwijt: **Nieuw wachtwoord** in de app en het apparaat opnieuw instellen. Het oude wachtwoord werkt meteen niet meer: tot het nieuwe instellen blijft het apparaat offline.
-- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent `blink`, `ping`, `live` en de twee testcommando's, en meldt de onderdelen zoals de testset op 2026-11-03 (camera en microSD niet gevonden); met `--rollback` meldt hij `reset_reason: ota_rollback`. Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status`, `info` en `components` op de broker), dan verwijderen in de app.
+- Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent alle commando's, volgt `mode` en logt "🔊 <tekst>" waar de communicator zou spreken, en meldt de onderdelen zoals de testset op 2026-11-03 (camera en microSD niet gevonden); met `--rollback` meldt hij `reset_reason: ota_rollback`. Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status`, `info` en `components` op de broker), dan verwijderen in de app.
 - Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd.
 - Problemen oplossen: zie [beheer.md](../beheer.md#problemen).
 

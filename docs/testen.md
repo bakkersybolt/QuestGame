@@ -1,11 +1,11 @@
 ---
 onderwerp: Testen
 categorie: testen
-trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest, e2e, playwright, simulator, broker]
+trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest, e2e, playwright, simulator, broker, flows, E2E_FRONTEND_ONLY, player_client, rollen, make_phrases]
 code:
   - backend/tests/
   - frontend/src/**/__tests__/
-bijgewerkt: sprint-4
+bijgewerkt: sprint-5
 ---
 
 # Testen
@@ -26,11 +26,11 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | Contract firmware ↔ backend | `cd backend && .venv/bin/pytest tests/test_contract.py` |
 | Firmware compileren | `cd firmware && pio run -e dev && pio run -e prod` |
 | Firmware-logica op de laptop | `cd firmware && pio test -e native` |
-| Tools | `backend/.venv/bin/ruff check tools && backend/.venv/bin/ruff format --check tools` |
+| Tools | `backend/.venv/bin/ruff check tools && backend/.venv/bin/ruff format --check tools`; de simulator, `provision_device.py` en `make_phrases.py` (met een nep-engine) worden getest in `backend/tests/test_simulator.py`, `test_provision_device.py` en `test_make_phrases.py` |
 
 ## Backend-fixtures
 
-`backend/tests/conftest.py` gebruikt SQLite in het geheugen; scenario's bouw je met `backend/tests/factories.py` (`make_play_area`, `make_place`, `SQUARE_UTRECHT`, `OVERPASS_SAMPLE`, `NOMINATIM_SAMPLE`).
+`backend/tests/conftest.py` gebruikt SQLite in het geheugen; scenario's bouw je met `backend/tests/factories.py` (`make_play_area`, `make_place`, `make_player`, `make_device`, `make_linked_player`, `SQUARE_UTRECHT`, `OVERPASS_SAMPLE`, `NOMINATIM_SAMPLE`).
 
 | Fixture | Wat |
 | :--- | :--- |
@@ -39,8 +39,10 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | `client` | Ingelogde client (doet `POST /auth/login`) |
 | `anon_client` | Client zonder cookie, voor de 401-gevallen |
 | `open_client` | Inloggen uit (`APP_PASSWORD` leeg, `DEBUG` aan) |
+| `player_client` | Client met een spelercookie; `player_cookie(player_id)` maakt er zelf een |
+| `iot` | Nep-broker die elke publish onthoudt, bijv. om te zien dat `mode` retained is verstuurd |
 
-`tests/test_flow_play_area.py` doorloopt stroom A van inloggen tot uitloggen. Een frontendtest mockt de API via `frontend/src/test/api.ts` met de fixtures uit `frontend/src/test/fixtures/`.
+`tests/test_flow_play_area.py` doorloopt stroom A van inloggen tot uitloggen. De foutcodes per endpoint staan in de `test_contract_*.py`-bestanden, de rollen in `test_roles.py`. Een frontendtest mockt de API via `frontend/src/test/api.ts` met de fixtures uit `frontend/src/test/fixtures/`; voor de spelerschermen is er een fixture per schermstand in `fixtures/console.ts` (`consoleFirstQuest`, `consoleOnTheWay`, `consoleWaiting`, `consoleNotLinked`, `playerMapReady`, …).
 
 ## Stijlbewaking
 

@@ -9,7 +9,7 @@ code:
   - firmware/src/voice.cpp
   - firmware/src/head.cpp
   - firmware/lib/wav/
-bijgewerkt: sprint-5-kop-en-stem
+bijgewerkt: sprint-5
 ---
 
 # Stem van de communicator

@@ -1,13 +1,13 @@
 ---
 onderwerp: Configuratie
 categorie: configuratie
-trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, nominatim, overpass, middelpunt]
+trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, TEST_DATABASE_URL, littlefs, FIRMWARE_VERSION, nominatim, overpass, middelpunt]
 code:
   - backend/app/core/config.py
   - .env
   - firmware/platformio.ini
   - frontend/.env
-bijgewerkt: sprint-4
+bijgewerkt: sprint-5
 ---
 
 # Configuratie
