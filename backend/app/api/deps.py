@@ -70,7 +70,7 @@ NOT_BUILT = "Nog niet gebouwd"
 
 
 def not_built() -> HTTPException:
-    """501 for an endpoint stub of the sprint 5 foundation; the track that owns it replaces it."""
+    """501 for an endpoint stub of a sprint foundation; the track that owns it replaces it."""
     return HTTPException(status.HTTP_501_NOT_IMPLEMENTED, NOT_BUILT)
 
 

@@ -28,8 +28,29 @@ async def test_console_for_the_linked_player(player_client, db):
     response = await player_client.get("/api/v1/console")
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"player", "rank", "guardians", "meters", "quest", "messages", "device"}
+    assert set(body) == {
+        "player",
+        "rank",
+        "guardians",
+        "meters",
+        "quest",
+        "messages",
+        "device",
+        "sync",
+        "series",
+        "fully_charged",
+    }
     assert body["player"]["id"] == player_client.player_id
+    assert body["quest"]["parent_quest_id"] is None
+
+
+async def test_console_has_the_sync_series_and_fully_charged_fields(player_client, db):
+    # Values of the sprint 6 foundation (nothing received, no series): track B fills them in
+    await make_linked_player(db, player=await db.get(Player, player_client.player_id))
+    body = (await player_client.get("/api/v1/console")).json()
+    assert body["sync"] == {"receiving": False, "chunks_pending": 0, "last_chunk_at": None}
+    assert body["series"] is None
+    assert body["fully_charged"] is False
 
 
 async def test_console_for_the_admin(client, db):

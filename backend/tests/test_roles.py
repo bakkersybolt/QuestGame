@@ -47,6 +47,9 @@ ADMIN_CALLS = [
     ("POST", "/play-area/map/refresh"),
     ("GET", "/play-area/playfield.json"),
     ("GET", "/play-area/yard-features"),
+    ("GET", "/outings"),
+    ("GET", "/outings/1"),
+    ("POST", "/outings/1/evaluate"),
 ]
 # The endpoints of the player (and the admin)
 PLAYER_CALLS = [

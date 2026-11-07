@@ -22,6 +22,7 @@ from app.models.quest import Quest, QuestStatus
 from app.schemas.console import (
     ConsoleDevice,
     ConsoleRead,
+    ConsoleSync,
     GuardianRead,
     MeterRead,
     PlayerMessageRead,
@@ -180,6 +181,10 @@ async def build_console_read(db: AsyncSession, player_id: int, now: datetime | N
         quest=QuestRead.model_validate(quest) if quest is not None else None,
         messages=[PlayerMessageRead.model_validate(m) for m in messages],
         device=ConsoleDevice.model_validate(device),
+        # Placeholders of the sprint 6 foundation; track B fills them from the log and the series
+        sync=ConsoleSync(receiving=False, chunks_pending=0, last_chunk_at=None),
+        series=None,
+        fully_charged=False,
     )
 
 
