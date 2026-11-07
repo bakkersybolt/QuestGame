@@ -103,7 +103,7 @@ De communicatie met de controller op de testhardware: de DFRobot FireBeetle 2 ES
   - Berichten: geen nieuwe (`reset_reason` in `info`, plak 10)
   - Firmware: `ota_link` (ArduinoOTA met wachtwoord uit NVS), `boot_guard` (rollback), omgeving `ota` in `platformio.ini`
 
-## [ ] Sprint 5: `sprint-5-onboarding`
+## [ ] Sprint 5: [`sprint-5-onboarding`](sprint-5-onboarding/bouwplan.md)
 
 Herzien op 2026-11-07 na het onboardingbesluit (`.docs/game-design/brainstorm/onboarding/besluit.md`) en de mockups in het canvas "Onboarding schermen". De eerdere plakken 13–15 (hoofdstuk, teruglezen, quest naar de controller) zijn vervangen; het verhaal met Claude komt in sprint 8. Elke plak eerst met de simulator, dan in de firmware; de gebruiker test op het apparaat.
 

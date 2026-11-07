@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>De communicator bij de vondst</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&amp;family=Nunito:wght@400;700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes knipper{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes flits{0%,60%,100%{opacity:.15}10%,30%{opacity:1}20%{opacity:.3}}
+.knipper{animation:knipper 1.1s ease-in-out infinite}
+.flits{animation:flits 2.4s linear infinite}
+</style>
+</helmet>
+<div style="width: 560px; height: 820px; box-sizing: border-box; padding: 36px; background: #1D140D; color: #F5EEE0; font-family: Nunito, sans-serif; display: flex; flex-direction: column; gap: 22px">
+  <h2 style="margin: 0; font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 30px; color: #F4BF3F">De vondst</h2>
+
+  <div style="display: flex; gap: 22px; align-items: center">
+    <svg width="210" height="300" viewBox="-80 -10 200 270" role="img" aria-label="De communicator met QR-code op de zijkant en de schroefdop eraf met de code">
+      <defs>
+        <linearGradient id="csh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2e2620"></stop><stop offset=".4" stop-color="#50453D"></stop><stop offset="1" stop-color="#2e2620"></stop></linearGradient>
+        <linearGradient id="cbz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7C4A1C"></stop><stop offset=".4" stop-color="#E5B568"></stop><stop offset="1" stop-color="#7C4A1C"></stop></linearGradient>
+      </defs>
+      <rect x="-24" y="2" width="48" height="44" rx="12" fill="#7F8083" stroke="#140B06" stroke-width="2.5"></rect>
+      <rect x="-24" y="0" width="48" height="9" rx="4" fill="url(#csh)" stroke="#140B06" stroke-width="2.5"></rect>
+      <path d="M-22 44 L22 44 L18 84 L-18 84z" fill="url(#csh)" stroke="#140B06" stroke-width="2.5"></path>
+      <rect x="-21" y="82" width="42" height="102" rx="9" fill="url(#csh)" stroke="#140B06" stroke-width="2.5"></rect>
+      <g transform="translate(-15 120)">
+        <rect x="0" y="0" width="30" height="30" fill="#F5EEE0" stroke="#140B06" stroke-width="1.5"></rect>
+        <path d="M3 3h8v8H3zM19 3h8v8h-8zM3 19h8v8H3z" fill="#140B06"></path>
+        <path d="M14 14h3v3h-3zM20 20h3v3h-3zM14 22h3v3h-3zM22 14h3v3h-3z" fill="#140B06"></path>
+      </g>
+      <rect x="-20" y="182" width="40" height="10" rx="3" fill="#30241A" stroke="#140B06" stroke-width="2"></rect>
+      <circle cx="-8" cy="187" r="3" fill="#A82418"></circle>
+      <g transform="translate(55 200) rotate(-20)">
+        <rect x="-20" y="0" width="40" height="23" rx="6" fill="url(#cbz)" stroke="#140B06" stroke-width="2.5"></rect>
+        <ellipse cx="0" cy="0" rx="18" ry="5" fill="#30241A" stroke="#140B06" stroke-width="2"></ellipse>
+      </g>
+      <path d="M30 135 L70 120" stroke="#B48044" stroke-width="2"></path>
+      <path d="M22 190 L60 175" stroke="#B48044" stroke-width="2" stroke-dasharray="4 4"></path>
+    </svg>
+    <div style="display: flex; flex-direction: column; gap: 18px; font-size: 20px; line-height: 1.35">
+      <div><strong style="color: #E5B568">Op de zijkant</strong><br>een QR-code naar de inlogpagina</div>
+      <div><strong style="color: #E5B568">Onder de schroefdop</strong><br>de aan/uit-knop en de code</div>
+      <div style="display: flex; gap: 8px">
+        <span style="width: 44px; height: 54px; border-radius: 8px; background: #EEE0C4; color: #392316; display: flex; align-items: center; justify-content: center; font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 28px">3</span>
+        <span style="width: 44px; height: 54px; border-radius: 8px; background: #EEE0C4; color: #392316; display: flex; align-items: center; justify-content: center; font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 28px">7</span>
+        <span style="width: 44px; height: 54px; border-radius: 8px; background: #EEE0C4; color: #392316; display: flex; align-items: center; justify-content: center; font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 28px">5</span>
+        <span style="width: 44px; height: 54px; border-radius: 8px; background: #EEE0C4; color: #392316; display: flex; align-items: center; justify-content: center; font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 28px">1</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 style="margin: 4px 0 0; font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 26px; color: #F4BF3F">Hoe de kop reageert</h2>
+  <div style="display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; gap: 16px; align-items: center; background: #30241A; border: 3px solid #7C4A1C; border-radius: 14px; padding: 14px 16px">
+      <span class="knipper" style="flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px; background: #F4421D; box-shadow: 0 0 18px #F4421D"></span>
+      <div style="font-size: 19px; line-height: 1.35"><strong>Aanzetten, nog niet ingelogd</strong><br>Knippert rood. Stem: “Niet verbonden. Log in.”</div>
+    </div>
+    <div style="display: flex; gap: 16px; align-items: center; background: #30241A; border: 3px solid #7C4A1C; border-radius: 14px; padding: 14px 16px">
+      <span style="flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px; background: #7F8083; box-shadow: 0 0 10px rgba(229,181,104,.6); border: 3px solid #E5B568; box-sizing: border-box"></span>
+      <div style="font-size: 19px; line-height: 1.35"><strong>Ingelogd, energie laag</strong> <span style="color: #C3B5A3">(voorstel)</span><br>Rustig grijs met een zwak gouden randje. Stem: “Verbonden. Energie laag.”</div>
+    </div>
+    <div style="display: flex; gap: 16px; align-items: center; background: #30241A; border: 3px solid #7C4A1C; border-radius: 14px; padding: 14px 16px">
+      <span class="flits" style="flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px; background: #B98CEA; box-shadow: 0 0 18px #B98CEA"></span>
+      <div style="font-size: 19px; line-height: 1.35"><strong>Na het eerste rondje</strong><br>Flitst een paar keer lavendel: Wian probeert contact te maken.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":820}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
