@@ -12,6 +12,7 @@
 //   audio             microphone + speaker   led_ring          SK6812 ring
 //   storage           microSD                gps_test          satellite test on the led ring
 //   diag              diagnosis per part     lib/nmea          NMEA sentences without position
+//   head              led ring follows mode  voice             phrases (WAV on LittleFS), lib/wav
 #include <Arduino.h>
 
 #include "audio.h"
@@ -23,6 +24,7 @@
 #include "config_store.h"
 #include "diag.h"
 #include "gps_test.h"
+#include "head.h"
 #include "inputs.h"
 #include "led_ring.h"
 #include "live_stream.h"
@@ -35,6 +37,7 @@
 #include "status_led.h"
 #include "storage.h"
 #include "time_sync.h"
+#include "voice.h"
 #include "wifi_link.h"
 
 #ifndef BLE_PROVISIONING
@@ -52,9 +55,24 @@ bool mqttStarted = false;
 unsigned long lastTelemetry = 0;
 bool inputChanged = false;
 
-// The mode of the communicator (retained topic `mode`); the head and the voice follow it in a later step
+// What the voice did at power-on; logged once over MQTT after the first connection (logs before go to USB only)
+const char* bootPhrase = nullptr;
+bool bootPhraseOk = false;
+bool bootLogged = false;
+
+// The mode of the communicator (retained topic `mode`): the head follows it, and the voice speaks on a change.
+// The same value again (retained, after every reconnect) changes nothing and stays silent.
 void onMode(const char* mode) {
-    LOG_INFO("mode=%s", mode);
+    head::Mode before = head::mode();
+    if (!head::setMode(mode)) {
+        LOG_INFO("mode=%s (ongewijzigd, geen stem)", mode);
+        return;
+    }
+    const char* phrase = head::changePhrase(before, head::mode());
+    LOG_INFO("mode=%s (was %s)%s%s", mode, head::name(before), phrase ? ", stem " : "", phrase ? phrase : "");
+    if (phrase) {
+        voice::play(phrase);
+    }
 }
 // A press is sent at once, but at most this often (a held key or bouncing must not flood the broker)
 constexpr unsigned long INPUT_TELEMETRY_GAP_MS = 250;
@@ -97,6 +115,13 @@ void setup() {
     audio::begin();
     led_ring::begin();
     storage::begin();
+    // The head shows the stored mode and the voice speaks at once, also without wifi
+    head::begin();
+    voice::begin();
+    bootPhrase = head::bootPhrase(head::mode());
+    if (bootPhrase) {
+        bootPhraseOk = voice::play(bootPhrase);
+    }
 
     configured = config_store::load(config);
     if (!configured) {
@@ -126,7 +151,9 @@ void loop() {
     }
     gps_test::maintain();
     audio::maintain();
+    voice::maintain();
     led_ring::maintain();
+    head::maintain();
     storage::maintain();
 
     if (!configured) {
@@ -147,6 +174,15 @@ void loop() {
     boot_guard::maintain();
 
     status_led::setMode(mqtt_link::connected() ? status_led::Mode::Connected : status_led::Mode::Connecting);
+    if (!bootLogged && mqtt_link::connected()) {
+        bootLogged = true;
+        if (bootPhrase) {
+            LOG_INFO("Opstart in %s: stem %s %s", head::name(head::mode()), bootPhrase,
+                     bootPhraseOk ? "afgespeeld" : "niet gevonden (piep)");
+        } else {
+            LOG_INFO("Opstart in %s: geen stem", head::name(head::mode()));
+        }
+    }
 
     char command[512];
     size_t len = 0;
