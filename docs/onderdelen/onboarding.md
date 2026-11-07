@@ -35,7 +35,7 @@ Er is één speler (`ensure_player` bij het opstarten). Een tweede login met een
 | Actie | Effect |
 | :--- | :--- |
 | `POST /devices/<id>/unlink` | `player_id` leeg, `mode` `unlinked`; voortgang en code blijven |
-| `POST /player/reset-onboarding` | wachters, meters, berichten en opdrachten weg, energie 5, `onboarded_at` en maatje leeg, communicator(s) ontkoppeld en `unlinked`; code blijft |
+| `POST /player/reset-onboarding` (alleen beheerder) | wachters, meters, berichten en opdrachten weg, energie 5, `onboarded_at` en maatje leeg, communicator(s) ontkoppeld en `unlinked`; code blijft |
 | Nieuw apparaat | publiceert meteen `unlinked` |
 
 ## Waar in de code

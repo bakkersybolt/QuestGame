@@ -164,11 +164,11 @@ async def test_reset_onboarding(client, db, iot):
     assert iot.broker.modes() == [("comm-1", "unlinked")]
 
 
-async def test_reset_by_the_player_works_too(player_client, db, iot):
+async def test_reset_by_the_player_is_forbidden(player_client, db, iot):
     player = await db.get(Player, player_client.player_id)
     await make_linked_player(db, player=player)
-    assert (await player_client.post(RESET)).status_code == 204
-    assert iot.broker.modes() == [("comm-1", "unlinked")]
+    assert (await player_client.post(RESET)).status_code == 403
+    assert iot.broker.modes() == []
 
 
 async def test_reset_without_link_is_harmless(client, db, iot):

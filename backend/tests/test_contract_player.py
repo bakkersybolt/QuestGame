@@ -11,12 +11,11 @@ API = "/api/v1/player"
 ENDPOINTS = [
     ("GET", API, None),
     ("PUT", API, {"name": "Sam", "age": 9}),
-    ("POST", f"{API}/reset-onboarding", None),
 ]
 IDS = [f"{method} {path.removeprefix(API) or '/'}" for method, path, _ in ENDPOINTS]
 
 
-WITH_STATUS = [(*endpoint, status) for endpoint, status in zip(ENDPOINTS, [200, 200, 204], strict=True)]
+WITH_STATUS = [(*endpoint, status) for endpoint, status in zip(ENDPOINTS, [200, 200], strict=True)]
 PLAYER_FIELDS = {"id", "name", "age", "comm_energy", "buddy_element", "onboarded_at"}
 
 
@@ -32,6 +31,13 @@ async def test_the_player_may(player_client, method, path, body, expected):
 @pytest.mark.parametrize(("method", "path", "body", "expected"), WITH_STATUS, ids=IDS)
 async def test_the_admin_may(client, method, path, body, expected):
     assert (await client.request(method, path, json=body)).status_code == expected
+
+
+async def test_only_the_admin_may_reset_the_onboarding(client, player_client):
+    assert (await client.post(f"{API}/reset-onboarding")).status_code == 204
+    response = await player_client.post(f"{API}/reset-onboarding")
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Dit mag alleen de beheerder"
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS, ids=IDS)

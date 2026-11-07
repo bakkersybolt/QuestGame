@@ -34,6 +34,7 @@ API = "/api/v1"
 
 # Every admin endpoint (a representative call per router); a player gets 403 on all of them
 ADMIN_CALLS = [
+    ("POST", "/player/reset-onboarding"),
     ("GET", "/devices"),
     ("GET", "/devices/comm-1"),
     ("PUT", "/devices/comm-1/login-code"),
@@ -48,7 +49,6 @@ ADMIN_CALLS = [
 PLAYER_CALLS = [
     ("GET", "/player"),
     ("PUT", "/player"),
-    ("POST", "/player/reset-onboarding"),
     ("GET", "/console"),
     ("POST", "/messages/1/read"),
     ("GET", "/player-map"),

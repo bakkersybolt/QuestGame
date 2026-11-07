@@ -1,11 +1,11 @@
 """The one player (`/player`): name and age, and starting the onboarding over (admin and tests, also e2e).
 
-Who may: the player and the admin (`PlayerId`).
+Who may: the player and the admin (`PlayerId`); starting over only the admin.
 """
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.deps import LOGIN_AGAIN, DbSession, Iot, PlayerId
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, DbSession, Iot, PlayerId, require_admin
 from app.iot.service import publish_mode
 from app.models.player import Player
 from app.schemas.player import PlayerRead, PlayerUpdate
@@ -50,7 +50,8 @@ async def update_player(payload: PlayerUpdate, player_id: PlayerId, db: DbSessio
     "/reset-onboarding",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Onboarding opnieuw starten",
-    responses=GONE,
+    dependencies=[Depends(require_admin)],
+    responses={403: {"description": ADMIN_ONLY}, **GONE},
 )
 async def reset_onboarding(player_id: PlayerId, db: DbSession, iot: Iot) -> None:
     """Back to the start: guardians, meters, messages and quests gone, energy 5, not onboarded; the

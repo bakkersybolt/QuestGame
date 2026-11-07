@@ -73,7 +73,7 @@ Rol: speler en beheerder. Altijd de speler uit het cookie (de beheerder: de ene 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
 | GET | /player | De ene speler (de backend maakt hem aan als hij ontbreekt), met energie en maatje |
-| POST | /player/reset-onboarding | Beheer en tests: speler en communicator terug naar de start (koppeling los, `mode` `unlinked`, wachters, meters, berichten en opdrachten weg, energie 5, `onboarded_at` en `buddy_element` leeg; de code blijft). 204 zonder body. Voor het steeds opnieuw testen van stroom D, ook in E2E-tests |
+| POST | /player/reset-onboarding | Alleen de beheerder (403 voor de speler). Beheer en tests: speler en communicator terug naar de start (koppeling los, `mode` `unlinked`, wachters, meters, berichten en opdrachten weg, energie 5, `onboarded_at` en `buddy_element` leeg; de code blijft). 204 zonder body. Voor het steeds opnieuw testen van stroom D, ook in E2E-tests |
 | PUT | /player | Naam en leeftijd wijzigen |
 | GET | /chapters | Alle hoofdstukken, met de quest en de status |
 | GET | /chapters/{id} | Eén hoofdstuk met de quest en de pogingen (rondjes) |
