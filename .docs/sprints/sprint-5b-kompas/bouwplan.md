@@ -387,6 +387,64 @@ communicator schuin houdt.
 - `FIRMWARE_VERSION` naar 0.6.0. Na groene builds en native tests: OTA naar het dev-bord, controleren dat 0.6.0
   draait en verbonden is, en met `tools/watch_device.py` dat een gepubliceerd `compass`-bericht wordt gelezen.
 
+## Stand na fase 2 (Kompas bouwen) – klaar
+
+### Besluiten
+
+- **Ring-voorrang (herzien in fase 2):** tests > kalibratie > `unlinked` > kompas > kop. Een kalibratie wint van
+  `unlinked`, zodat de beheerder de voortgang ziet.
+- `calibrate_compass` ackt `ok` (= gestart) of `ok=false` met `sensor_unavailable`; er is geen ack-waarde "started".
+- GPS-fix telt vanaf 4 gebruikte satellieten; de positie verloopt na 15 s; in stand `target` wordt hij elke 1 s gelezen.
+- Kalibratie verworpen bij < 10 metingen, spreiding < 30 µT op een as, of verhouding tussen assen > 2,5.
+- Stand `north` zonder koers: zwak rondlopend ijsblauw.
+- PATCH van een plek publiceert alleen bij gewijzigde `lat`/`lon`.
+
+### Backend
+
+- `backend/app/iot/service.py`: `publish_compass(broker, session, device)`, `publish_compasses(...)`,
+  `publish_all_compass(session, broker)` (in `_on_connected` na `publish_all_modes`).
+- `backend/app/services/compass.py`: `devices_of_player`, `devices_pointing_to_place`, `give_test_quest` (fouten
+  `PlaceGone`, `NoLinkedDevice`), `stop_test_quest`.
+- Publicatiemomenten: PUT compass, POST/DELETE test-quest, POST `/devices`, ontkoppelen, reset, PATCH/DELETE/dismiss
+  van een plek. **Ontbreekt:** koppelen bij de eerste player-login in `backend/app/api/v1/endpoints/auth.py` (niet in
+  een eigendomslijst) → integratie.
+- Simulator: abonneert op `compass`, logt de stand, `calibrate_compass` (ack, na `seconds` "kalibratie klaar"),
+  `target_distance_m` 60 → 0 in stappen van 5, `target_bearing_deg` 135. `watch_device.py` toont `compass`.
+- Tests: `test_contract_compass.py` (foutcodetabel), `test_test_quest.py`, `test_compass.py`, simulator, watch_device.
+
+### API
+
+- `PUT /devices/{id}/compass`, `POST /player/test-quest` (201), `DELETE /player/test-quest` (204) gebouwd.
+
+### Frontend
+
+- `frontend/src/components/devices/DeviceCompassCard.vue` (props `device`, `reading`, `busy`; events `updated`,
+  `command`), geplaatst in `DeviceDetailView.vue` (houdt `compassReading` bij uit telemetrie en live-events).
+- testids: `compass-distance`, `compass-heading`, `compass-target`, `compass-no-target`, `compass-mode`,
+  `compass-calibrate`, `test-quest-give`, `test-quest-stop`, `test-quest-place`, `test-quest-radius`,
+  `test-quest-error`.
+- De kaart roept `api.put/post/delete` direct aan → in de integratie naar `services/devices.ts`/`services/player.ts`.
+- Conceptartikel `frontend/src/content/help/apparaten/kompas.md`.
+
+### Firmware (0.6.0)
+
+- `firmware/lib/compass/`: `compass_math.*` (kalibratie, koers met kantelcorrectie +2,5°, geo, GPS-registers),
+  `compass_ring.*` (patronen, `Layout{led0Deg, clockwise}`, `choose()` voor de voorrang). Native: `test_compass` (21).
+- `firmware/src/compass.{h,cpp}`: retained `compass` via `mqtt_link::onCompass`, NVS-sleutels `compass` en
+  `compass_cal`, `led_ring::paintCompass`, `compass::ownsRing()`.
+- `pins.h`: `RING_LED0_DEG = 0`, `RING_CLOCKWISE = true`, `MAG_SIGN_X/Y/Z = 1` (assen gelijk aangenomen; bron
+  Adafruit-bordbestand en Adafruit_AHRS) → bepalen bij de hardwarestop.
+- Flash 18,0 %, RAM 18,9 %, heap na verbinden ~228 KB. OTA: 0.6.0 draait op firebeetle, `compass` "niet
+  gekalibreerd". Het lezen van een retained `compass`-bericht is nog niet op het bord gecontroleerd → integratie.
+
+### Nog open (integratie)
+
+- `auth.py`: `publish_compass` na `publish_mode` bij koppelen, met test.
+- Servicefuncties voor de kaart.
+- De live-stream-array in `firmware/src/live_stream.cpp` (10 items) is nu precies vol; met `KEYPAD_ENABLED=1` valt
+  `button_pressed` weg → todo.
+- Retained `compass` lezen op het bord controleren met de backend van de sprintbranch.
+
 ## Fase 3 – Integratie (sequentieel)
 
 **Doel**: tracks samenvoegen, types genereren, fixtures tegen de echte backend controleren en de stromen end-to-end
