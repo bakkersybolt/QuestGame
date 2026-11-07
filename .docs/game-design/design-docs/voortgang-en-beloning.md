@@ -1,22 +1,23 @@
 ---
-bijgewerkt: 2026-10-26
+bijgewerkt: 2026-11-07
 besluiten:
   - .docs/game-design/brainstorm/beloning/besluit.md
+  - .docs/game-design/brainstorm/onboarding/besluit.md
 ---
 
 # Voortgang en beloning
 
 ## Samenvatting
-De speler ziet zijn voortgang op vier manieren: een **titel of rang** die meegroeit, **kleur** die terugkomt op de kaart van Overzij, een **logboek** dat zich vult met het verhaal, en een **communicator** die steeds meer kan.
+De speler ziet zijn voortgang op vier manieren: een **titel of rang** die meegroeit, **kleur** die terugkomt in de beelden uit Overzij, een **logboek** dat zich vult met het verhaal, en een **communicator** die steeds meer kan.
 
 ## Uitwerking
 
 | Beloning | Wanneer | Wat |
 | :--- | :--- | :--- |
 | Titel of rang | Bij grote momenten (een wachter wakker, een seizoensfinale) | De speler groeit in het verhaal |
-| Kleur | Bij elke ontwaakte wachter en bevrijde plek | De grijze kaart van Overzij kleurt in |
+| Kleur | Bij elke ontwaakte wachter en bevrijde plek | De grijze beelden en foto's uit Overzij kleuren in (de kaart van het erf is al in kleur) |
 | Logboek | Bij elke aanwijzing, elk bericht, elke wachter | Een pagina erbij; het verhaal van Elra ontstaat |
-| Functie van de communicator | Op vaste verhaalmomenten | Nieuwe beweging, ledkleur per wachter, berichten inspreken en horen, camera (het apparaat: [`communicator.md`](communicator.md)) |
+| Functie van de communicator | Op vaste verhaalmomenten | Nieuwe beweging, ledkleur per wachter, berichten inspreken (microfoon), camera, en meters die na reparatie weer werken. De luidspreker werkt vanaf het begin (computerstem) (het apparaat: [`communicator.md`](communicator.md)) |
 | Goud | Bij elke gehaalde opdracht | Het bericht is aangekomen |
 
 ## Regels voor het verhaal en de AI
