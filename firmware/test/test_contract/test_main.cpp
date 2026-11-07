@@ -27,6 +27,20 @@ static void test_telemetry() {
     TEST_ASSERT_EQUAL(0, buildTelemetry(buf, 10, 5000, items, 2));
 }
 
+static void test_full_live_message_fits_the_buffer() {
+    // Every key the firmware may send live (live_stream.cpp, sensors, compass, audio, inputs), with long values
+    const char* keys[] = {"heap", "psram_free", "rssi", "chip_temp_c", MEASURE_ACCEL_G, MEASURE_HEADING_DEG,
+                          MEASURE_MAG_X_UT, MEASURE_MAG_Y_UT, MEASURE_MAG_Z_UT, MEASURE_ACC_X, MEASURE_ACC_Y,
+                          MEASURE_ACC_Z, MEASURE_TILT_DEG, MEASURE_TARGET_DISTANCE_M, MEASURE_TARGET_BEARING_DEG,
+                          MEASURE_MIC_DB, MEASURE_KEYPAD_KEY, MEASURE_BUTTON_PRESSED};
+    constexpr size_t COUNT = sizeof(keys) / sizeof(keys[0]);
+    TEST_ASSERT_LESS_OR_EQUAL(LIVE_MAX_ITEMS, COUNT);
+    Measurement items[COUNT];
+    for (size_t i = 0; i < COUNT; i++) items[i] = {keys[i], -12345.6789012345};
+    char buf[LIVE_PAYLOAD_SIZE];
+    TEST_ASSERT_GREATER_THAN(0, buildLive(buf, sizeof(buf), 4294967295u, items, COUNT));
+}
+
 static void test_live() {
     char buf[160];
     Measurement items[] = {{"heap", 250000}, {"psram_free", 8000000}, {"rssi", -60}, {"chip_temp_c", 41.5}};
@@ -339,6 +353,7 @@ int main() {
     RUN_TEST(test_topic);
     RUN_TEST(test_telemetry);
     RUN_TEST(test_live);
+    RUN_TEST(test_full_live_message_fits_the_buffer);
     RUN_TEST(test_info_optional_fields);
     RUN_TEST(test_status_info_log_ack);
     RUN_TEST(test_parse_blink);

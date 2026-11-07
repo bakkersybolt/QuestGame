@@ -75,6 +75,15 @@ constexpr const char* MEASURE_BUTTON_PRESSED = "button_pressed";
 // Only in compass mode target with a GPS fix; the position itself never leaves the device (privacy)
 constexpr const char* MEASURE_TARGET_DISTANCE_M = "target_distance_m";
 constexpr const char* MEASURE_TARGET_BEARING_DEG = "target_bearing_deg";
+// Diagnosis of the compass, only in the live stream: the calibrated field in the own axes of the LIS3MDL (before
+// MAG_AXES), the acceleration (m/s2) and the tilt against the aligned "up"
+constexpr const char* MEASURE_MAG_X_UT = "mag_x_ut";
+constexpr const char* MEASURE_MAG_Y_UT = "mag_y_ut";
+constexpr const char* MEASURE_MAG_Z_UT = "mag_z_ut";
+constexpr const char* MEASURE_ACC_X = "acc_x";
+constexpr const char* MEASURE_ACC_Y = "acc_y";
+constexpr const char* MEASURE_ACC_Z = "acc_z";
+constexpr const char* MEASURE_TILT_DEG = "tilt_deg";
 
 // Commands
 constexpr const char* CMD_BLINK = "blink";

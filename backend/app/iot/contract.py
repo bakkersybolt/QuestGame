@@ -122,6 +122,15 @@ MEASUREMENTS = (
     "button_pressed",
     "target_distance_m",
     "target_bearing_deg",
+    # Diagnosis of the compass, only in the live stream (tools/compass_axes.py): the calibrated field in the
+    # own axes of the LIS3MDL, the acceleration of the LSM6DS3TR-C and the tilt against the aligned "up"
+    "mag_x_ut",
+    "mag_y_ut",
+    "mag_z_ut",
+    "acc_x",
+    "acc_y",
+    "acc_z",
+    "tilt_deg",
 )
 
 CMD_BLINK = "blink"

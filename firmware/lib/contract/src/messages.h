@@ -22,6 +22,12 @@ struct Measurement {
 // The build functions return the length of the JSON, or 0 when the buffer is too small.
 size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
 size_t buildStatus(char* buf, size_t size, const char* state);
+/**
+ * Room for one live message (live_stream.cpp): at most LIVE_MAX_ITEMS measurements in a buffer of LIVE_PAYLOAD_SIZE.
+ * A full message (all live keys, long values) fits; checked natively in test/test_contract/.
+ */
+constexpr size_t LIVE_MAX_ITEMS = 20;
+constexpr size_t LIVE_PAYLOAD_SIZE = 768;
 /** Live measurements during `live` (same shape as telemetry, other topic; never stored by the backend). */
 size_t buildLive(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
 /** The state of one part in a components message, e.g. {"camera", "error", "geen antwoord"}. */

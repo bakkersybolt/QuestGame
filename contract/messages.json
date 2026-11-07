@@ -65,13 +65,20 @@
     "gps_sats": "aantal gebruikte satellieten, gps (nooit de positie: privacy)",
     "steps": "stappen sinds het opstarten, imu (stappenteller in de chip)",
     "accel_g": "grootte van de versnelling in g, imu",
-    "heading_deg": "koers 0–360 ten opzichte van het geografische noorden, compass (gekalibreerd met calibrate_compass, kantelcorrectie met de imu, afwijking +2,5°); na align_ring de richting van led 0 van de ring, anders die van +x van het kompasbordje",
+    "heading_deg": "koers 0–360 ten opzichte van het geografische noorden, compass (gekalibreerd met calibrate_compass, kantelcorrectie met de imu, afwijking +2,5°, afgevlakt met de gyroscoop); na align_ring de richting van led 0 van de ring, anders die van +x van het kompasbordje",
     "mic_db": "geluidsniveau in dBFS (0 = maximaal), microphone",
     "keypad_key": "0 = geen, 1–4 = ingedrukte knop, keypad",
     "keypad_mv": "spanning op de keypad-pin in mV, keypad",
     "button_pressed": "bool, button",
     "target_distance_m": "afstand in hele meters tot het doel, compass (alleen in compass-stand target met een GPS-fix; de positie zelf gaat nooit mee: privacy)",
-    "target_bearing_deg": "peiling 0–360 vanaf de communicator naar het doel, ten opzichte van het geografische noorden, compass (alleen in compass-stand target met een GPS-fix)"
+    "target_bearing_deg": "peiling 0–360 vanaf de communicator naar het doel, ten opzichte van het geografische noorden, compass (alleen in compass-stand target met een GPS-fix)",
+    "mag_x_ut": "magneetveld in µT langs x van de LIS3MDL zelf (gekalibreerd, vóór de assenomzetting MAG_AXES), compass; alleen live, voor de diagnose (tools/compass_axes.py)",
+    "mag_y_ut": "magneetveld in µT langs y van de LIS3MDL zelf (gekalibreerd, vóór de assenomzetting), compass; alleen live",
+    "mag_z_ut": "magneetveld in µT langs z van de LIS3MDL zelf (gekalibreerd, vóór de assenomzetting), compass; alleen live",
+    "acc_x": "versnelling in m/s² langs x van de LSM6DS3TR-C (in rust omhoog gericht), imu; alleen live, voor de diagnose",
+    "acc_y": "versnelling in m/s² langs y van de LSM6DS3TR-C, imu; alleen live",
+    "acc_z": "versnelling in m/s² langs z van de LSM6DS3TR-C, imu; alleen live",
+    "tilt_deg": "hoek in graden tussen de afgevlakte zwaartekracht en het uitgelijnde \"omhoog\" (zonder align_ring: +z van het kompasbordje), compass; alleen live; boven 50° geen koers"
   },
   "diag_components": {
     "gps": "I2C-status, satellieten (gebruikt en in zicht), fix, UTC-tijd en de NMEA-zinnen zonder positie: breedte, lengte, hoogte, snelheid en koers haalt het apparaat zelf weg",
