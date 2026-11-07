@@ -121,7 +121,9 @@ def _session(api: str) -> httpx.Client:
     return http
 
 
-def _request(method: str, path: str, api: str, **kwargs: Any) -> dict[str, Any]:
+def api_request(method: str, path: str, api: str, **kwargs: Any) -> dict[str, Any]:
+    """A call to the backend API, logged in with APP_PASSWORD; waits for the broker on a 503 and raises
+    ApiError on any other error. Used by the simulator helpers and `provision_device.py`."""
     http = _session(api)
     deadline = time.monotonic() + BROKER_WAIT_S
     waiting = False
@@ -146,16 +148,16 @@ def device_credentials(api: str, name: str | None, device_id: str | None) -> dic
     """Credentials for a device: a new password for an existing device_id, otherwise a new device."""
     if device_id:
         try:
-            _request("GET", f"/devices/{device_id}", api)
+            api_request("GET", f"/devices/{device_id}", api)
         except ApiError:
-            created = _request(
+            created = api_request(
                 "POST", "/devices", api, json={"name": name or device_id, "device_id": device_id}
             )
             return created["credentials"]
-        return _request("POST", f"/devices/{device_id}/credentials", api)
+        return api_request("POST", f"/devices/{device_id}/credentials", api)
     if not name:
         raise ApiError("Geef --name (nieuw apparaat) of --device-id (bestaand apparaat)")
-    return _request("POST", "/devices", api, json={"name": name})["credentials"]
+    return api_request("POST", "/devices", api, json={"name": name})["credentials"]
 
 
 def find_serial_port() -> str:

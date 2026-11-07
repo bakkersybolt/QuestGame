@@ -36,21 +36,21 @@ def fake_backend(monkeypatch):
 
 def test_logs_in_once_and_sends_the_cookie(fake_backend, monkeypatch):
     monkeypatch.setenv("APP_PASSWORD", "geheim")
-    assert devtools._request("GET", "/devices/kas", API) == {"device_id": "kas"}
-    devtools._request("GET", "/devices/kas", API)
+    assert devtools.api_request("GET", "/devices/kas", API) == {"device_id": "kas"}
+    devtools.api_request("GET", "/devices/kas", API)
     assert fake_backend == ["POST /api/v1/auth/login", "GET /api/v1/devices/kas", "GET /api/v1/devices/kas"]
 
 
 def test_wrong_password_is_a_clear_error(fake_backend, monkeypatch):
     monkeypatch.setenv("APP_PASSWORD", "fout")
     with pytest.raises(devtools.ApiError, match="Inloggen mislukt: 401"):
-        devtools._request("GET", "/devices/kas", API)
+        devtools.api_request("GET", "/devices/kas", API)
 
 
 def test_without_password_it_does_not_log_in(fake_backend, monkeypatch):
     monkeypatch.setenv("APP_PASSWORD", "")
     with pytest.raises(devtools.ApiError, match="401 Log opnieuw in"):
-        devtools._request("GET", "/devices/kas", API)
+        devtools.api_request("GET", "/devices/kas", API)
     assert fake_backend == ["GET /api/v1/devices/kas"]
 
 

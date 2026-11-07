@@ -5,17 +5,17 @@ import secrets
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, websocket_admin
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, Iot, websocket_admin
 from app.core.config import settings
 from app.iot import contract, dynsec
 from app.iot.broker import BrokerUnavailable, DynsecError
 from app.iot.handlers import utcnow
-from app.iot.service import IotService, get_iot, publish_mode
+from app.iot.service import IotService, publish_mode
 from app.models.device import Command, Device, Telemetry
 from app.schemas.device import (
     CommandCreate,
@@ -35,7 +35,6 @@ router = APIRouter()
 # The contract for the frontend (which commands exist and their arguments), under /api/v1/contract
 contract_router = APIRouter()
 
-Iot = Annotated[IotService, Depends(get_iot)]
 
 BROKER_DOWN = "De MQTT-broker is niet bereikbaar. Draait hij? (docker compose up -d mosquitto)"
 

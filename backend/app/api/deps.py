@@ -20,9 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.security import ADMIN_SESSION, SESSION_COOKIE, Session, read_session
 from app.db.session import get_db
+from app.iot.service import IotService, get_iot
 from app.services.player_setup import ensure_player
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+# The MQTT side (broker, hub); replaceable in tests through `get_iot`
+Iot = Annotated[IotService, Depends(get_iot)]
 
 LOGIN_AGAIN = "Log opnieuw in"
 ADMIN_ONLY = "Dit mag alleen de beheerder"

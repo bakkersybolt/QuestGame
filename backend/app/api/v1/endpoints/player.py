@@ -3,12 +3,10 @@
 Who may: the player and the admin (`PlayerId`).
 """
 
-from typing import Annotated
+from fastapi import APIRouter, HTTPException, status
 
-from fastapi import APIRouter, Depends, HTTPException, status
-
-from app.api.deps import LOGIN_AGAIN, DbSession, PlayerId
-from app.iot.service import IotService, get_iot, publish_mode
+from app.api.deps import LOGIN_AGAIN, DbSession, Iot, PlayerId
+from app.iot.service import publish_mode
 from app.models.player import Player
 from app.schemas.player import PlayerRead, PlayerUpdate
 from app.services import onboarding
@@ -19,8 +17,6 @@ router = APIRouter()
 
 INVALID_PLAYER = "Naam leeg of langer dan 50 tekens, of leeftijd buiten 6-14"
 GONE = {401: {"description": f"{LOGIN_AGAIN} (geen cookie, of de speler van het cookie bestaat niet meer)"}}
-
-Iot = Annotated[IotService, Depends(get_iot)]
 
 
 async def _player(db: DbSession, player_id: int) -> Player:

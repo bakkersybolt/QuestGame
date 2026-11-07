@@ -7,14 +7,12 @@ Who may: the player and the admin (the admin sees the one player).
 import asyncio
 import contextlib
 import logging
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, PlayerId, websocket_player_id
+from app.api.deps import LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, Iot, PlayerId, websocket_player_id
 from app.iot.hub import Event
-from app.iot.service import IotService, get_iot
 from app.schemas.console import ConsoleRead
 from app.services.console import (
     MessageNotFoundError,
@@ -33,8 +31,6 @@ from app.services.console_events import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-Iot = Annotated[IotService, Depends(get_iot)]
 
 NO_LINKED_DEVICE = "Nog geen communicator gekoppeld"
 MESSAGE_NOT_FOUND = "Bericht niet gevonden"

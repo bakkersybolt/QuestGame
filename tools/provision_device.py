@@ -27,7 +27,7 @@ from devtools import (
     OTA_PASSWORD_MAX_LEN,
     ApiError,
     MonitorPaused,
-    _request,
+    api_request,
     api_url,
     device_credentials,
     find_serial_port,
@@ -51,7 +51,7 @@ def login_code(value: str) -> str:
 
 def check_code_free(api: str, code: str, device_id: str | None) -> None:
     """ApiError when another device already has this code, before anything is set up."""
-    for device in _request("GET", "/devices", api):
+    for device in api_request("GET", "/devices", api):
         if device.get("login_code") == code and device.get("device_id") != device_id:
             raise ApiError(f"Code {code} is al in gebruik bij '{device['device_id']}'; kies een andere")
 
@@ -62,7 +62,7 @@ def set_login_code(api: str, device_id: str, code: str | None) -> int:
         print(f"  Nog geen code om mee in te loggen: {CHOOSE_CODE} (of gebruik --code).")
         return 0
     try:
-        _request("PUT", f"/devices/{device_id}/login-code", api, json={"login_code": code})
+        api_request("PUT", f"/devices/{device_id}/login-code", api, json={"login_code": code})
     except ApiError as error:
         print(f"✗ Code niet gezet: {error}. {CHOOSE_CODE}.", file=sys.stderr)
         return 1
