@@ -55,11 +55,10 @@ void reset() {
 void handleAcks() {
     contract::LogChunkAck ack;
     while (mqtt_link::popLogChunkAck(ack)) {
-        bool known = log_store::acknowledge(ack.sessionId, ack.seq);
+        // No log line per chunk: a backlog of hours would flood the log topic (watch_device shows the acks)
+        log_store::acknowledge(ack.sessionId, ack.seq);
         Flight* f = findFlight(ack.sessionId, ack.seq);
         if (f) f->used = false;
-        LOGC_DEBUG(contract::COMPONENT_STORAGE, "Log: stuk %s/%lu bevestigd%s", ack.sessionId,
-                   static_cast<unsigned long>(ack.seq), known ? "" : " (was al bevestigd)");
     }
 }
 
@@ -82,8 +81,6 @@ bool send(const log_store::Ref& ref) {
     if (!mqtt_link::publish(contract::KIND_LOG_CHUNK, payload, 1, false)) {
         return false;
     }
-    LOGC_DEBUG(contract::COMPONENT_STORAGE, "Log: stuk %s/%lu verstuurd (%u s%s)", ref.sessionId,
-               static_cast<unsigned long>(ref.seq), chunk.seconds, bootEpoch ? "" : ", zonder kloktijd");
     sentSinceIdle++;
     return true;
 }
