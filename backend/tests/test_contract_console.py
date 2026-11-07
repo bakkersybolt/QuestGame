@@ -80,8 +80,9 @@ async def test_console_in_the_series_with_a_log_coming_in(player_client, db):
     await db.commit()
 
     body = (await player_client.get("/api/v1/console")).json()
-    assert body["sync"]["receiving"] is True
-    assert body["sync"]["chunks_pending"] == 1
+    # a chunk without a receiving outing (at home) is no "Log komt binnen"
+    assert body["sync"]["receiving"] is False
+    assert body["sync"]["chunks_pending"] == 0
     assert body["sync"]["last_chunk_at"].endswith("Z")
     assert body["series"] == {"step": 2, "total": 3}
     assert body["quest"]["parent_quest_id"] is None

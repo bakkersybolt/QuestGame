@@ -57,7 +57,7 @@ Na elk rondje roept `close_outing` `evaluate_outing` aan (zie [Rondjes](rondjes.
 | Daarna | `mode` (vanaf 50 `connected`), `compass`, `notify_console` |
 | Opnieuw berekenen | alleen meting, details, fractie en `passed`; nooit energie, quests of berichten |
 
-`GET /console` geeft ook `sync` (rondje `receiving` of een stuk in de laatste 3 minuten) en `series`.
+`GET /console` geeft ook `sync` (alleen een rondje met `receiving`, niet elk stuk) en `series`.
 
 ## Waar in de code
 

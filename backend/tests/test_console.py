@@ -256,16 +256,18 @@ async def test_sync_counts_the_same_chunks_as_the_outing_page(db):
     assert sync.chunks_pending == 5
 
 
-async def test_sync_with_recent_chunks_but_no_outing(db):
+async def test_sync_ignores_chunks_without_a_receiving_outing(db):
+    """The communicator logs continuously: at home a chunk comes in every minute; no "Log komt binnen"."""
     player, device = await linked(db)
     session = await make_log_session(db, device)
-    await add_chunks(db, session, range(5), received_at=NOW - timedelta(hours=1))
-    await add_chunks(db, session, range(5, 8), received_at=NOW - timedelta(minutes=1))
+    await add_chunks(db, session, range(5, 8), received_at=NOW - timedelta(seconds=10))
 
     sync = (await build_console_read(db, player.id, now=NOW)).sync
-    assert sync.receiving is True
-    assert sync.chunks_pending == 3
-    assert sync.last_chunk_at == NOW - timedelta(minutes=1)
+    assert sync.model_dump() == {
+        "receiving": False,
+        "chunks_pending": 0,
+        "last_chunk_at": NOW - timedelta(seconds=10),
+    }
 
 
 async def test_sync_after_the_log_is_in(db):

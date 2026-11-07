@@ -7,19 +7,19 @@ Display rules (build plan sprint 5, "Meters bij de start"):
   communicator is offline, "weak" while `comm_energy` < 50, else "good";
 - messages: the last 20, newest first.
 
-Sprint 6: `sync.receiving` = an outing of a linked communicator is `receiving`, or a log chunk arrived in the
-last SYNC_RECENT_WINDOW; `series` = the step of the open quest (or of the quest it follows up) in
+Sprint 6: `sync.receiving` = an outing of a linked communicator is `receiving` (not "a chunk came in lately":
+the communicator logs continuously and sends a chunk every minute at home); `series` = the step of the open
+quest (or of the quest it follows up) in
 ONBOARDING_SERIES; `fully_charged` = energy 100 and no open quest.
 """
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.device import Device, Telemetry
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
-from app.models.log import LogChunk, LogSession
 from app.models.message import Message
 from app.models.meter import Meter, MeterKey, MeterState
 from app.models.player import Player
@@ -60,8 +60,6 @@ MOVEMENT_WINDOW = timedelta(minutes=5)
 WEAK_CONNECTION_BELOW = 50
 # How many of the newest telemetry rows are searched for a `battery_pct`
 BATTERY_LOOKBACK = 20
-# `sync.receiving` is also true while chunks arrived this recently (e.g. indoor minutes, before an outing)
-SYNC_RECENT_WINDOW = timedelta(minutes=3)
 
 MOVEMENT_ACTIVE = "active"
 MOVEMENT_IDLE = "idle"
@@ -190,17 +188,15 @@ async def build_console_read(db: AsyncSession, player_id: int, now: datetime | N
         quest=QuestRead.model_validate(quest) if quest is not None else None,
         messages=[PlayerMessageRead.model_validate(m) for m in messages],
         device=ConsoleDevice.model_validate(device),
-        sync=await _sync(db, player_id, now),
+        sync=await _sync(db, player_id),
         series=await _series(db, quest),
         fully_charged=player.comm_energy >= MAX_COMM_ENERGY and quest is None,
     )
 
 
-async def _sync(db: AsyncSession, player_id: int, now: datetime) -> ConsoleSync:
-    """Whether the log of the linked communicator(s) is coming in: an outing still `receiving`, or a chunk in
-    the last SYNC_RECENT_WINDOW. `chunks_pending` counts the chunks of the receiving outings with
-    `log_sync.sync_state`, so #2 shows the same number as #7; without such an outing, the chunks of that
-    recent window."""
+async def _sync(db: AsyncSession, player_id: int) -> ConsoleSync:
+    """Whether the log of an outing of the linked communicator(s) is coming in (an outing still `receiving`).
+    `chunks_pending` counts its chunks with `log_sync.sync_state`, so #2 shows the same number as #7."""
     from app.services.log_sync import (
         sync_state,  # in the function: log_sync -> outings -> evaluation -> console
     )
@@ -208,18 +204,11 @@ async def _sync(db: AsyncSession, player_id: int, now: datetime) -> ConsoleSync:
     device_pks = list(await db.scalars(select(Device.id).where(Device.player_id == player_id)))
     states = [await sync_state(db, device_pk) for device_pk in device_pks]
     moments = [state.last_chunk_at for state in states if state.last_chunk_at is not None]
-    last_chunk_at = max(moments) if moments else None
-    if any(state.receiving for state in states):
-        pending = sum(state.chunks_received for state in states if state.receiving)
-        return ConsoleSync(receiving=True, chunks_pending=pending, last_chunk_at=last_chunk_at)
-    if last_chunk_at is None or now - _utc(last_chunk_at) > SYNC_RECENT_WINDOW:
-        return ConsoleSync(receiving=False, chunks_pending=0, last_chunk_at=last_chunk_at)
-    recent = await db.scalar(
-        select(func.count(LogChunk.id))
-        .join(LogSession, LogChunk.log_session_id == LogSession.id)
-        .where(LogSession.device_pk.in_(device_pks), LogChunk.received_at >= now - SYNC_RECENT_WINDOW)
+    return ConsoleSync(
+        receiving=any(state.receiving for state in states),
+        chunks_pending=sum(state.chunks_received for state in states if state.receiving),
+        last_chunk_at=max(moments) if moments else None,
     )
-    return ConsoleSync(receiving=True, chunks_pending=recent or 0, last_chunk_at=last_chunk_at)
 
 
 async def root_quest(db: AsyncSession, quest: Quest) -> Quest:
