@@ -34,4 +34,4 @@ Privacy: GPS berekent alleen afstand op de controller; geen posities of route.
 
 Optie 1 (2026-10-27): alles erin. De testset heeft beweging + kompas, GPS, microfoon, licht/UV en temperatuur/vocht, zodat elke opdrachtfamilie alleen nog software vraagt. GPS blijft privacy-vriendelijk: alleen afstand op de controller. Zie `.docs/hardware/brainstorm/hardware-stack/besluit.md` en `.docs/hardware/design-docs/componenten.md`.
 
-**Notitie 2026-10-27:** de licht/UV-sensor (LTR390) vervalt. De camera meet het licht via zijn automatische belichting; zon/schaduw blijft meetbaar, UV niet meer. Zie `.docs/hardware/brainstorm/behuizing-basis/besluit.md` en `.docs/open-vragen/buiten-score-zonder-uv.md`.
+**Notitie 2026-10-27:** de licht/UV-sensor (LTR390) vervalt. De camera meet het licht via zijn automatische belichting; zon/schaduw blijft meetbaar, UV niet meer. Zie `.docs/hardware/brainstorm/behuizing-basis/besluit.md` en `.docs/ontwerp/01-doel.md` (buiten-score, besluit 2026-11-07).

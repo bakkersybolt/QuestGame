@@ -57,7 +57,7 @@ Het hart is een **ESP32-S3 met 16 MB flash en 8 MB PSRAM**. Alle sensoren hangen
 - **Pinnen en adressen:** leidend is [`aansluitschema.md`](aansluitschema.md) (2026-11-03). Reserve: GPIO 38 en 21.
 - **I2C-adressen:** bus A (GPIO 1/2): 0x1C kompas · 0x20 GPS · 0x30 camera · 0x36 AXP313A (alleen bord V1.1) · 0x44 temp/vocht · 0x6A beweging. Bus B (GPIO 43/44): 0x36 batterijmeter. Zie [`aansluitschema.md`](aansluitschema.md).
 - **Stroombudget:** ~160 mA gemiddeld → ~18 uur op 3500 mAh; laden ~4 uur. Zie de berekening in [`behuizing-basis`](../brainstorm/behuizing-basis/besluit.md).
-- **Camera als lichtmeter:** helderheid uit de automatische belichting (sluitertijd + versterking); kort aan (~1 s per 10 s), niet tegelijk met een GPS-meting. Zie [`buiten-score-zonder-uv`](../../open-vragen/buiten-score-zonder-uv.md).
+- **Camera als lichtmeter:** helderheid uit de automatische belichting (sluitertijd + versterking); kort aan (~1 s per 10 s), niet tegelijk met een GPS-meting. Besluit 2026-11-07: licht telt in de PoC nog niet mee in de buiten-score; later als `brightness` (zie [ontwerp 03](../../ontwerp/03-hardware-en-koppeling.md)).
 - **Keypad:** weerstandsladder op 1 ADC-pin; de firmware herkent één knop tegelijk.
 - **Rekenkracht:** 2 kernen op 240 MHz met vectorinstructies; genoeg voor herkenning van een gesproken woord of simpele beeldherkenning op het apparaat.
 - **Opslag:** log in interne flash, foto's en audio op microSD.

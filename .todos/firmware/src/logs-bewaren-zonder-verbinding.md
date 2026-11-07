@@ -18,7 +18,7 @@ bestanden:
 
 ## Waarom
 
-Bij het zoeken naar de fout in de GPS en de microfoon wil je zien wat er buiten gebeurde. Zie ook de open vraag `rondje-log-op-sd-of-flash` (bewaren op SD of flash).
+Bij het zoeken naar de fout in de GPS en de microfoon wil je zien wat er buiten gebeurde. Het continue log staat sinds sprint 6 op LittleFS (besluit 2026-11-07, `.docs/ontwerp/03-hardware-en-koppeling.md`).
 
 ## Hoe te controleren
 

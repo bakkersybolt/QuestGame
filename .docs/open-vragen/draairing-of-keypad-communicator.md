@@ -44,7 +44,7 @@ Sybolt heeft twee extra besluiten genomen (zie `.docs/hardware/brainstorm/behuiz
   - de kop toont de kleuren van de gewekte wachters één voor één als je de duimknop indrukt;
   - het is alleen te zien in de app;
   - de vier keypad-knoppen krijgen elk een wachtersymbool (bedrukt of als sticker).
-- **LTR390 vervalt.** De camera meet het licht. Dat raakt de bediening niet, maar staat in `.docs/open-vragen/buiten-score-zonder-uv.md`.
+- **LTR390 vervalt.** De camera meet het licht. Dat raakt de bediening niet, maar staat in `.docs/ontwerp/01-doel.md` (besluit 2026-11-07).
 - De ringzone is nu een vaste band met het rooster (mic, kompas, speaker). De Modulino Knob is voor de testset vervallen.
 
 ## Besluit
