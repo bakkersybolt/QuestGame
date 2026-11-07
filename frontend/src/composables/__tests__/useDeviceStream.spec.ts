@@ -73,10 +73,16 @@ describe('useDeviceStream', () => {
     const { wrapper } = mountStream((e) => events.push(e), { onOuting: (e) => outings.push(e) })
     const socket = FakeWebSocket.last
     socket.open()
-    const outing: OutingEvent = { type: 'outing', outing_id: 5, status: 'receiving', chunks_received: 13 }
-    socket.onmessage?.({ data: JSON.stringify(outing) })
-    socket.onmessage?.({ data: JSON.stringify({ type: 'log_chunk', device_id: 'comm-1', seq: 3 }) })
-    socket.onmessage?.({ data: 'not json' })
+    const outing: OutingEvent = {
+      type: 'outing',
+      device_id: 'comm-1',
+      outing_id: 5,
+      status: 'receiving',
+      chunks_received: 13,
+    }
+    socket.emit(outing)
+    socket.emitRaw(JSON.stringify({ type: 'log_chunk', device_id: 'comm-1', seq: 3 }))
+    socket.emitRaw('not json')
     expect(outings).toEqual([outing])
     expect(events).toHaveLength(0)
     wrapper.unmount()
@@ -100,9 +106,15 @@ describe('useDeviceStream', () => {
 
 describe('isOutingEvent', () => {
   it('accepts only complete outing events', () => {
-    expect(isOutingEvent({ type: 'outing', outing_id: 1, status: 'closed', chunks_received: 2 })).toBe(true)
-    expect(isOutingEvent({ type: 'outing', outing_id: 1, status: 'open', chunks_received: 2 })).toBe(false)
-    expect(isOutingEvent({ type: 'outing', outing_id: '1', status: 'closed', chunks_received: 2 })).toBe(false)
+    expect(
+      isOutingEvent({ type: 'outing', device_id: 'comm-1', outing_id: 1, status: 'closed', chunks_received: 2 }),
+    ).toBe(true)
+    expect(
+      isOutingEvent({ type: 'outing', device_id: 'comm-1', outing_id: 1, status: 'open', chunks_received: 2 }),
+    ).toBe(false)
+    expect(
+      isOutingEvent({ type: 'outing', device_id: 'comm-1', outing_id: '1', status: 'closed', chunks_received: 2 }),
+    ).toBe(false)
     expect(isOutingEvent(null)).toBe(false)
   })
 })

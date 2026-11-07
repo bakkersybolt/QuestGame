@@ -19,7 +19,7 @@ function answer(...pages: OutingList[]): void {
 }
 
 function emitOuting(event: OutingEvent): void {
-  FakeWebSocket.last.onmessage?.({ data: JSON.stringify(event) })
+  FakeWebSocket.last.emit(event)
 }
 
 async function mountOutings(path = '/rondjes') {
@@ -97,13 +97,13 @@ describe('OutingsView (#6)', () => {
     FakeWebSocket.last.open()
     await settle()
     expect(wrapper.get('[data-testid=outings-view]').attributes('data-socket-status')).toBe('open')
-    emitOuting({ type: 'outing', outing_id: 3, status: 'evaluated', chunks_received: 5 })
+    emitOuting({ type: 'outing', device_id: 'comm-1', outing_id: 3, status: 'evaluated', chunks_received: 5 })
     await settle()
     expect(api.get).toHaveBeenCalledTimes(1)
-    emitOuting({ type: 'outing', outing_id: 7, status: 'receiving', chunks_received: 1 })
+    emitOuting({ type: 'outing', device_id: 'comm-1', outing_id: 7, status: 'receiving', chunks_received: 1 })
     await settle()
     expect(api.get).toHaveBeenCalledTimes(2)
-    emitOuting({ type: 'outing', outing_id: 2, status: 'evaluated', chunks_received: 4 })
+    emitOuting({ type: 'outing', device_id: 'comm-1', outing_id: 2, status: 'evaluated', chunks_received: 4 })
     await settle()
     expect(api.get).toHaveBeenCalledTimes(3)
     wrapper.unmount()

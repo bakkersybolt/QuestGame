@@ -35,7 +35,7 @@ async function mountOuting(outing: Outing) {
 }
 
 function emitOuting(event: OutingEvent): void {
-  FakeWebSocket.last.onmessage?.({ data: JSON.stringify(event) })
+  FakeWebSocket.last.emit(event)
 }
 
 describe('OutingView (#7)', () => {
@@ -105,13 +105,13 @@ describe('OutingView (#7)', () => {
     expect(wrapper.get('[data-testid=outing-evaluate]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid=outing-no-timeline]').exists()).toBe(true)
 
-    emitOuting({ type: 'outing', outing_id: 99, status: 'receiving', chunks_received: 40 })
-    emitOuting({ type: 'outing', outing_id: 5, status: 'receiving', chunks_received: 13 })
+    emitOuting({ type: 'outing', device_id: 'comm-1', outing_id: 99, status: 'receiving', chunks_received: 40 })
+    emitOuting({ type: 'outing', device_id: 'comm-1', outing_id: 5, status: 'receiving', chunks_received: 13 })
     await settle()
     expect(wrapper.get('[data-testid=outing-receiving]').text()).toContain('Stukken komen binnen (13 ontvangen)')
     expect(api.get).toHaveBeenCalledTimes(1)
 
-    emitOuting({ type: 'outing', outing_id: 5, status: 'evaluated', chunks_received: 14 })
+    emitOuting({ type: 'outing', device_id: 'comm-1', outing_id: 5, status: 'evaluated', chunks_received: 14 })
     await settle()
     expect(api.get).toHaveBeenCalledTimes(2)
     expect(view.attributes('data-state')).toBe('evaluated')

@@ -1,10 +1,12 @@
 import { vi } from 'vitest'
 
 import type { DeviceEvent } from '@/types/device'
+import type { OutingEvent } from '@/types/outing'
 
 /**
  * A WebSocket for tests: `installFakeWebSocket()` replaces the global one; `FakeWebSocket.last` is the newest
- * socket, `emit(event)` delivers a live event to it.
+ * socket, `emit(event)` delivers a live event to it (a device or an outing event), `emitRaw(data)` any text
+ * (an unknown type, invalid JSON).
  */
 export class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -27,8 +29,12 @@ export class FakeWebSocket {
     this.onopen?.()
   }
 
-  emit(event: DeviceEvent): void {
-    this.onmessage?.({ data: JSON.stringify(event) })
+  emit(event: DeviceEvent | OutingEvent): void {
+    this.emitRaw(JSON.stringify(event))
+  }
+
+  emitRaw(data: string): void {
+    this.onmessage?.({ data })
   }
 
   /** Closes the socket; `code` as the server would send it (4401 = not logged in). */

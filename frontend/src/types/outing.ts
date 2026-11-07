@@ -37,6 +37,8 @@ export interface OutingQuery {
 /** The live event on `/devices/stream` after every stored chunk and status change of an outing. */
 export interface OutingEvent {
   type: 'outing'
+  /** The communicator of the outing; null when the device row is gone. */
+  device_id: string | null
   outing_id: number
   status: OutingStatus
   chunks_received: number
