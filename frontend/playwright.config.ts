@@ -17,6 +17,7 @@ import { E2E_PASSWORD } from './e2e/support/mocks'
  * - Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed.
  * - `E2E_FRONTEND_ONLY=1 npx playwright test`: only Vite, no backend or broker, and only the specs that mock every
  *   API call in the browser (`FRONTEND_ONLY_SPECS`). The normal run includes them too.
+ * - `onboarding.spec.ts` (stroom D with the simulator) runs in project `flows`, after all other specs.
  */
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT) || 8210
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT) || 5310
@@ -26,6 +27,9 @@ const dbFile = fileURLToPath(new URL('./node_modules/.tmp/e2e.sqlite', import.me
 /** Specs that never reach the backend (all API calls mocked with `page.route`). */
 const FRONTEND_ONLY_SPECS = ['player-screens.spec.ts']
 const frontendOnly = process.env.E2E_FRONTEND_ONLY === '1'
+/** Specs that leave shared state behind; project `flows` runs them after the others. */
+const FLOW_SPECS = ['onboarding.spec.ts']
+const chrome = { ...devices['Desktop Chrome'], channel: 'chrome' }
 
 const backendServer = {
   // A fresh database per run: remove the file, then the backend migrates the empty database
@@ -65,7 +69,13 @@ export default defineConfig({
     baseURL: `http://localhost:${FRONTEND_PORT}`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
-  ...(frontendOnly ? { testMatch: FRONTEND_ONLY_SPECS } : {}),
+  projects: frontendOnly
+    ? [{ name: 'chrome', use: chrome, testMatch: FRONTEND_ONLY_SPECS }]
+    : [
+        { name: 'chrome', use: chrome, testIgnore: FLOW_SPECS },
+        // After the others: the flows change shared state (onboarding.spec.ts draws a polygon, which
+        // play-area*.spec.ts expect to be absent). `--no-deps` runs a flow on its own.
+        { name: 'flows', use: chrome, testMatch: FLOW_SPECS, dependencies: ['chrome'] },
+      ],
   webServer: frontendOnly ? [frontendServer] : [backendServer, frontendServer],
 })
