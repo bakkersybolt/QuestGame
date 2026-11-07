@@ -6,22 +6,30 @@ Display rules (build plan sprint 5, "Meters bij de start"):
   `movement` = "active" with telemetry in the last 5 minutes (else "idle"), `connection` = "none" when the
   communicator is offline, "weak" while `comm_energy` < 50, else "good";
 - messages: the last 20, newest first.
+
+Sprint 6: `sync.receiving` = an outing of a linked communicator is `receiving`, or a log chunk arrived in the
+last SYNC_RECENT_WINDOW; `series` = the step of the open quest (or of the quest it follows up) in
+ONBOARDING_SERIES; `fully_charged` = energy 100 and no open quest.
 """
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.iot import contract
 from app.models.device import Device, Telemetry
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
+from app.models.log import LogChunk, LogSession
 from app.models.message import Message
 from app.models.meter import Meter, MeterKey, MeterState
+from app.models.outing import Outing, OutingStatus
 from app.models.player import Player
-from app.models.quest import Quest, QuestStatus
+from app.models.quest import Quest, QuestSource, QuestStatus
 from app.schemas.console import (
     ConsoleDevice,
     ConsoleRead,
+    ConsoleSeries,
     ConsoleSync,
     GuardianRead,
     MeterRead,
@@ -29,6 +37,7 @@ from app.schemas.console import (
     QuestRead,
 )
 from app.schemas.player import PlayerRead
+from app.services.quest_catalog import MAX_COMM_ENERGY, ONBOARDING_SERIES, series_step
 
 # The rank on the console: a fixed text for now
 RANK = "Nieuwe wachter"
@@ -53,6 +62,8 @@ MOVEMENT_WINDOW = timedelta(minutes=5)
 WEAK_CONNECTION_BELOW = 50
 # How many of the newest telemetry rows are searched for a `battery_pct`
 BATTERY_LOOKBACK = 20
+# `sync.receiving` is also true while chunks arrived this recently (e.g. indoor minutes, before an outing)
+SYNC_RECENT_WINDOW = timedelta(minutes=3)
 
 MOVEMENT_ACTIVE = "active"
 MOVEMENT_IDLE = "idle"
@@ -181,11 +192,89 @@ async def build_console_read(db: AsyncSession, player_id: int, now: datetime | N
         quest=QuestRead.model_validate(quest) if quest is not None else None,
         messages=[PlayerMessageRead.model_validate(m) for m in messages],
         device=ConsoleDevice.model_validate(device),
-        # Placeholders of the sprint 6 foundation; track B fills them from the log and the series
-        sync=ConsoleSync(receiving=False, chunks_pending=0, last_chunk_at=None),
-        series=None,
-        fully_charged=False,
+        sync=await _sync(db, player_id, now),
+        series=await _series(db, quest),
+        fully_charged=player.comm_energy >= MAX_COMM_ENERGY and quest is None,
     )
+
+
+async def _sync(db: AsyncSession, player_id: int, now: datetime) -> ConsoleSync:
+    """Whether the log of the linked communicator(s) is coming in: an outing still `receiving`, or a chunk in
+    the last SYNC_RECENT_WINDOW. `chunks_pending` counts the chunks of the receiving outings (from their
+    first minute on); without one, the chunks of that recent window."""
+    device_pks = select(Device.id).where(Device.player_id == player_id)
+    last_chunk_at = await db.scalar(
+        select(func.max(LogChunk.received_at))
+        .join(LogSession, LogChunk.log_session_id == LogSession.id)
+        .where(LogSession.device_pk.in_(device_pks))
+    )
+    receiving_outings = (
+        await db.scalars(
+            select(Outing).where(Outing.device_pk.in_(device_pks), Outing.status == OutingStatus.RECEIVING)
+        )
+    ).all()
+    recent = last_chunk_at is not None and now - _utc(last_chunk_at) <= SYNC_RECENT_WINDOW
+    if not receiving_outings and not recent:
+        return ConsoleSync(receiving=False, chunks_pending=0, last_chunk_at=last_chunk_at)
+
+    pending = 0
+    for outing in receiving_outings:
+        pending += await _chunks_since(db, outing)
+    if not receiving_outings:
+        pending = (
+            await db.scalar(
+                select(func.count(LogChunk.id))
+                .join(LogSession, LogChunk.log_session_id == LogSession.id)
+                .where(
+                    LogSession.device_pk.in_(device_pks),
+                    LogChunk.received_at >= now - SYNC_RECENT_WINDOW,
+                )
+            )
+            or 0
+        )
+    return ConsoleSync(receiving=True, chunks_pending=pending, last_chunk_at=last_chunk_at)
+
+
+async def _chunks_since(db: AsyncSession, outing: Outing) -> int:
+    """The chunks of the session of `outing` that end after its first minute starts (a chunk is at most one
+    minute: LOG_CHUNK_MAX_SECONDS)."""
+    if outing.log_session_id is None:
+        return 0
+    session = await db.get(LogSession, outing.log_session_id)
+    if session is None or session.boot_epoch is None:
+        return 0
+    offset_ms = round((_utc(outing.started_at).timestamp() - session.boot_epoch) * 1000)
+    count = await db.scalar(
+        select(func.count(LogChunk.id)).where(
+            LogChunk.log_session_id == session.id,
+            LogChunk.start_ms > offset_ms - contract.LOG_CHUNK_MAX_SECONDS * 1000,
+        )
+    )
+    return count or 0
+
+
+async def root_quest(db: AsyncSession, quest: Quest) -> Quest:
+    """The quest at the top of a chain of follow-ups (`parent_quest_id`); the quest itself when it is none."""
+    root = quest
+    seen = {quest.id}
+    while root.parent_quest_id is not None:
+        parent = await db.get(Quest, root.parent_quest_id)
+        if parent is None or parent.id in seen:
+            break
+        seen.add(parent.id)
+        root = parent
+    return root
+
+
+async def _series(db: AsyncSession, quest: Quest | None) -> ConsoleSeries | None:
+    """`{step, total}` when the open quest is a step of ONBOARDING_SERIES (or a follow-up of one)."""
+    if quest is None:
+        return None
+    root = await root_quest(db, quest)
+    if root.source != QuestSource.ONBOARDING:
+        return None
+    step = series_step(root.quest_type, root.params)
+    return ConsoleSeries(step=step, total=len(ONBOARDING_SERIES)) if step is not None else None
 
 
 class MessageNotFoundError(Exception):
