@@ -347,6 +347,34 @@ describe('DeviceDetailView', () => {
     wrapper.unmount()
   })
 
+  it('passes the outcome of a calibration and the new state of the compass to the block Kompas', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    // A log line of another part is no outcome of the compass
+    FakeWebSocket.last.emit({ type: 'log', device_id: 'kas', at: now(), level: 'info', msg: 'Kompas gekalibreerd' })
+    await settle()
+    expect(wrapper.find('[data-testid=compass-outcome]').exists()).toBe(false)
+    FakeWebSocket.last.emit({
+      type: 'log',
+      device_id: 'kas',
+      at: now(),
+      level: 'info',
+      msg: 'Kompas gekalibreerd: offset 1.0/2.0/3.0 uT, schaal 1.00/1.00/1.00 (800 metingen)',
+      component: 'compass',
+    })
+    FakeWebSocket.last.emit({
+      type: 'components',
+      device_id: 'kas',
+      at: now(),
+      components: { compass: { state: 'ok', detail: 'gekalibreerd, niet uitgelijnd' } },
+    })
+    await settle()
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Kalibratie gelukt')
+    expect(wrapper.get('[data-testid=compass-status]').text()).toBe('Kompas: gekalibreerd, niet uitgelijnd')
+    wrapper.unmount()
+  })
+
   it('takes over a new compass stand', async () => {
     mockGets()
     api.put.mockResolvedValue({ data: { ...DEVICE, compass: compassNorth } })

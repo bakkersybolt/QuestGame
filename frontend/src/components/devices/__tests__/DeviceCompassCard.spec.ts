@@ -316,4 +316,80 @@ describe('DeviceCompassCard', () => {
     expect(wrapper.get('[data-testid=compass-reading-at]').text()).toBe('Nog geen koers ontvangen.')
     wrapper.unmount()
   })
+
+  it('shows the state of the part compass live', async () => {
+    const withPart = (detail: string, state = 'ok'): Device => ({
+      ...deviceCompassNorth,
+      components: { compass: { state, detail } },
+    })
+    const wrapper = await mountCard(withPart('gekalibreerd, niet uitgelijnd'))
+    expect(wrapper.get('[data-testid=compass-status]').text()).toBe('Kompas: gekalibreerd, niet uitgelijnd')
+    await wrapper.setProps({ device: withPart('gekalibreerd en uitgelijnd') })
+    expect(wrapper.get('[data-testid=compass-status]').text()).toBe('Kompas: gekalibreerd en uitgelijnd')
+    await wrapper.setProps({ device: withPart('geen antwoord op 0x1C', 'missing') })
+    expect(wrapper.get('[data-testid=compass-status]').text()).toBe('Kompas: niet gevonden (geen antwoord op 0x1C)')
+    expect(wrapper.get('[data-testid=compass-status]').classes()).toContain('text-warning')
+    await wrapper.setProps({ device: { ...deviceCompassNorth, components: null } })
+    expect(wrapper.find('[data-testid=compass-status]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('reports the outcome of calibrating from the log of the compass', async () => {
+    const wrapper = await mountCard(deviceCompassNorth)
+    expect(wrapper.find('[data-testid=compass-outcome]').exists()).toBe(false)
+    const log = (msg: string, level: 'info' | 'warn' = 'info') => ({ at: READ_AT, level, msg })
+
+    await wrapper.setProps({ compassLog: log('Kalibratie gestart: 20 s rondjes en achtjes draaien') })
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Kalibratie loopt')
+
+    await wrapper.setProps({
+      compassLog: log(
+        'Kalibratie verworpen: te weinig gedraaid (spreiding x 12, y 40, z 35 uT, 400 metingen); de vorige kalibratie blijft',
+        'warn',
+      ),
+    })
+    const outcome = wrapper.get('[data-testid=compass-outcome]')
+    expect(outcome.text()).toContain('Kalibratie verworpen: te weinig gedraaid. De vorige stand blijft.')
+    expect(outcome.classes()).toContain('text-warning')
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Kalibratie verworpen: te weinig gedraaid'))
+
+    await wrapper.setProps({
+      compassLog: log('Kompas gekalibreerd: offset 1.0/2.0/3.0 uT, schaal 1.00/1.01/0.99 (800 metingen)'),
+    })
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Kalibratie gelukt')
+    expect(toast.success).toHaveBeenCalledWith('Kalibratie gelukt: het kompas is gekalibreerd.')
+
+    // Other lines of the compass leave the outcome alone
+    await wrapper.setProps({ compassLog: log('Kompas: north') })
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Kalibratie gelukt')
+    wrapper.unmount()
+  })
+
+  it('follows the end of aligning from the log of the compass', async () => {
+    const wrapper = await mountCard(deviceCompassNorth)
+    await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+    expect(wrapper.find('[data-testid=compass-align-instruction]').exists()).toBe(true)
+
+    // Confirm without fresh readings: the firmware keeps aligning, the card too
+    await wrapper.setProps({
+      compassLog: { at: READ_AT, level: 'warn', msg: 'Uitlijnen niet vastgelegd: geen verse kompasmetingen' },
+    })
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain(
+      'Uitlijnen niet vastgelegd: geen verse kompasmetingen. Druk opnieuw op Vastleggen.',
+    )
+    expect(wrapper.find('[data-testid=compass-align-instruction]').exists()).toBe(true)
+
+    await wrapper.setProps({ compassLog: { at: READ_AT, level: 'info', msg: 'Ring uitgelijnd: as 1.00/0.00/0.00' } })
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Ring uitgelijnd')
+    expect(wrapper.find('[data-testid=compass-align-instruction]').exists()).toBe(false)
+
+    // The time-out of the firmware ends aligning too
+    await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+    await wrapper.setProps({
+      compassLog: { at: READ_AT, level: 'warn', msg: 'Uitlijnen geannuleerd: na 120 s niet vastgelegd' },
+    })
+    expect(wrapper.find('[data-testid=compass-align-instruction]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Uitlijnen geannuleerd')
+    wrapper.unmount()
+  })
 })

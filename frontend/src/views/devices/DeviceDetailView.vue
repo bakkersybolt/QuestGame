@@ -13,7 +13,7 @@ import { toast } from 'vue-sonner'
 import FormAlert from '@/components/common/FormAlert.vue'
 import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
 import DebugPanel from '@/components/devices/DebugPanel.vue'
-import DeviceCompassCard, { type CompassReading } from '@/components/devices/DeviceCompassCard.vue'
+import DeviceCompassCard, { type CompassLog, type CompassReading } from '@/components/devices/DeviceCompassCard.vue'
 import DeviceComponentsCard from '@/components/devices/DeviceComponentsCard.vue'
 import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
 import DeviceLinkCard, { type DeviceLink } from '@/components/devices/DeviceLinkCard.vue'
@@ -86,6 +86,8 @@ const latest = ref<TelemetryPoint | null>(null)
 const partData = ref<Record<string, Measurement>>({})
 /** Heading and distance to the target for the block Kompas, from telemetry and live data. */
 const compassReading = ref<CompassReading | null>(null)
+/** The newest log line of the part `compass`: the block Kompas shows the outcome of calibrating and aligning. */
+const compassLog = ref<CompassLog | null>(null)
 const commands = ref<DeviceCommand[]>([])
 const contract = ref<Contract | null>(null)
 const logs = ref<{ at: string; level: LogLevel; msg: string }[]>([])
@@ -204,6 +206,7 @@ function onEvent(event: DeviceEvent): void {
       break
     case 'log':
       logs.value = [{ at: event.at, level: event.level, msg: event.msg }, ...logs.value].slice(0, MAX_LOGS)
+      if (event.component === 'compass') compassLog.value = { at: event.at, level: event.level, msg: event.msg }
       break
     case 'ack': {
       const command = commands.value.find((c) => c.id === event.command_id)
@@ -325,6 +328,7 @@ onMounted(load)
           <DeviceCompassCard
             :device="device"
             :reading="compassReading"
+            :compass-log="compassLog"
             :busy="busy !== null"
             @updated="applyCompass"
             @command="send"

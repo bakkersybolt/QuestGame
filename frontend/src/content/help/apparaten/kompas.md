@@ -9,7 +9,7 @@ updated: sprint-5b-kompas
 
 ## Wat is het
 
-Het blok **Kompas** op de tab **Overzicht** van een apparaat laat de led-ring van de communicator werken als kompasnaald.
+Het blok **Kompas** op de tab **Overzicht** laat de led-ring van de communicator werken als kompasnaald. Bovenaan staat de stand van het kompas, zoals "Kompas: gekalibreerd en uitgelijnd".
 
 ## De standen
 
@@ -24,8 +24,6 @@ Het blok **Kompas** op de tab **Overzicht** van een apparaat laat de led-ring va
 3. Kies **Testopdracht geven**. Een open opdracht wordt afgebroken.
 4. **Huidig doel** toont "Wijst naar: …". **Testopdracht stoppen** haalt hem weg.
 
-Dit kan alleen met een gekoppelde speler.
-
 ## Kalibreren en uitlijnen
 
 Eerst kalibreren: kies **Kompas kalibreren** en draai de communicator 20 tellen in rondjes en achtjes, weg van metaal.
@@ -36,8 +34,10 @@ Daarna, één keer na het inbouwen, de ring uitlijnen:
 2. Houd de communicator rechtop en draai tot die led naar het noorden wijst (kompas van je telefoon).
 3. Kies **Vastleggen**, of **Annuleren**. Na 2 minuten stopt het vanzelf.
 
+Het blok meldt of het gelukt is. Verworpen? Probeer opnieuw, verder van metaal.
+
 ## Goed om te weten
 
 - **Deze plek bestaat niet meer.**: kies een andere plek.
 - **Er is geen communicator gekoppeld.**: koppel eerst een speler (zie [Koppeling met de speler](koppeling.md)).
-- De afstand verschijnt alleen als de communicator satellieten ziet.
+- De afstand verschijnt alleen met satellieten.

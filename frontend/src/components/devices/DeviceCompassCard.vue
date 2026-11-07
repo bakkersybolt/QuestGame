@@ -10,11 +10,14 @@
  * - "Ring uitlijnen" (sprint 5b, phase 3b): emits `align_ring` `start`, then shows the explanation with "Vastleggen"
  *   (`confirm`) and "Annuleren" (`cancel`). The firmware cancels by itself after 120 s; so does this card.
  * - The latest heading and distance to the target (`reading`, kept up to date by the screen from telemetry and live).
+ * - Live state of the part `compass` ("Kompas: gekalibreerd en uitgelijnd", from `device.components`, which the screen
+ *   updates on every `components` message) and the outcome of calibrating or aligning (`compassLog`: the newest log
+ *   line of the part `compass`; the firmware logs the outcome and publishes `components` again, sprint 5b phase 3c).
  */
 import { toTypedSchema } from '@vee-validate/zod'
 import { Check, Compass, Crosshair, Flag, Navigation, Square, X } from '@lucide/vue'
 import { useForm } from 'vee-validate'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
@@ -29,7 +32,7 @@ import { useFormFeedback } from '@/composables/useFormFeedback'
 import { getDevice, setCompass } from '@/services/devices'
 import { getPlayArea } from '@/services/playArea'
 import { giveTestQuest, stopTestQuest } from '@/services/player'
-import type { CompassMode, CompassState, Device, Place, TestQuestCreate } from '@/types'
+import type { CompassMode, CompassState, Device, LogLevel, Place, TestQuestCreate } from '@/types'
 
 /** Heading and distance to the target from the latest telemetry or live message; null = not in that message. */
 export interface CompassReading {
@@ -38,12 +41,24 @@ export interface CompassReading {
   at: string
 }
 
-const props = defineProps<{
-  device: Device
-  reading: CompassReading | null
-  /** True while the screen sends a command. */
-  busy: boolean
-}>()
+/** A log line of the part `compass` (`component: "compass"`), as the screen receives it live. */
+export interface CompassLog {
+  at: string
+  level: LogLevel
+  msg: string
+}
+
+const props = withDefaults(
+  defineProps<{
+    device: Device
+    reading: CompassReading | null
+    /** True while the screen sends a command. */
+    busy: boolean
+    /** The newest log line of the part `compass` since the screen opened; null = none yet. */
+    compassLog?: CompassLog | null
+  }>(),
+  { compassLog: null },
+)
 const emit = defineEmits<{
   updated: [compass: CompassState]
   command: [name: string, args: Record<string, unknown>]
@@ -189,6 +204,99 @@ function align(step: AlignStep): void {
 
 onBeforeUnmount(stopAlignTimer)
 
+/** States of a part (`component_states` in the contract) in Dutch, as on the card Onderdelen. */
+const PART_STATES: Record<string, string> = {
+  ok: 'werkt',
+  missing: 'niet gevonden',
+  error: 'fout',
+  unchecked: 'niet gecontroleerd',
+  disabled: 'uitgezet',
+}
+
+/** "Kompas: gekalibreerd en uitgelijnd" from the part `compass`; null before the first `components` message. */
+const partText = computed(() => {
+  const part = props.device.components?.compass
+  if (!part) return null
+  const detail = part.detail?.trim()
+  if (part.state === 'ok') return `Kompas: ${detail || PART_STATES.ok}`
+  const state = PART_STATES[part.state] ?? part.state
+  return `Kompas: ${state}${detail ? ` (${detail})` : ''}`
+})
+const partOk = computed(() => props.device.components?.compass?.state === 'ok')
+
+type OutcomeKind = 'success' | 'warning' | 'info'
+interface Outcome {
+  kind: OutcomeKind
+  text: string
+  at: string
+}
+
+/** The text after "<prefix>: " up to " (" or ";" (the reason in a log line of the firmware). */
+function reason(msg: string): string {
+  const rest = msg.slice(msg.indexOf(':') + 1).trim()
+  return rest.split(/ \(|;/)[0]!.trim()
+}
+
+/**
+ * The outcome of calibrating or aligning from a log line of the firmware (`firmware/src/compass.cpp`; the simulator
+ * logs the same lines). Other lines of the compass give null.
+ */
+function outcomeOf(log: CompassLog): Outcome | null {
+  const { msg, at } = log
+  if (msg.startsWith('Kalibratie gestart')) {
+    return { kind: 'info', text: 'Kalibratie loopt: draai de communicator in rondjes en achtjes.', at }
+  }
+  if (msg.startsWith('Kompas gekalibreerd')) {
+    return { kind: 'success', text: 'Kalibratie gelukt: het kompas is gekalibreerd.', at }
+  }
+  if (msg.startsWith('Kalibratie verworpen')) {
+    const why = reason(msg)
+    return {
+      kind: 'warning',
+      text: `Kalibratie verworpen${why ? `: ${why}` : ''}. De vorige stand blijft. Probeer het opnieuw, verder van metaal.`,
+      at,
+    }
+  }
+  if (msg.startsWith('Ring uitgelijnd')) {
+    return { kind: 'success', text: 'Ring uitgelijnd: de naald rekent nu met de stand van de ring.', at }
+  }
+  if (msg.startsWith('Uitlijnen niet vastgelegd')) {
+    const why = reason(msg)
+    return {
+      kind: 'warning',
+      text: `Uitlijnen niet vastgelegd${why ? `: ${why}` : ''}. Druk opnieuw op Vastleggen.`,
+      at,
+    }
+  }
+  if (msg.startsWith('Uitlijnen geannuleerd')) {
+    return { kind: 'info', text: 'Uitlijnen geannuleerd: de vorige uitlijning blijft.', at }
+  }
+  return null
+}
+
+const outcome = ref<Outcome | null>(null)
+const OUTCOME_CLASS: Record<OutcomeKind, string> = {
+  success: 'border-success/40 text-success',
+  warning: 'border-warning/40 text-warning',
+  info: 'text-muted-foreground',
+}
+
+watch(
+  () => props.compassLog,
+  (log) => {
+    const next = log ? outcomeOf(log) : null
+    if (!next) return
+    outcome.value = next
+    if (next.kind === 'success') toast.success(next.text)
+    if (next.kind === 'warning') toast.error(next.text)
+    // The firmware ends aligning by itself after confirm or the time-out: follow it
+    if (log && (log.msg.startsWith('Ring uitgelijnd') || log.msg.startsWith('Uitlijnen geannuleerd'))) {
+      stopAlignTimer()
+      aligning.value = false
+    }
+  },
+)
+
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('nl-NL')
 }
@@ -211,6 +319,13 @@ onMounted(loadPlaces)
     <div class="flex flex-col gap-1">
       <h2 class="text-lg font-semibold">Kompas</h2>
       <p class="text-muted-foreground text-sm">De led-ring van de communicator werkt als kompasnaald.</p>
+      <p
+        v-if="partText"
+        class="text-sm font-semibold"
+        :class="partOk ? '' : 'text-warning'"
+        data-testid="compass-status"
+        v-text="partText"
+      />
     </div>
 
     <div class="grid gap-3 sm:grid-cols-2">
@@ -327,6 +442,16 @@ onMounted(loadPlaces)
         </Button>
       </div>
     </form>
+
+    <p
+      v-if="outcome"
+      class="rounded-lg border p-3 text-sm font-semibold"
+      :class="OUTCOME_CLASS[outcome.kind]"
+      role="status"
+      data-testid="compass-outcome"
+    >
+      {{ outcome.text }} <span class="text-muted-foreground font-normal">({{ formatTime(outcome.at) }})</span>
+    </p>
 
     <div class="flex flex-col gap-2">
       <div>
