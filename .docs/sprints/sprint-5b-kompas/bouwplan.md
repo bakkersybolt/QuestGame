@@ -553,3 +553,43 @@ firmware rekent het noorden om naar het vlak van de ring.
   simulator logt).
 - **OTA** naar het dev-bord met 0.6.1 en controleren met `watch_device.py` (align_ring start/confirm/cancel).
 - Ontwerp `03-hardware-en-koppeling.md` (commando, ring-voorrang) bijwerken.
+
+## Stand na fase 3b (Ring uitlijnen) – klaar (wacht op de hardwarestop)
+
+### Besluiten
+
+- `confirm` gebruikt de laatste ~1 s metingen die al bijgehouden worden (geen wachttijd na `confirm`); mislukt hij,
+  dan blijft het uitlijnen aan. `start` tijdens een kalibratie mag (de ring toont eerst de kalibratie).
+- Voorrang op de ring: tests > kalibratie > uitlijnen > `unlinked` > kompas > kop.
+
+### Contract
+
+- Commando `align_ring` (`step`: `start`/`confirm`/`cancel`), foutcodes `invalid_args`, `sensor_unavailable`.
+  Backend `CMD_ALIGN_RING`, `ALIGN_RING_STEP_*`, `AlignRingArgs`; firmware `CMD_ALIGN_RING`, `Command.alignStep`.
+
+### Firmware (0.6.1)
+
+- `lib/compass`: `Alignment {up, led0}`, `align()`, `tiltDeg()`, `MAX_RING_TILT_DEG = 50`, overloads van
+  `magneticHeading`/`trueHeading` met `Alignment`; `compass_ring`: `View::Aligning`. Native 79/79 (`test_compass` 30).
+- `src/compass`: `startAlignment`, `confirmAlignment`, `cancelAlignment`, `aligned`, `detail()` (vier teksten);
+  NVS-sleutel `ring_align`; time-out 120 s. `heading_deg` = richting van led 0 na uitlijnen.
+- Dev-bord: 0.6.1 online; gemeten as = +x van het bordje (verticaal, +x langs de koker). Er staat een
+  testuitlijning op; de gebruiker lijnt opnieuw uit. `devices.compass_mode` van firebeetle is `north` in de database;
+  retained staat `off`.
+
+### Frontend
+
+- Kaart Kompas: "Ring uitlijnen" (`compass-align-start`), uitleg (`compass-align-instruction`), "Vastleggen"
+  (`compass-align-confirm`), "Annuleren" (`compass-align-cancel`). Hulpartikel: sectie "Kalibreren en uitlijnen".
+- E2E: uitlijnstap in `compass.spec.ts`; suite 26/26.
+
+### Docs
+
+- `03-hardware-en-koppeling.md` (commando, voorrang, rekenwijze), `docs/beheer.md` (beheertaak "Ring uitlijnen").
+
+### Nog open
+
+- Hardwarestop (stappen hieronder in het verslag van fase 3b); `RING_CLOCKWISE` alleen omzetten als het licht verkeerd
+  meedraait.
+- Controles groen op `f055eae`: pytest 893, ruff, lint, `vue-tsc --build --force`, build, vitest 594, e2e 26/26,
+  pio dev/prod/ota (flash 18,0 %), native 79/79.
