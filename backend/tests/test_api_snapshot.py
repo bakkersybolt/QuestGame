@@ -142,10 +142,10 @@ async def test_a_failing_or_slow_run_step_stops_the_setup(factory) -> None:
         await run(factory, slow)
 
 
-def test_a_run_step_only_in_setup(tmp_path: Path) -> None:
+def test_a_run_step_not_in_requests(tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text(json.dumps({"requests": [{"name": "sim", "run": ["true"]}]}))
-    with pytest.raises(api_snapshot.SnapshotError, match="'run' alleen in setup"):
+    with pytest.raises(api_snapshot.SnapshotError, match="'run' alleen in setup/teardown"):
         api_snapshot.load_scenario(path)
 
 

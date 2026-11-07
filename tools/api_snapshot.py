@@ -1,12 +1,12 @@
 """Snapshot API answers of a running test backend and compare them with the frontend fixtures.
 
 Reads a scenario (JSON, e.g. tools/snapshots/compass.json): `setup` steps that create what the requests
-need, the `requests` to snapshot and `teardown` steps that clean up. A setup step with `run` (a list of
-arguments, run from the project root) starts a program instead of a request, e.g. the simulator with a
-scenario; `{base_url}` is the API address. It must exit with 0 within `timeout` seconds (default 120).
-Writes status and JSON body per request to --out, and with --compare checks per request with a `fixture` the
-keys and value types against that export of a fixture file (frontend/src/test/fixtures/*.ts, loaded with
-vite-node, or a JSON object).
+need, the `requests` to snapshot and `teardown` steps that clean up. A setup or teardown step with `run`
+(a list of arguments, run from the project root) starts a program instead of a request, e.g. the simulator
+with a scenario; `{base_url}` is the API address. In setup it must exit with 0 within `timeout` seconds
+(default 120). Writes status and JSON body per request to --out, and with --compare checks per request with
+a `fixture` the keys and value types against that export of a fixture file (frontend/src/test/fixtures/*.ts,
+loaded with vite-node, or a JSON object).
 
     backend/.venv/bin/python tools/api_snapshot.py tools/snapshots/compass.json \\
         --base-url http://localhost:8204/api/v1 --compare frontend/src/test/fixtures/compass.ts
@@ -76,9 +76,9 @@ def load_scenario(path: Path) -> dict[str, Any]:
     for section in ("setup", "requests", "teardown"):
         for step in scenario.get(section, []):
             if "run" in step:
-                if section != "setup" or "name" not in step or not isinstance(step["run"], list):
+                if section == "requests" or "name" not in step or not isinstance(step["run"], list):
                     name = step.get("name", "?")
-                    raise SnapshotError(f"{section}: stap {name}: 'run' alleen in setup, als lijst")
+                    raise SnapshotError(f"{section}: stap {name}: 'run' alleen in setup/teardown, als lijst")
                 continue
             missing = {"name", "method", "path"} - step.keys()
             if missing:
@@ -240,6 +240,9 @@ async def run_scenario(
         finally:
             if teardown:
                 for step in scenario.get("teardown", []):
+                    if "run" in step:
+                        log(f"  teardown {step['name']}: exit {await session.run(step)}")
+                        continue
                     try:
                         result = await session.call(step)
                         log(f"  teardown {result.name}: {result.status}")
