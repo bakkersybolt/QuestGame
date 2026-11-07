@@ -245,3 +245,38 @@ async def test_simulator_calibrates_the_compass():
     await simulator.calibration_loop(client, 0)  # the time is up
     assert logs(client)[-1] == "kalibratie klaar"
     assert simulator.calibration is None
+
+
+async def test_simulator_aligns_the_ring():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+
+    async def align(command_id: str, args: dict[str, object]) -> dict[str, object]:
+        raw = json.dumps({"v": 1, "id": command_id, "name": "align_ring", "args": args}).encode()
+        await simulator.handle_command(client, raw)
+        return json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+
+    # confirm or cancel without start: invalid_args, like the firmware; an unknown step too
+    assert await align("a", {"step": "confirm"}) == {"v": 1, "id": "a", "ok": False, "error": "invalid_args"}
+    assert (await align("b", {"step": "cancel"}))["error"] == "invalid_args"
+    assert (await align("c", {"step": "stop"}))["error"] == "invalid_args"
+    assert (await align("d", {"step": "start"}))["ok"] is True
+    assert simulator.alignment is not None
+    assert (await align("e", {"step": "cancel"}))["ok"] is True
+    assert simulator.alignment is None and not simulator.aligned
+    assert (await align("f", {"step": "start"}))["ok"] is True
+    assert (await align("g", {"step": "confirm"}))["ok"] is True
+    assert simulator.aligned and simulator.alignment is None
+    compass_logs = [log for log in logs(client) if not log.startswith("Commando")]
+    assert compass_logs == [
+        "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden",
+        "Uitlijnen geannuleerd",
+        "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden",
+        "Ring uitgelijnd",
+    ]
+    # Without confirm the time runs out
+    assert (await align("h", {"step": "start"}))["ok"] is True
+    simulator.stop_alignment()
+    await simulator.alignment_timeout(client, 0)
+    assert logs(client)[-1] == "Uitlijnen geannuleerd: na 0 s niet vastgelegd"
+    assert (await align("i", {"step": "confirm"}))["error"] == "invalid_args"

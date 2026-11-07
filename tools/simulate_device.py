@@ -12,7 +12,9 @@ voice of the firmware. `play_phrase` logs the text too (a phrase without WAV ans
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
 `test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), `diag`
 (a diag message per second about the GPS or the microphone, with NMEA sentences without position) and
-`calibrate_compass` (ack at once, after `seconds` the log line "kalibratie klaar").
+`calibrate_compass` (ack at once, after `seconds` the log line "kalibratie klaar") and `align_ring` (start, confirm
+and cancel with the log lines of the firmware; confirm or cancel without start: `invalid_args`; after 120 s without
+confirm the alignment is cancelled).
 The compass follows the retained topic `compass` and logs it ("kompas: doel 10 m straal"); in `target` the
 telemetry has a fake `target_distance_m` that shrinks 5 m per message down to 0, and a `target_bearing_deg`.
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
@@ -67,6 +69,8 @@ COMPASS_TEXTS = {
 }
 # The fake walk to a target: starts this far away and comes closer by TARGET_STEP_M per telemetry message
 TARGET_START_M = 60
+# align_ring start without confirm or cancel: cancelled after this (like ALIGN_TIMEOUT_MS in the firmware)
+ALIGN_TIMEOUT_S = 120
 TARGET_STEP_M = 5
 TARGET_BEARING_DEG = 135.0
 
@@ -175,6 +179,9 @@ class Simulator:
         self.compass_mode: str = contract.COMPASS_OFF
         self.target_distance_m: int | None = None
         self.calibration: asyncio.Task[None] | None = None
+        # align_ring: running between start and confirm/cancel (or the time-out)
+        self.alignment: asyncio.Task[None] | None = None
+        self.aligned = False
 
     def topic(self, kind: str) -> str:
         return contract.topic(self.device_id, kind)
@@ -227,6 +234,7 @@ class Simulator:
             if self.calibration is not None:
                 self.calibration.cancel()
                 self.calibration = None
+            self.stop_alignment()
 
     async def telemetry_loop(self, client: aiomqtt.Client) -> None:
         while True:
@@ -373,6 +381,40 @@ class Simulator:
             self.calibration.cancel()
         self.calibration = asyncio.create_task(self.calibration_loop(client, seconds), name="calibrate")
 
+    async def alignment_timeout(self, client: aiomqtt.Client, seconds: float) -> None:
+        await asyncio.sleep(seconds)
+        self.alignment = None
+        await self.log(
+            client, "warn", f"Uitlijnen geannuleerd: na {int(seconds)} s niet vastgelegd", "compass"
+        )
+
+    def stop_alignment(self) -> bool:
+        """Ends a running alignment; False when none was running."""
+        if self.alignment is None:
+            return False
+        self.alignment.cancel()
+        self.alignment = None
+        return True
+
+    async def align_ring(self, client: aiomqtt.Client, step: str) -> str | None:
+        """Like compass::startAlignment/confirmAlignment/cancelAlignment: the error code, or None."""
+        if step == contract.ALIGN_RING_STEP_START:
+            self.stop_alignment()  # a new start begins the time-out again
+            self.alignment = asyncio.create_task(
+                self.alignment_timeout(client, ALIGN_TIMEOUT_S), name="align-ring"
+            )
+            text = "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden"
+            await self.log(client, "info", text, "compass")
+            return None
+        if not self.stop_alignment():
+            return contract.ERROR_INVALID_ARGS
+        if step == contract.ALIGN_RING_STEP_CONFIRM:
+            self.aligned = True
+            await self.log(client, "info", "Ring uitgelijnd", "compass")
+        else:
+            await self.log(client, "info", "Uitlijnen geannuleerd", "compass")
+        return None
+
     async def handle_command(self, client: aiomqtt.Client, raw: bytes) -> None:
         try:
             command = contract.Command.model_validate_json(raw)
@@ -411,6 +453,9 @@ class Simulator:
                     diag_args = args
                 elif command.name == contract.CMD_CALIBRATE_COMPASS:
                     calibrate_args = args
+                elif command.name == contract.CMD_ALIGN_RING:
+                    error = await self.align_ring(client, args.step)
+                    ok = error is None
                 # Like the firmware: the same play_phrase id again only gets its ack
                 elif command.name == contract.CMD_PLAY_PHRASE and command.id != self.last_phrase_id:
                     self.last_phrase_id = command.id
