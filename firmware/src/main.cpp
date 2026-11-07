@@ -13,6 +13,7 @@
 //   storage           microSD                gps_test          satellite test on the led ring
 //   diag              diagnosis per part     lib/nmea          NMEA sentences without position
 //   head              led ring follows mode  voice             phrases (WAV on LittleFS), lib/wav
+//   compass           needle on the ring     lib/compass       calibration, heading, geo, ring pattern
 #include <Arduino.h>
 
 #include "audio.h"
@@ -20,6 +21,7 @@
 #include "boot_guard.h"
 #include "broker_discovery.h"
 #include "commands.h"
+#include "compass.h"
 #include "components.h"
 #include "config_store.h"
 #include "diag.h"
@@ -109,7 +111,9 @@ void setup() {
     boot_guard::begin();
     Serial.printf("Opstartreden: %s\n", boot_guard::resetReason());
 
-    // The parts work without wifi too (a round outside); their state goes out once connected
+    // The parts work without wifi too (a round outside); their state goes out once connected.
+    // The compass first: its stored calibration decides the detail of the part `compass` in sensors::begin()
+    compass::begin();
     sensors::begin();
     inputs::begin();
     audio::begin();
@@ -153,6 +157,7 @@ void loop() {
     audio::maintain();
     voice::maintain();
     led_ring::maintain();
+    compass::maintain();  // before the head: it decides who gets the ring
     head::maintain();
     storage::maintain();
 
@@ -164,6 +169,7 @@ void loop() {
     wifi_link::maintain();
     if (wifi_link::connected() && !mqttStarted) {
         mqtt_link::onMode(onMode);
+        mqtt_link::onCompass(compass::onMessage);
         mqtt_link::begin(config);
         mqttStarted = true;
     }

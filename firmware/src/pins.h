@@ -41,6 +41,22 @@ constexpr int PDM_DATA = 11;
 constexpr int LED_RING = 18;  // SK6812, 8 leds, through RMT
 constexpr int LED_RING_COUNT = 8;
 
+// Compass needle on the ring (lib/compass, compass_ring::Layout): where led 0 points, in degrees clockwise from
+// +x of the compass board (seen from above, z up), and whether the led numbers run clockwise. Starting values:
+// they are set at the hardware stop of sprint 5b (compare with the compass of a phone) and flashed over OTA.
+constexpr float RING_LED0_DEG = 0.0f;
+constexpr bool RING_CLOCKWISE = true;
+
+// Axes of the compass (LIS3MDL) against the accelerometer (LSM6DS3TR-C) on the Adafruit board ADA-5543: they are
+// the same, so no conversion (sign per axis, 1 = as read). Source: the board file of Adafruit
+// (github.com/adafruit/Adafruit-LSM6DS3TR-C-LIS3MDL-PCB, rev A) has one X/Y/Z legend on the silkscreen for both
+// chips, the LIS3MDL placed at R180 and the LSM6DS3TR-C at R0 to line up their datasheet axes; Adafruit_AHRS
+// (examples/calibrated_orientation/LSM6DS_LIS3MDL.h) uses both sensors without remapping. Check at the hardware
+// stop: tilting 20 degrees must keep the needle on north.
+constexpr float MAG_SIGN_X = 1.0f;
+constexpr float MAG_SIGN_Y = 1.0f;
+constexpr float MAG_SIGN_Z = 1.0f;
+
 constexpr int KEYPAD_ADC = 10;  // ADC1_CH9 (ADC1 works next to wifi), resistor ladder with 10 kOhm pull-up
 constexpr int BUTTON = 3;       // thumb button to GND, internal pull-up, active low
 
