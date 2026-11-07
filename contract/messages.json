@@ -65,7 +65,7 @@
     "gps_sats": "aantal gebruikte satellieten, gps (nooit de positie: privacy)",
     "steps": "stappen sinds het opstarten, imu (stappenteller in de chip)",
     "accel_g": "grootte van de versnelling in g, imu",
-    "heading_deg": "koers 0–360 ten opzichte van het geografische noorden, compass (gekalibreerd met calibrate_compass, kantelcorrectie met de imu, afwijking +2,5°)",
+    "heading_deg": "koers 0–360 ten opzichte van het geografische noorden, compass (gekalibreerd met calibrate_compass, kantelcorrectie met de imu, afwijking +2,5°); na align_ring de richting van led 0 van de ring, anders die van +x van het kompasbordje",
     "mic_db": "geluidsniveau in dBFS (0 = maximaal), microphone",
     "keypad_key": "0 = geen, 1–4 = ingedrukte knop, keypad",
     "keypad_mv": "spanning op de keypad-pin in mV, keypad",
@@ -123,6 +123,10 @@
     "calibrate_compass": {
       "description": "Kalibreert het kompas: draai de communicator seconds lang in rondjes en achtjes, de ring toont de voortgang. Ack direct; het resultaat komt als logregel en in detail van compass. Te weinig spreiding: de kalibratie wordt verworpen en de oude blijft",
       "args": { "seconds": { "type": "int", "min": 10, "max": 60, "default": 20 } }
+    },
+    "align_ring": {
+      "description": "Lijnt de led-ring uit op het kompas, in stappen: start laat led 0 branden (hooguit 120 s, daarna vanzelf geannuleerd); houd de communicator rechtop met led 0 naar het noorden en stuur confirm (as van de koker = omhoog, led 0 = noorden, bewaard in NVS); cancel stopt zonder iets te bewaren. confirm of cancel zonder start geeft invalid_args, geen kompas sensor_unavailable. detail van compass: niet gekalibreerd / gekalibreerd, niet uitgelijnd / gekalibreerd en uitgelijnd / uitgelijnd, niet gekalibreerd",
+      "args": { "step": { "type": "string", "enum": ["start", "confirm", "cancel"] } }
     }
   },
   "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable", "not_found"]

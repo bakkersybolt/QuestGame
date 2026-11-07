@@ -1,5 +1,6 @@
 // Native tests of the contract code: `pio test -e native` (runs on the laptop, no ESP32 needed).
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -271,6 +272,24 @@ static void test_parse_calibrate_compass() {
     TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooLong, strlen(tooLong), cmd));
 }
 
+static void test_parse_align_ring() {
+    Command cmd;
+    const char* steps[] = {ALIGN_RING_STEP_START, ALIGN_RING_STEP_CONFIRM, ALIGN_RING_STEP_CANCEL};
+    for (const char* step : steps) {
+        char json[96];
+        snprintf(json, sizeof(json), "{\"v\":1,\"id\":\"a1\",\"name\":\"align_ring\",\"args\":{\"step\":\"%s\"}}", step);
+        TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(json, strlen(json), cmd));
+        TEST_ASSERT_EQUAL_STRING(step, cmd.alignStep);
+    }
+    const char* missing = "{\"v\":1,\"id\":\"a2\",\"name\":\"align_ring\",\"args\":{}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(missing, strlen(missing), cmd));
+    TEST_ASSERT_EQUAL_STRING("a2", cmd.id);
+    const char* unknown = "{\"v\":1,\"id\":\"a3\",\"name\":\"align_ring\",\"args\":{\"step\":\"stop\"}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(unknown, strlen(unknown), cmd));
+    const char* tooLong = "{\"v\":1,\"id\":\"a4\",\"name\":\"align_ring\",\"args\":{\"step\":\"confirmed\"}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooLong, strlen(tooLong), cmd));
+}
+
 static void test_build_diag_and_log_component() {
     char buf[512];
     const char* lines[] = {"$GPGSV,1,1,01,05,40,083,30*45"};
@@ -334,6 +353,7 @@ int main() {
     RUN_TEST(test_parse_mode);
     RUN_TEST(test_parse_compass);
     RUN_TEST(test_parse_calibrate_compass);
+    RUN_TEST(test_parse_align_ring);
     RUN_TEST(test_build_diag_and_log_component);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);

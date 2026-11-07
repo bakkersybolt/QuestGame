@@ -167,6 +167,13 @@ CALIBRATE_COMPASS_SECONDS_MIN = 10
 CALIBRATE_COMPASS_SECONDS_MAX = 60
 CALIBRATE_COMPASS_SECONDS_DEFAULT = 20
 
+CMD_ALIGN_RING = "align_ring"
+# Steps of align_ring: start lights led 0, confirm stores the alignment, cancel stops without storing
+ALIGN_RING_STEP_START = "start"
+ALIGN_RING_STEP_CONFIRM = "confirm"
+ALIGN_RING_STEP_CANCEL = "cancel"
+ALIGN_RING_STEPS = (ALIGN_RING_STEP_START, ALIGN_RING_STEP_CONFIRM, ALIGN_RING_STEP_CANCEL)
+
 ERROR_UNKNOWN_COMMAND = "unknown_command"
 ERROR_INVALID_ARGS = "invalid_args"
 ERROR_UNSUPPORTED_VERSION = "unsupported_version"
@@ -363,6 +370,10 @@ class CalibrateCompassArgs(BaseModel):
     )
 
 
+class AlignRingArgs(BaseModel):
+    step: Literal["start", "confirm", "cancel"]
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
@@ -374,4 +385,5 @@ COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_DIAG: DiagArgs,
     CMD_PLAY_PHRASE: PlayPhraseArgs,
     CMD_CALIBRATE_COMPASS: CalibrateCompassArgs,
+    CMD_ALIGN_RING: AlignRingArgs,
 }

@@ -252,3 +252,18 @@ def test_calibrate_compass_args():
     for seconds in (9, 61):
         with pytest.raises(ValidationError):
             contract.CalibrateCompassArgs.model_validate({"seconds": seconds})
+
+
+def test_align_ring_args():
+    spec = SPEC["commands"]["align_ring"]["args"]["step"]
+    assert spec["enum"] == list(contract.ALIGN_RING_STEPS)
+    assert contract.AlignRingArgs.model_json_schema()["properties"]["step"]["enum"] == list(
+        contract.ALIGN_RING_STEPS
+    )
+    firmware_steps = [v for k, v in FW.items() if k.startswith("ALIGN_RING_STEP_")]
+    assert firmware_steps == list(contract.ALIGN_RING_STEPS), "firmware ALIGN_RING_STEP_*"
+    for step in contract.ALIGN_RING_STEPS:
+        assert contract.AlignRingArgs.model_validate({"step": step}).step == step
+    for args in ({}, {"step": "stop"}, {"step": 1}):
+        with pytest.raises(ValidationError):
+            contract.AlignRingArgs.model_validate(args)

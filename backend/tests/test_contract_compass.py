@@ -116,3 +116,36 @@ async def test_stop_is_204(client, db):
     _, _, place = await make_linked_player_with_place(db)
     assert (await client.post(TEST_QUEST, json={"place_id": place.id})).status_code == 201
     assert (await client.delete(TEST_QUEST)).status_code == 204
+
+
+# --- command align_ring (through POST /devices/{id}/commands) ---
+
+
+@pytest.mark.parametrize("step", ["start", "confirm", "cancel"])
+async def test_align_ring_command_is_sent(client, db, iot, step):
+    await make_device(db)
+    response = await client.post(
+        "/api/v1/devices/comm-1/commands", json={"name": "align_ring", "args": {"step": step}}
+    )
+    assert response.status_code == 202, response.text
+    assert response.json()["args"] == {"step": step}
+    assert iot.broker.commands[-1][1].name == "align_ring"
+    assert iot.broker.commands[-1][1].args == {"step": step}
+
+
+@pytest.mark.parametrize("args", [{}, {"step": "stop"}, {"step": 1}])
+async def test_align_ring_with_a_wrong_step_is_422(client, db, iot, args):
+    await make_device(db)
+    response = await client.post("/api/v1/devices/comm-1/commands", json={"name": "align_ring", "args": args})
+    assert response.status_code == 422
+
+
+async def test_align_ring_by_the_player_is_403(player_client, db, iot):
+    await make_device(db)
+    body = {"name": "align_ring", "args": {"step": "start"}}
+    assert (await player_client.post("/api/v1/devices/comm-1/commands", json=body)).status_code == 403
+
+
+async def test_contract_lists_align_ring(client):
+    schema = (await client.get("/api/v1/contract")).json()["commands"]["align_ring"]
+    assert schema["properties"]["step"]["enum"] == ["start", "confirm", "cancel"]

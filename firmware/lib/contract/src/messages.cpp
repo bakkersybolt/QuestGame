@@ -312,6 +312,15 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
         out.calibrateSeconds = seconds;
         return ParseResult::Ok;
     }
+    if (strcmp(out.name, CMD_ALIGN_RING) == 0) {
+        const char* step = args["step"] | "";
+        if (strcmp(step, ALIGN_RING_STEP_START) != 0 && strcmp(step, ALIGN_RING_STEP_CONFIRM) != 0 &&
+            strcmp(step, ALIGN_RING_STEP_CANCEL) != 0) {
+            return ParseResult::InvalidArgs;
+        }
+        copyString(out.alignStep, sizeof(out.alignStep), step);
+        return ParseResult::Ok;
+    }
     return ParseResult::UnknownCommand;
 }
 

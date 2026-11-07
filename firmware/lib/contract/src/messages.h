@@ -73,6 +73,7 @@ struct Command {
     int diagSeconds;         // diag (0 = stop)
     char phrase[32];         // play_phrase: one of the PHRASE_* keys
     int calibrateSeconds;    // calibrate_compass
+    char alignStep[8];       // align_ring: one of the ALIGN_RING_STEP_*
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };

@@ -121,6 +121,12 @@ constexpr int CALIBRATE_COMPASS_SECONDS_MIN = 10;
 constexpr int CALIBRATE_COMPASS_SECONDS_MAX = 60;
 constexpr int CALIBRATE_COMPASS_SECONDS_DEFAULT = 20;
 
+constexpr const char* CMD_ALIGN_RING = "align_ring";
+// Steps of align_ring, in the order of the contract
+constexpr const char* ALIGN_RING_STEP_START = "start";      // led 0 lights up (the firmware cancels after 120 s)
+constexpr const char* ALIGN_RING_STEP_CONFIRM = "confirm";  // stores the alignment
+constexpr const char* ALIGN_RING_STEP_CANCEL = "cancel";    // stops without storing
+
 // Error codes in an ack
 constexpr const char* ERROR_UNKNOWN_COMMAND = "unknown_command";
 constexpr const char* ERROR_INVALID_ARGS = "invalid_args";
