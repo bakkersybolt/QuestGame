@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding]
 code:
   - backend/app/
-bijgewerkt: sprint-4
+bijgewerkt: sprint-5
 ---
 
 # Beheer
@@ -22,7 +22,10 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Database leegmaken (ontwikkeling) | `docker compose down -v` (verwijdert alle gegevens) | ontwikkelaar |
 | Firmware op een ESP32 zetten | `appcreator flash` (`--env prod` voor productie, `--port /dev/cu.usbmodem…` als hij de verkeerde poort kiest) | ontwikkelaar |
 | Firmware bijwerken via wifi (OTA) | Zie [Firmware bijwerken via OTA](#firmware-bijwerken-via-ota) | ontwikkelaar |
-| Apparaat instellen of opnieuw instellen | `backend/.venv/bin/python tools/provision_device.py --name "<naam>"` of `--device-id <id>` | ontwikkelaar |
+| Apparaat instellen of opnieuw instellen | `backend/.venv/bin/python tools/provision_device.py --name "<naam>"` of `--device-id <id>`; met `--code 3751` zet het script daarna ook de code om mee in te loggen (een code die al bij een ander apparaat hoort, stopt het script vóór het instellen) | ontwikkelaar |
+| Code van een communicator kiezen of wissen | #9 Apparaten, blok Koppeling, of `PUT /api/v1/devices/<id>/login-code` met `{"login_code": "3751"}` (`null` wist). Precies 4 cijfers, uniek over apparaten | beheerder |
+| Communicator ontkoppelen | #9 Apparaten, of `POST /api/v1/devices/<id>/unlink`: de kop gaat op `unlinked`; de code en de gegevens van de speler blijven | beheerder |
+| Onboarding opnieuw starten | #8 Instellingen, of `POST /api/v1/player/reset-onboarding`: wachters, meters, berichten en opdrachten weg, energie 5, communicator ontkoppeld; de code blijft. Zie [Onboarding](onderdelen/onboarding.md) | beheerder |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
 | Apparaat terug naar fabrieksinstellingen | `{"factory_reset":true}` in de seriële monitor | ontwikkelaar |
 | Broker leegmaken (ontwikkeling) | `docker compose down -v`: alle accounts van apparaten zijn weg; stel ze opnieuw in | ontwikkelaar |
@@ -76,6 +79,9 @@ Is de opstartreden daarna **Teruggezet na mislukte update** (`ota_rollback`), da
 | Backend start niet: "APP_PASSWORD is leeg terwijl DEBUG uit staat" | Zet `APP_PASSWORD` (productie: in `APP_SECRETS`), of lokaal `DEBUG=true` |
 | Tools geven "Inloggen mislukt" | `APP_PASSWORD` in de omgeving of `backend/.env` is anders dan dat van de draaiende backend |
 | "Te veel pogingen, wacht een minuut" bij het goede wachtwoord | De inlogrem staat aan: wacht een minuut, of herstart de backend |
+| Speler ziet "Wacht even en probeer het opnieuw" | 10 foute codes binnen een minuut voor díe communicator (andere communicators werken gewoon): wacht een minuut, of herstart de backend |
+| Speler: "Deze communicator kennen we niet" | De QR-link wijst naar een `device_id` die niet bestaat: controleer de link (`/c/<device_id>`) op #9 |
+| Code klopt maar de vakjes schudden | De communicator heeft nog geen code: kies er een op #9 |
 | "De kaart kon niet worden opgehaald" of het voorstel duurt lang | Overpass is druk (24–37 s is normaal, de backend wacht 60 s). Probeer het later opnieuw; zie [OpenStreetMap](onderdelen/openstreetmap.md) |
 | "Het adres kon niet worden gezocht" | Nominatim faalt of is te traag (10 s). Probeer het later opnieuw; de grens kun je ook zonder zoeken tekenen |
 | OTA-upload: "geen OTA_HOST" of "geen OTA_PASSWORD" | Zet ze in de `.env` in de projectroot |
