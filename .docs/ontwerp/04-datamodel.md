@@ -17,6 +17,12 @@ Voor de onboarding (besluit 2026-11-07) krijgt `devices` er drie velden bij:
 | player_id | FK → players | nee | Gezet bij de eerste geslaagde inlog met de code; leeg = nog niet gekoppeld |
 | mode | string(16) | ja | De laatst gestuurde toestand voor de kop: `unlinked` (standaard), `low_energy` of `connected`; gaat retained naar het topic `mode` |
 
+Voor het kompas (sprint 5b, migratie `0007_compass`):
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| compass_mode | string(8) | ja | `off`, `north` of `quest` (standaard). De backend rekent `quest` om naar `target` (plek van de open `go_to_place`-quest) of `off`, en publiceert dat retained op het topic `compass`. `DeviceRead.compass` geeft `{mode, target}` met `target` = `{quest_id, place_id, place_name, radius_m}` of `null`; geen coördinaten |
+
 `latency_ms` van een commando wordt berekend (`acked_at - created_at`) en niet opgeslagen. Live data (topic `live`) komt niet in de database. Verder blijven de tabellen zoals ze zijn.
 
 ## play_areas
@@ -165,16 +171,16 @@ Een opdracht. Los van hoofdstukken: de eerste opdracht komt van de communicator 
 | :--- | :--- | :--- | :--- |
 | player_id | FK → players | ja | |
 | chapter_id | FK → chapters | nee | Gevuld als Claude de opdracht in een hoofdstuk gaf; uniek als gevuld |
-| source | string(16) | ja | `onboarding`, `chapter` of `follow_up` |
+| source | string(16) | ja | `onboarding`, `chapter`, `follow_up` of `test` (testopdracht van de beheerder op #9, sprint 5b) |
 | parent_quest_id | FK → quests | nee | Bij een vervolgopdracht: de opdracht die deels gehaald werd |
 | quest_type | string(32) | ja | Een sleutel uit de questcatalogus (in de code) |
 | params | JSON | ja | Gecontroleerd tegen het schema van het type, bijv. `{"runs": 3, "seconds": 20}` |
 | place_id | FK → places | nee | Plek waar de quest (deels) speelt |
 | instruction | text | ja | De opdracht in woorden voor de speler |
 | energy_reward | int | ja | Energie bij helemaal gehaald; bij deels gehaald naar rato. De eerste opdracht: 30 (van 5% naar 35%) |
-| status | string(16) | ja | `open` (standaard), `completed` of `partial` |
+| status | string(16) | ja | `open` (standaard), `completed`, `partial` of `cancelled` |
 
-Statussen en overgangen: `open` → `completed` (alles gehaald) of `partial` (deels: de energie naar rato telt, en de backend maakt meteen een vervolgopdracht met `source` `follow_up` voor wat ontbrak). Een opdracht gaat nooit terug naar `open`. Er staat hooguit één opdracht tegelijk op `open`. De status `sent` en `command_id` vervallen: de communicator kent de opdracht niet.
+Statussen en overgangen: `open` → `completed` (alles gehaald) of `partial` (deels: de energie naar rato telt, en de backend maakt meteen een vervolgopdracht met `source` `follow_up` voor wat ontbrak). `open` → `cancelled` (sprint 5b): afgebroken door een nieuwe testopdracht, of de testopdracht wordt gestopt; telt niet mee voor energie. Een opdracht gaat nooit terug naar `open`. Er staat hooguit één opdracht tegelijk op `open`. De status `sent` en `command_id` vervallen: de communicator kent de opdracht niet.
 
 ## log_sessions
 
@@ -245,6 +251,7 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 | `run_intervals` | `runs` 1–5, `seconds` 10–60 | `activity` = `run` |
 | `stand_still` | `seconds` 10–120, optioneel `place_id` | `activity` = `still` (de plek pas na de PoC met GPS) |
 | `be_outside` | `minutes` 5–60 | buiten-score |
+| `go_to_place` | `place_id` verplicht, `radius_m` 5–30 (standaard 10) | GPS op de communicator: binnen `radius_m` van de plek (beoordelen volgt in sprint 6). Instructie "Ga naar {plek}. Volg het licht van je communicator.", beloning 10 |
 
 ## Relaties
 

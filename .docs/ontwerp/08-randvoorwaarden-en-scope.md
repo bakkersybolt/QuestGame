@@ -26,6 +26,9 @@ Eén speler, één communicator die continu logt zolang hij aanstaat (herzien 20
 - **Uploads** staan alleen onder `/data` (`UPLOAD_DIR`), zodat ze een deploy overleven en in de back-up zitten.
 - **Naar Open-Meteo** gaat alleen het middelpunt van het speelveld, afgerond op twee decimalen (± 1 km).
 - **GPS:** de controller logt in de PoC geen posities, alleen het aantal satellieten. Er ligt dus geen looproute van het kind op de server.
+  - **Kompas (sprint 5b):** de communicator leest zijn positie alleen in het geheugen om peiling en afstand naar het doel te berekenen. De positie wordt nooit verstuurd, gelogd (ook niet met `LOG_DEBUG`) of bewaard (niet in NVS of flash) en verloopt na 15 s.
+  - **Afstand en peiling naar het doel gaan wel naar de app** (`target_distance_m`, `target_bearing_deg`, alleen in de stand `target` met een GPS-fix, in de telemetrie). Bewuste keuze van de gebruiker (2026-11-07): handig bij het testen, en geaccepteerd dat dat ongeveer verraadt waar het kind is ten opzichte van een bekende plek.
+  - Naar de communicator gaan de coördinaten van de doelplek (retained op `compass`); dat is een plek van het speelveld, geen positie van het kind.
 - Beheer staat achter het wachtwoord; de speler komt met de code van 4 cijfers alleen bij het controlescherm en de kaart, zonder adres of coördinaten (zie `05-api-en-toegang.md`). De code zelf staat leesbaar in de database. De back-ups staan op de eigen server.
 
 ## Hosting
@@ -35,7 +38,7 @@ Productie op de hobbyserver (<https://aaronbakker.nl>), uitgerold via GitHub Act
 ## Buiten scope voor de eerste versie
 
 1. **Het slot op het spel.** In de PoC kan de speler altijd verder als de quest is gehaald; het afsluiten van de game zelf komt later.
-2. **GPS-grensbewaking** met een waarschuwingszone en het rode lampje (de cirkel met straal en marge ligt sinds speelveld 2.0 wel klaar in de backend en in `playfield.json`), en quests als "ren van A naar B" (en `stand_still` op een bepaalde plek).
+2. **GPS-grensbewaking** met een waarschuwingszone en het rode lampje (de cirkel met straal en marge ligt sinds speelveld 2.0 wel klaar in de backend en in `playfield.json`), en quests als "ren van A naar B" (en `stand_still` op een bepaalde plek). Sprint 5b bouwde wel het kompas naar een plek (`go_to_place`); beoordelen of het kind er was volgt in sprint 6.
 3. **De camera en fotoquests.**
 4. **Het verhaalgeheugen:** Claude verwerkt eerdere resultaten nog niet in het vervolg.
 5. **Meerdere spelers**, accounts en rollen.

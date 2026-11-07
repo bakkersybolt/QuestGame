@@ -19,7 +19,7 @@ De onderdelen zijn gekozen; de bron met aansluitingen, stroom, maten en prijzen 
 | Temperatuur/vocht | Adafruit SHT41 | I2C | Buiten-score, vergeleken met het echte weer |
 | Batterijmeter | Adafruit MAX17048 | I2C | `battery_pct` |
 | Wifi-signaal thuis | ingebouwd (RSSI) | | Buiten-score |
-| Led | SK6812-ring in de kop (en de ingebouwde led, pin 21, voor ontwikkelen) | GPIO | De kop vertelt het verhaal: niet gekoppeld (rood), energie laag (grijs met goud), contact (lavendel); ook bijwerken en geheugen vol |
+| Led | SK6812-ring in de kop (en de ingebouwde led, pin 21, voor ontwikkelen) | GPIO | De kop vertelt het verhaal: niet gekoppeld (rood), energie laag (grijs met goud), contact (lavendel); ook bijwerken en geheugen vol. Werkt ook als kompasnaald (sprint 5b) |
 | Speaker | MAX98357 (I2S) met een speaker van 8 Ω | I2S | De computerstem: vaste zinnen als WAV in LittleFS |
 | Knop | duimknop (zie ook `.docs/open-vragen/knop-op-controller.md`) | GPIO | Nog geen functie in de PoC; vrij voor later (bijv. een bericht opnieuw afspelen). Een rondje start niet met de knop |
 
@@ -59,6 +59,23 @@ Een **eenmalige gebeurtenis** zoals het eerste contact (de kop flitst een paar k
 - **Stem:** vaste zinnen als WAV (mono, 16 kHz, 16 bit; ± 32 kB per seconde) in LittleFS (± 3,9 MB). De zinnen worden één keer op de laptop gemaakt (tekst-naar-spraak, robotachtig bewerkt) en met een upload van het bestandssysteem op de communicator gezet (USB of OTA). De lijst zinnen staat in het contract; een ontbrekend bestand geeft een korte piep en een logregel.
 - **Volume:** vast in de PoC.
 
+### Het kompas op de ring (sprint 5b)
+
+De led-ring werkt als kompasnaald. De backend publiceert de stand **retained** op het topic `compass` (QoS 1); de communicator bewaart het laatste bericht in NVS, zodat de ring buiten zonder wifi blijft wijzen.
+
+| Bericht | Ring |
+| :--- | :--- |
+| `{"v":1,"mode":"off"}` | Geen kompas: de kop |
+| `{"v":1,"mode":"north"}` | IJsblauw licht naar het geografische noorden; zonder koers zwak rondlopend ijsblauw |
+| `{"v":1,"mode":"target","lat_e6":…,"lon_e6":…,"radius_m":10}` | Goud licht naar het doel; binnen `radius_m` (5–30) pulseert de hele ring groen; zonder GPS-fix zwak rondlopend goud |
+
+- **Wie bepaalt het doel:** de backend rekent `devices.compass_mode` om: `north` blijft `north`, `quest` wordt `target` met de plek van de open `go_to_place`-quest van de speler, anders `off`. Coördinaten gaan als gehele micrograden (het contract kent geen float).
+- **Opnieuw gepubliceerd** bij een andere stand, een testopdracht geven of stoppen, een verplaatste of verwijderde plek van de open quest, koppelen, ontkoppelen en reset (dan `off`), een nieuw apparaat en na elke verbinding van de backend met de broker.
+- **Koers:** kantelcorrectie met de versnellingsmeter en +2,5° afwijking (NL, 2026) voor het geografische noorden. De richting valt meestal tussen twee leds; de helderheid wordt over die twee verdeeld (8 leds = 45°). De oriëntatie van de ring staat als constanten in `firmware/src/pins.h`.
+- **GPS:** een fix telt vanaf 4 gebruikte satellieten; de positie wordt alleen in het geheugen gebruikt en verloopt na 15 s (privacy: zie [08](08-randvoorwaarden-en-scope.md)).
+- **Kalibratie:** commando `calibrate_compass` (`seconds` 10–60, standaard 20): rondjes en achtjes draaien, de ring toont de voortgang. Daarna gaan offset en schaal per as naar NVS. Te weinig spreiding (minder dan 10 metingen, < 30 µT op een as of een verhouding tussen de assen > 2,5) → verworpen, de oude kalibratie blijft. Het onderdeel `compass` meldt "gekalibreerd" of "niet gekalibreerd".
+- **Voorrang op de ring:** ringtest/satelliettest > kalibratie > `unlinked` (rood knipperen) > kompas > kop.
+
 ### Wat er in het log komt
 
 | Meting | Sleutel (voorlopig) | Eenheid | Hoe vaak |
@@ -67,6 +84,8 @@ Een **eenmalige gebeurtenis** zoals het eerste contact (de kop flitst een paar k
 | Stappen | `steps` | aantal sinds de vorige regel (stappenteller van de IMU) | 1× per seconde |
 | Licht / UV | `lux`, `uv_index` | lux, index | elke 10 s |
 | GPS-satellieten | `gps_sats` | aantal | elke 10 s |
+| Koers (gekalibreerd, met kantelcorrectie) | `heading_deg` | 0–360° t.o.v. het geografische noorden | in de telemetrie en de live-stream |
+| Afstand en peiling naar het doel | `target_distance_m`, `target_bearing_deg` | m, 0–360° | alleen in stand `target` met een GPS-fix; telemetrie en live-stream |
 | Temperatuur | `temp_c` | °C | elke 10 s |
 | Vochtigheid | `humidity` | % | elke 10 s |
 | Wifi-signaal thuis | `wifi_rssi` | dBm (leeg als het netwerk niet zichtbaar is) | elke 10 s |
@@ -89,6 +108,7 @@ Voor beheer en ontwikkeling (sprint 4):
 | `blink` | `times`: 1–20 | Laat de led knipperen | ack direct |
 | `ping` | geen | Niets; de backend meet de vertraging (`latency_ms` = ack − verzonden) | ack direct |
 | `live` | `seconds`: 0–300, standaard 60 (`0` stopt); `rate_hz`: 1–10, standaard 5 | Stuurt heap, PSRAM, RSSI en chiptemperatuur op het topic `live` (QoS 0, niet retained, niet opgeslagen); stopt vanzelf, en bij verlies van de broker | ack direct; `busy` tijdens een OTA-update |
+| `calibrate_compass` | `seconds`: 10–60, standaard 20 | Kalibreert het kompas in stappen (sprint 5b) | ack `ok` = gestart, `sensor_unavailable` zonder kompas; het resultaat als logregel en in het onderdeel `compass` |
 
 | Topic | Richting | Wat |
 | :--- | :--- | :--- |
@@ -98,6 +118,7 @@ Voor beheer en ontwikkeling (sprint 4):
 | `log`, `ack` | apparaat → backend | Logregels en bevestigingen van commando's |
 | `cmd` | backend → apparaat | Commando's |
 | `mode` | backend → apparaat (retained) | De toestand van de communicator (`unlinked`, `low_energy`, `connected`) |
+| `compass` | backend → apparaat (retained) | De stand van het kompas (`off`, `north`, `target` met doel en straal) |
 
 ### Wat het apparaat zelf beslist
 
@@ -138,6 +159,7 @@ De precieze vorm (topic, velden) bepaalt de skill `device-koppeling` per plak. H
 | `play_phrase` met de lijst zinnen; `signal` | commando's | volgt (onboarding) |
 | Bevestiging van een logstuk door de backend | bericht, backend naar apparaat | volgt |
 | Topic `components` (stand per onderdeel); sensorsleutels in de telemetrie (`temp_c`, `humidity`, `battery_pct`, `battery_v`, `gps_sats`, `steps`, `accel_g`, `heading_deg`, `mic_db`, `keypad_key`, `keypad_mv`, `button_pressed`); `test_led_ring`, `test_speaker`; `sensor_unavailable` | topic + metingen + commando's | 22 (gebouwd, 2026-11-03) |
+| Topic `compass` (retained); `calibrate_compass`; metingen `target_distance_m`, `target_bearing_deg`; `heading_deg` gekalibreerd | topic + commando + metingen | 30 en 31 (gebouwd, sprint 5b) |
 | `battery_pct` in het log van een rondje | meting | volgt |
 | ~~`start_quest`~~ | vervalt (de opdracht bestaat alleen in de backend) | — |
 | `record_raw` met ruwe IMU-data | commando + bericht | volgt |
