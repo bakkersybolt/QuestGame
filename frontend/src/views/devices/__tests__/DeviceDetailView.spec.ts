@@ -288,6 +288,20 @@ describe('DeviceDetailView', () => {
     wrapper.unmount()
   })
 
+  it('shows the block Koppeling and takes over a new code', async () => {
+    mockGets()
+    api.put.mockResolvedValue({ data: { ...DEVICE, login_code: '4821', player_id: null, mode: 'unlinked' } })
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.get('[data-testid=link-no-code]').text()).toBe('Kies een code; zet hem onder de schroefdop')
+    await wrapper.get('[data-testid=link-code-input]').setValue('4821')
+    await wrapper.get('[data-testid=link-code-form]').trigger('submit')
+    await settle()
+    expect(api.put).toHaveBeenCalledWith('/devices/kas/login-code', { login_code: '4821' })
+    expect(wrapper.get('[data-testid=link-code]').text()).toBe('4821')
+    wrapper.unmount()
+  })
+
   it('disables the Live buttons while the device is offline', async () => {
     DEVICE = makeDevice({ device_id: 'kas', online: false })
     mockGets()
