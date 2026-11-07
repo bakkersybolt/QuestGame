@@ -2,15 +2,18 @@
 from an empty database and from a database that `create_all` made in sprint 1.
 
 The Postgres tests are skipped without `TEST_DATABASE_URL` (name with "test"; it is emptied):
-`TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@localhost:5434/questgame_<naam>_test`.
+`TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@localhost:5434/questgame_<naam>_test`,
+in the environment or in `backend/.env` (the environment wins), so the pre-commit hook runs them too.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from dotenv import dotenv_values
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -19,7 +22,19 @@ from sqlalchemy.pool import NullPool
 from app.db.base import Base
 from app.db.migrations import BASELINE, alembic_config, run_migrations
 
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+BACKEND_ENV = Path(__file__).resolve().parents[1] / ".env"
+
+
+def _test_database_url(env_file: Path = BACKEND_ENV) -> str:
+    """From the environment, else from backend/.env; "" when neither has it."""
+    if os.environ.get("TEST_DATABASE_URL"):
+        return os.environ["TEST_DATABASE_URL"]
+    if env_file.is_file():
+        return dotenv_values(env_file).get("TEST_DATABASE_URL") or ""
+    return ""
+
+
+TEST_DATABASE_URL = _test_database_url()
 
 needs_postgres = pytest.mark.skipif(
     "test" not in TEST_DATABASE_URL.rsplit("/", 1)[-1], reason="TEST_DATABASE_URL (with 'test') not set"
@@ -67,7 +82,7 @@ async def test_upgrade_from_empty_matches_the_models(engine):
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0005_device_components"
+    assert version == "0006_onboarding"
 
 
 @needs_postgres
@@ -83,6 +98,33 @@ async def test_upgrade_from_sprint1_create_all_keeps_the_data(engine):
     assert tuple(area) == (50, 10)
     assert tuple(place) == ("Eik", False, False)
     assert "yard_features" in tables
+
+
+def _device_before_onboarding(connection: Connection) -> None:
+    """A device as sprint 4 left it (migration 0005), before the onboarding columns."""
+    command.upgrade(alembic_config(connection), "0005_device_components")
+    connection.execute(text("INSERT INTO devices (device_id, name, online) VALUES ('kas', 'Kas', false)"))
+
+
+@needs_postgres
+async def test_upgrade_to_onboarding_keeps_devices_unlinked(engine):
+    async with engine.begin() as connection:
+        await connection.run_sync(_device_before_onboarding)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+        device = (await connection.execute(text("SELECT login_code, player_id, mode FROM devices"))).one()
+    assert tuple(device) == (None, None, "unlinked")
+
+
+def test_test_database_url_falls_back_to_backend_env(monkeypatch, tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("TEST_DATABASE_URL=postgresql+asyncpg://u:p@localhost:5434/questgame_x_test\n")
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
+    assert _test_database_url(env).endswith("/questgame_x_test")
+    assert _test_database_url(tmp_path / "missing.env") == ""
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5434/from_env_test")
+    assert _test_database_url(env).endswith("/from_env_test")
 
 
 @needs_postgres

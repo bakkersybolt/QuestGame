@@ -1,4 +1,5 @@
-"""Shared test scenarios: a play area, places and sample answers of Overpass and Nominatim.
+"""Shared test scenarios: a play area, places, sample answers of Overpass and Nominatim, and (sprint 5) the
+player, communicators and an onboarded player.
 
 Import from here, never from another test file. The samples keep the tests offline: Nominatim and Overpass are
 always mocked (e.g. with `httpx.MockTransport`).
@@ -7,14 +8,27 @@ always mocked (e.g. with `httpx.MockTransport`).
 import copy
 import json
 import math
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.device import Device, DeviceMode
+from app.models.guardian import Guardian, GuardianElement, GuardianStatus
+from app.models.message import Message, MessageKind
+from app.models.meter import WORKING_AT_START, Meter, MeterKey, MeterState
 from app.models.play_area import Place, PlayArea
+from app.models.player import START_COMM_ENERGY, Player
+from app.models.quest import Quest, QuestSource, QuestStatus
 from app.models.yard_feature import YardFeature
+from app.services.quest_catalog import (
+    ONBOARDING_QUEST_INSTRUCTION,
+    ONBOARDING_QUEST_PARAMS,
+    ONBOARDING_QUEST_REWARD,
+    ONBOARDING_QUEST_TYPE,
+)
 
 # A square of about 200 x 200 m in the center of Utrecht, as a GeoJSON Polygon ([lon, lat], closed ring)
 SQUARE_UTRECHT: dict[str, Any] = {
@@ -272,3 +286,90 @@ def live_payload(**overrides: Any) -> bytes:
         **overrides,
     }
     return json.dumps(fields).encode()
+
+
+# --- Onboarding (sprint 5): player, communicator, linked state ---------------------------------------------
+
+# The texts of the first message of the communicator itself (Besluiten, "Koppelen", sprint 5 build plan)
+ENERGY_LOW_TEXT = "Communicatie-energie laag! Laad op door buiten te rennen."
+ENERGY_LOW_TEMPLATE = "onboarding_energy_low"
+LINKED_AT = datetime(2026, 11, 7, 15, 0, tzinfo=UTC)
+
+
+async def make_player(db: AsyncSession, **overrides: Any) -> Player:
+    """The player as `ensure_player` makes it (name "Speler", energy 5, not onboarded); override any field."""
+    player = Player(**{"name": "Speler", "comm_energy": START_COMM_ENERGY, **overrides})
+    db.add(player)
+    await db.commit()
+    await db.refresh(player)
+    return player
+
+
+async def make_device(db: AsyncSession, device_id: str = "comm-1", **overrides: Any) -> Device:
+    """A communicator without code, not linked (`mode` unlinked); e.g. `login_code="3751"`, `online=True`."""
+    fields: dict[str, Any] = {
+        "name": "Communicator",
+        "online": False,
+        "mode": DeviceMode.UNLINKED,
+        **overrides,
+    }
+    device = Device(device_id=device_id, **fields)
+    db.add(device)
+    await db.commit()
+    await db.refresh(device)
+    return device
+
+
+async def make_linked_player(
+    db: AsyncSession,
+    player: Player | None = None,
+    device: Device | None = None,
+    buddy: GuardianElement = GuardianElement.WIND,
+) -> tuple[Player, Device]:
+    """The state right after the first player login (stroom D, step 3), written directly (independent of
+    `link_device`): four offline guardians, nine meters (battery, movement and connection working), the open
+    first quest, the message "Communicatie-energie laag!" and the communicator (code 3751) on low_energy."""
+    player = player or await make_player(db)
+    device = device or await make_device(db, login_code="3751", online=True, last_seen_at=LINKED_AT)
+    player.onboarded_at = LINKED_AT
+    player.buddy_element = buddy
+    player.comm_energy = START_COMM_ENERGY
+    device.player_id = player.id
+    device.mode = DeviceMode.LOW_ENERGY
+    db.add_all(
+        Guardian(player_id=player.id, element=element, status=GuardianStatus.OFFLINE)
+        for element in GuardianElement
+    )
+    db.add_all(
+        Meter(
+            player_id=player.id,
+            key=key,
+            state=MeterState.WORKING if key in WORKING_AT_START else MeterState.NEEDS_REPAIR,
+        )
+        for key in MeterKey
+    )
+    db.add(
+        Quest(
+            player_id=player.id,
+            source=QuestSource.ONBOARDING,
+            quest_type=ONBOARDING_QUEST_TYPE,
+            params=dict(ONBOARDING_QUEST_PARAMS),
+            instruction=ONBOARDING_QUEST_INSTRUCTION,
+            energy_reward=ONBOARDING_QUEST_REWARD,
+            status=QuestStatus.OPEN,
+        )
+    )
+    db.add(
+        Message(
+            player_id=player.id,
+            guardian_element=None,
+            kind=MessageKind.TEXT,
+            template_key=ENERGY_LOW_TEMPLATE,
+            text=ENERGY_LOW_TEXT,
+            clarity=100,
+        )
+    )
+    await db.commit()
+    await db.refresh(player)
+    await db.refresh(device)
+    return player, device

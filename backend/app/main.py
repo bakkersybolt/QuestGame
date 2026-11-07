@@ -10,6 +10,7 @@ from app.db.migrations import run_migrations
 from app.db.session import async_session_maker, engine
 from app.iot.service import iot_service
 from app.services.play_area_setup import check_auth_settings, ensure_play_area
+from app.services.player_setup import ensure_player
 
 # Messages of the app itself (broker connection, devices) next to the uvicorn logs
 logging.basicConfig(format="%(levelname)-9s %(name)s: %(message)s")
@@ -24,6 +25,7 @@ async def lifespan(app: FastAPI):
     await run_migrations()
     async with async_session_maker() as session:
         await ensure_play_area(session)
+        await ensure_player(session)
     # Connection to the MQTT broker (devices); reconnects by itself, the app also starts without broker
     if settings.MQTT_ENABLED:
         await iot_service.start()
