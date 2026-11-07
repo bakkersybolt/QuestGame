@@ -1,9 +1,9 @@
 ---
 title: Rondjes
 category: beheer
-keywords: [rondjes, buiten, log, renstukken, energie, communicator, tijd buiten]
+keywords: [rondjes, buiten, log, renstukken, energie, communicator, tijd buiten, apparaat]
 roles: []
-status: draft
+status: published
 updated: sprint-6-buiten-energie
 ---
 
@@ -14,10 +14,19 @@ Een rondje is een periode dat de speler met de communicator buiten was. De commu
 ## Zo doe je het
 
 1. Open het tandwiel **Beheer** en kies **Rondjes**.
-2. Je ziet de rondjes, het nieuwste bovenaan, met de tijd buiten, het aantal renstukken en het resultaat.
+2. Je ziet de rondjes, het nieuwste bovenaan, 20 per pagina. Blader met **Vorige** en **Volgende**.
 3. Klik op een rondje voor de details.
+4. Alleen de rondjes van één communicator? Open het apparaat onder **Apparaten** en klik op **Rondjes van dit apparaat**. Met **Alle rondjes** zie je weer alles.
+
+## Wat staat er in de tabel
+
+- **Duur:** van de eerste tot de laatste buitenminuut (minuten:seconden, boven een uur uren:minuten).
+- **Tijd buiten:** de minuten die als buiten telden, naar beneden afgerond.
+- **Renstukken:** hoe vaak de speler aan één stuk rende.
+- **Opdracht** en **Resultaat:** de opdracht die openstond en of die gehaald is: **Gehaald**, **Deels** (met het deel), **Niet gehaald** of **Geen opdracht**.
 
 ## Goed om te weten
 
-- Een rondje verschijnt pas als de communicator weer verbinding heeft.
-- Dit artikel is een concept; het wordt aangevuld als het scherm klaar is.
+- Een rondje verschijnt pas als de communicator weer verbinding heeft. De lijst werkt zichzelf bij.
+- **Stukken komen binnen**: het logboek komt nog binnen. **Wordt berekend**: alles is binnen, het resultaat volgt zo.
+- Nog niets te zien? Ga eerst naar buiten met de communicator.

@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
-import { streamUrl, useDeviceStream } from '@/composables/useDeviceStream'
+import { type DeviceStreamOptions, isOutingEvent, streamUrl, useDeviceStream } from '@/composables/useDeviceStream'
 import { setUnauthorizedHandler } from '@/services/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
 import type { DeviceEvent } from '@/types/device'
+import type { OutingEvent } from '@/types/outing'
 
 describe('streamUrl', () => {
   it('uses the page host and ws/wss', () => {
@@ -21,11 +22,11 @@ describe('useDeviceStream', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  function mountStream(onEvent: (event: DeviceEvent) => void) {
+  function mountStream(onEvent: (event: DeviceEvent) => void, options: DeviceStreamOptions = {}) {
     let state!: ReturnType<typeof useDeviceStream>
     const Comp = defineComponent({
       setup() {
-        state = useDeviceStream(onEvent)
+        state = useDeviceStream(onEvent, options)
         return () => h('div')
       },
     })
@@ -64,5 +65,44 @@ describe('useDeviceStream', () => {
     expect(unauthorized).toHaveBeenCalledTimes(1)
     wrapper.unmount()
     setUnauthorizedHandler(null)
+  })
+
+  it('sends outing events only to onOuting and drops unknown types', () => {
+    const events: DeviceEvent[] = []
+    const outings: OutingEvent[] = []
+    const { wrapper } = mountStream((e) => events.push(e), { onOuting: (e) => outings.push(e) })
+    const socket = FakeWebSocket.last
+    socket.open()
+    const outing: OutingEvent = { type: 'outing', outing_id: 5, status: 'receiving', chunks_received: 13 }
+    socket.onmessage?.({ data: JSON.stringify(outing) })
+    socket.onmessage?.({ data: JSON.stringify({ type: 'log_chunk', device_id: 'comm-1', seq: 3 }) })
+    socket.onmessage?.({ data: 'not json' })
+    expect(outings).toEqual([outing])
+    expect(events).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('tracks the socket status and calls onReconnect after a reconnect', () => {
+    const onReconnect = vi.fn()
+    const { wrapper, state } = mountStream(() => {}, { onReconnect })
+    expect(state.status.value).toBe('connecting')
+    FakeWebSocket.last.open()
+    expect(state.status.value).toBe('open')
+    expect(onReconnect).not.toHaveBeenCalled()
+    FakeWebSocket.last.close()
+    expect(state.status.value).toBe('closed')
+    vi.advanceTimersByTime(3000)
+    FakeWebSocket.last.open()
+    expect(onReconnect).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+})
+
+describe('isOutingEvent', () => {
+  it('accepts only complete outing events', () => {
+    expect(isOutingEvent({ type: 'outing', outing_id: 1, status: 'closed', chunks_received: 2 })).toBe(true)
+    expect(isOutingEvent({ type: 'outing', outing_id: 1, status: 'open', chunks_received: 2 })).toBe(false)
+    expect(isOutingEvent({ type: 'outing', outing_id: '1', status: 'closed', chunks_received: 2 })).toBe(false)
+    expect(isOutingEvent(null)).toBe(false)
   })
 })

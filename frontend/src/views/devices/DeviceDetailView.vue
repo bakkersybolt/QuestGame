@@ -301,7 +301,16 @@ onMounted(load)
             <template v-if="device.firmware"> · firmware {{ device.firmware }} ({{ device.board }})</template>
           </p>
         </div>
-        <DeviceStatusBadge :online="device.online" />
+        <div class="flex items-center gap-3">
+          <RouterLink
+            :to="{ name: 'outings', query: { device: device.device_id } }"
+            class="text-primary-ink text-sm font-semibold underline-offset-4 hover:underline"
+            data-testid="device-outings-link"
+          >
+            Rondjes van dit apparaat
+          </RouterLink>
+          <DeviceStatusBadge :online="device.online" />
+        </div>
       </header>
 
       <Alert v-if="!brokerConnected">

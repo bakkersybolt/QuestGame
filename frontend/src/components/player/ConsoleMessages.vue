@@ -1,8 +1,11 @@
 <script setup lang="ts">
 /**
  * "Berichten" on #2: newest first (the backend sends them that way), with ▒ for what did not come through
- * (`garbleMessage`, deterministic on the message id) and the caption "bericht half doorgekomen".
+ * (`garbleMessage`, deterministic on the message id) and the caption "bericht half doorgekomen". A video message
+ * (the call of the first contact) shows its text as is, with a camera icon.
  */
+import { VideoOff } from '@lucide/vue'
+
 import type { Console } from '@/types'
 
 import { garbleMessage, isGarbled, messageSender } from './consoleDisplay'
@@ -31,7 +34,15 @@ defineProps<{ messages: Console['messages']; guardians: Console['guardians'] }>(
         :data-testid="`message-${message.id}`"
         :data-read="message.read_at !== null"
       >
-        <p class="text-lg leading-relaxed font-bold">
+        <p
+          v-if="message.kind === 'video'"
+          class="text-muted-foreground flex items-center gap-2 text-lg leading-relaxed font-bold"
+          data-kind="video"
+        >
+          <VideoOff class="size-5 shrink-0" aria-hidden="true" />
+          {{ message.text }}
+        </p>
+        <p v-else class="text-lg leading-relaxed font-bold">
           <template v-for="(part, index) in garbleMessage(message.text, message.clarity, message.id)" :key="index">
             <span v-if="part.hidden" class="text-muted-foreground" aria-hidden="true">{{
               '▒'.repeat(part.text.length)
@@ -40,7 +51,10 @@ defineProps<{ messages: Console['messages']; guardians: Console['guardians'] }>(
           </template>
         </p>
         <p class="text-muted-foreground text-sm">
-          {{ messageSender(message, guardians) + (isGarbled(message) ? ' · bericht half doorgekomen' : '') }}
+          {{
+            messageSender(message, guardians) +
+            (message.kind === 'video' ? ' · beeldoproep' : isGarbled(message) ? ' · bericht half doorgekomen' : '')
+          }}
         </p>
       </li>
     </ol>
