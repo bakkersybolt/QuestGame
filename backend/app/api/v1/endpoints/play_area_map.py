@@ -15,6 +15,8 @@ from app.services.http import ExternalServiceError, HttpClient
 from app.services.play_area import NoBoundaryError
 
 router = APIRouter()
+# Also for the player (#11 Kaart): registered with require_auth instead of require_admin
+player_router = APIRouter()
 
 # Texts (error code table, sprint 2 build plan); the frontend shows its own texts from PLAY_AREA_MESSAGES
 NO_BOUNDARY = "Teken eerst je speelveld"
@@ -45,7 +47,7 @@ async def refresh_map(db: DbSession, http: HttpClient) -> MapRefreshResult:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, OVERPASS_FAILED) from exc
 
 
-@router.get(
+@player_router.get(
     "/map.svg",
     response_class=Response,
     summary="De game-map als SVG",

@@ -9,7 +9,7 @@ code:
   - backend/app/api/v1/router.py
   - frontend/src/stores/auth.ts
   - frontend/src/router/guard.ts
-bijgewerkt: sprint-1
+bijgewerkt: sprint-5
 ---
 
 # Inloggen en sessies
@@ -19,15 +19,15 @@ De app staat achter één wachtwoord (`APP_PASSWORD`), zonder accounts. Waarom: 
 ## Hoe het werkt
 
 1. `POST /api/v1/auth/login` vergelijkt het wachtwoord met `hmac.compare_digest` en zet bij succes het cookie (204).
-2. Elke router behalve `health` en `auth` hangt aan `Depends(require_auth)` (`api/v1/router.py`), ook `/contract`. Zonder geldig cookie: 401 "Log opnieuw in".
-3. `GET /auth/me` geeft nooit 401, maar `{authenticated, auth_enabled}`; de frontend beslist daarmee of het inlogscherm nodig is.
-4. De WebSocket `/devices/stream` controleert het cookie zelf (`websocket_authenticated`): hij accepteert eerst en sluit dan met code **4401**. Een weigering vóór `accept` zou in de browser als 1006 aankomen. `require_auth` laat WebSockets daarom door.
-5. De frontend: de guard (`router/guard.ts`) vraagt één keer `auth.check()` en stuurt naar `/inloggen?redirect=…`. Een 401 van de API (`services/api.ts`, `setUnauthorizedHandler`) of 4401 van de stream (`useDeviceStream`, verbindt dan niet opnieuw) roept `goToLogin` aan.
+2. Rollen (sprint 5): `admin` (wachtwoord) of `player` (code van de communicator, `POST /auth/player-login`). Beheerrouters hangen aan `require_admin` (speler: 403 "Dit mag alleen de beheerder"), spelerrouters aan `require_auth` met `PlayerId` (`api/deps.py`). Zonder geldig cookie: 401 "Log opnieuw in". Lokaal zonder wachtwoord ben je zonder cookie de beheerder.
+3. `GET /auth/me` geeft nooit 401, maar `{authenticated, auth_enabled, role}`; de frontend kiest daarmee de schermen.
+4. WebSockets controleren het cookie zelf: ze accepteren eerst en sluiten dan met **4401** (of **4403** voor een speler op `/devices/stream`). Een weigering vóór `accept` komt in de browser als 1006 aan.
+5. De frontend: de guard (`router/guard.ts`) laat een speler alleen `meta.player`-schermen zien en stuurt zonder sessie naar `/start` (spelerscherm) of `/inloggen?redirect=…`. Een 401 van de API of 4401 van een stream roept `goToLogin` aan.
 
 | Cookie | Waarde |
 | :--- | :--- |
 | Naam | `questgame_session` |
-| Inhoud | `<verloopmoment-unix>.<hmac-sha256-hex>` |
+| Inhoud | `<verloopmoment-unix>.<rol>.<player_id>.<hmac-sha256-hex>`; een oud cookie `<verloopmoment>.<hmac>` geldt als `admin` |
 | Sleutel | `sha256("questgame-session:" + APP_PASSWORD)`: geen extra geheim nodig |
 | Vlaggen | `httpOnly`, `SameSite=Lax`, `path=/`, `Max-Age` 30 dagen, `Secure` als `DEBUG` uit staat |
 

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 
-from app.api.deps import WS_UNAUTHORIZED, DbSession, websocket_authenticated
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, not_built, websocket_admin
 from app.core.config import settings
 from app.iot import contract, dynsec
 from app.iot.broker import BrokerUnavailable, DynsecError
@@ -23,6 +23,7 @@ from app.schemas.device import (
     DeviceCreated,
     DeviceCredentials,
     DeviceRead,
+    LoginCodeUpdate,
     MessageRead,
     TelemetryRead,
 )
@@ -81,11 +82,13 @@ async def get_contract():
 async def stream(websocket: WebSocket, iot: Iot) -> None:
     """Live events of all devices: telemetry, status, info, log and ack (see contract/messages.json).
 
-    Without a valid session cookie: accepted and closed at once with 4401 (the browser sees that code).
+    Without a valid session cookie: accepted and closed at once with 4401 (the browser sees that code); a
+    player gets 4403 (admin only).
     """
     await websocket.accept()
-    if not websocket_authenticated(websocket):
-        await websocket.close(code=WS_UNAUTHORIZED, reason="Log opnieuw in")
+    refused = websocket_admin(websocket)
+    if refused is not None:
+        await websocket.close(code=refused, reason=LOGIN_AGAIN if refused == WS_UNAUTHORIZED else ADMIN_ONLY)
         return
     async with iot.hub.subscribe() as queue:
         try:
@@ -145,6 +148,37 @@ async def delete_device(device_id: str, db: DbSession, iot: Iot):
     await db.delete(device)
     await db.commit()
     iot.journal.clear(device_id)
+
+
+CODE_IN_USE = "Deze code is al in gebruik"
+NOT_BUILT_A = {501: {"description": "Nog niet gebouwd (sprint 5, track A)"}}
+
+
+@router.put(
+    "/{device_id}/login-code",
+    response_model=DeviceRead,
+    summary="De code van 4 cijfers kiezen, wijzigen of wissen",
+    responses={
+        404: {"description": "Apparaat niet gevonden"},
+        409: {"description": f"{CODE_IN_USE} (bij een ander apparaat)"},
+        422: {"description": "Niet precies 4 cijfers"},
+        **NOT_BUILT_A,
+    },
+)
+async def set_login_code(device_id: str, payload: LoginCodeUpdate, db: DbSession) -> DeviceRead:
+    """`{"login_code": "3751"}` sets the code (unique over devices); `null` clears it."""
+    raise not_built()
+
+
+@router.post(
+    "/{device_id}/unlink",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Koppeling met de speler losmaken",
+    responses={404: {"description": "Apparaat niet gevonden"}, **NOT_BUILT_A},
+)
+async def unlink_device(device_id: str, db: DbSession, iot: Iot) -> None:
+    """Unlinks the communicator; its mode becomes `unlinked` (retained). Not linked: 204 as well."""
+    raise not_built()
 
 
 @router.post("/{device_id}/credentials", response_model=DeviceCredentials, summary="Nieuw wachtwoord")

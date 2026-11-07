@@ -55,6 +55,7 @@ async def test_flow_a_play_area(anon_client, db):
     assert expect(await http.get(f"{API}/auth/me"), 200, "GET /auth/me") == {
         "authenticated": True,
         "auth_enabled": True,
+        "role": "admin",
     }
 
     # 2. The play area exists, without a boundary and without places
