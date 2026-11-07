@@ -52,7 +52,11 @@ def test_topics():
 
 @pytest.mark.parametrize("kind", sorted(SPEC["messages"]))
 def test_message_fields(kind):
-    backend_to_device = {contract.KIND_CMD: contract.Command, contract.KIND_MODE: contract.Mode}
+    backend_to_device = {
+        contract.KIND_CMD: contract.Command,
+        contract.KIND_MODE: contract.Mode,
+        contract.KIND_COMPASS: contract.Compass,
+    }
     model = backend_to_device.get(kind) or contract.DEVICE_MESSAGES[kind]
     assert set(model.model_fields) == set(SPEC["messages"][kind]), f"velden van {kind}"
 
@@ -204,3 +208,62 @@ def test_phrases_and_play_phrase():
         contract.PlayPhraseArgs.model_validate({"phrase": "hello"})
     with pytest.raises(ValidationError):
         contract.PlayPhraseArgs.model_validate({})
+
+
+def test_compass_topic_and_modes():
+    spec = SPEC["topics"]["compass"]
+    assert spec["direction"] == "backend_to_device"
+    assert (spec["qos"], spec["retain"]) == (contract.COMPASS_QOS, contract.COMPASS_RETAIN) == (1, True)
+    assert list(contract.COMPASS_MODES) == list(SPEC["compass_modes"])
+    firmware_modes = [v for k, v in FW.items() if k.startswith("COMPASS_MODE_")]
+    assert firmware_modes == list(SPEC["compass_modes"]), "firmware COMPASS_MODE_*"
+    assert contract.Compass.model_json_schema()["properties"]["mode"]["enum"] == list(contract.COMPASS_MODES)
+    limits = SPEC["compass_radius_m"]
+    assert (limits["min"], limits["max"]) == (contract.COMPASS_RADIUS_M_MIN, contract.COMPASS_RADIUS_M_MAX)
+    assert (FW["COMPASS_RADIUS_M_MIN"], FW["COMPASS_RADIUS_M_MAX"]) == (limits["min"], limits["max"])
+
+
+@pytest.mark.parametrize(
+    ("message", "valid"),
+    [
+        ({"v": 1, "mode": "off"}, True),
+        ({"v": 1, "mode": "north"}, True),
+        ({"v": 1, "mode": "target", "lat_e6": 52123456, "lon_e6": 5123456, "radius_m": 10}, True),
+        ({"v": 1, "mode": "target", "lat_e6": -90000000, "lon_e6": 180000000, "radius_m": 30}, True),
+        ({"v": 1, "mode": "target", "lat_e6": 52123456, "lon_e6": 5123456}, False),
+        ({"v": 1, "mode": "target", "lat_e6": 52123456, "lon_e6": 5123456, "radius_m": 4}, False),
+        ({"v": 1, "mode": "target", "lat_e6": 52123456, "lon_e6": 5123456, "radius_m": 31}, False),
+        ({"v": 1, "mode": "target", "lat_e6": 90000001, "lon_e6": 5123456, "radius_m": 10}, False),
+        ({"v": 1, "mode": "north", "lat_e6": 52123456, "lon_e6": 5123456, "radius_m": 10}, False),
+        ({"v": 1, "mode": "quest"}, False),
+        ({"v": 2, "mode": "off"}, False),
+    ],
+)
+def test_compass_message(message, valid):
+    if valid:
+        assert contract.Compass.model_validate(message).model_dump(exclude_none=True) == message
+    else:
+        with pytest.raises(ValidationError):
+            contract.Compass.model_validate(message)
+
+
+def test_calibrate_compass_args():
+    assert contract.CalibrateCompassArgs.model_validate({}).seconds == 20
+    for seconds in (9, 61):
+        with pytest.raises(ValidationError):
+            contract.CalibrateCompassArgs.model_validate({"seconds": seconds})
+
+
+def test_align_ring_args():
+    spec = SPEC["commands"]["align_ring"]["args"]["step"]
+    assert spec["enum"] == list(contract.ALIGN_RING_STEPS)
+    assert contract.AlignRingArgs.model_json_schema()["properties"]["step"]["enum"] == list(
+        contract.ALIGN_RING_STEPS
+    )
+    firmware_steps = [v for k, v in FW.items() if k.startswith("ALIGN_RING_STEP_")]
+    assert firmware_steps == list(contract.ALIGN_RING_STEPS), "firmware ALIGN_RING_STEP_*"
+    for step in contract.ALIGN_RING_STEPS:
+        assert contract.AlignRingArgs.model_validate({"step": step}).step == step
+    for args in ({}, {"step": "stop"}, {"step": 1}):
+        with pytest.raises(ValidationError):
+            contract.AlignRingArgs.model_validate(args)

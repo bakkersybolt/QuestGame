@@ -1,8 +1,16 @@
+import { SelectRoot } from 'reka-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockedApi } from '@/test/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
 import { makeComponents, makeDevice, makeInfoEvent, makeLiveEvent } from '@/test/fixtures/device'
+import {
+  compassNorth,
+  makeTargetTelemetryEvent,
+  telemetryHeadingOnly,
+  telemetryWithTarget,
+} from '@/test/fixtures/compass'
+import { playAreaWithPlaces } from '@/test/fixtures/playArea'
 import { mountView, settle } from '@/test/helpers'
 import type { Device } from '@/types/device'
 import DeviceDetailView from '@/views/devices/DeviceDetailView.vue'
@@ -37,6 +45,7 @@ function mockGets(telemetry: unknown[] = []) {
     if (url === '/devices/kas/telemetry') return { data: telemetry }
     if (url === '/devices/kas/commands') return { data: [] }
     if (url === '/contract') return { data: CONTRACT }
+    if (url === '/play-area') return { data: playAreaWithPlaces }
     throw new Error(`unexpected ${url}`)
   })
 }
@@ -299,6 +308,125 @@ describe('DeviceDetailView', () => {
     await settle()
     expect(api.put).toHaveBeenCalledWith('/devices/kas/login-code', { login_code: '4821' })
     expect(wrapper.get('[data-testid=link-code]').text()).toBe('4821')
+    wrapper.unmount()
+  })
+
+  it('shows the block Kompas with the latest heading and distance, and follows telemetry and live data', async () => {
+    mockGets([telemetryWithTarget])
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.get('[data-testid=compass-heading]').text()).toBe('88°')
+    expect(wrapper.get('[data-testid=compass-distance]').text()).toBe('35 m')
+
+    FakeWebSocket.last.emit({ ...makeTargetTelemetryEvent(30), device_id: 'kas' })
+    await settle()
+    expect(wrapper.get('[data-testid=compass-distance]').text()).toBe('30 m')
+
+    // Live data only overwrites what it carries.
+    FakeWebSocket.last.emit(makeLiveEvent({ device_id: 'kas', data: { heading_deg: 180 } }))
+    await settle()
+    expect(wrapper.get('[data-testid=compass-heading]').text()).toBe('180°')
+    expect(wrapper.get('[data-testid=compass-distance]').text()).toBe('30 m')
+
+    // Telemetry without a distance (stand north, or no GPS fix): no distance any more.
+    FakeWebSocket.last.emit({
+      type: 'telemetry',
+      device_id: 'kas',
+      at: now(),
+      uptime_ms: 3,
+      data: telemetryHeadingOnly.data,
+    })
+    await settle()
+    expect(wrapper.get('[data-testid=compass-heading]').text()).toBe('3°')
+    expect(wrapper.get('[data-testid=compass-distance]').text()).toBe('–')
+
+    // Other measurements leave the reading alone.
+    FakeWebSocket.last.emit({ type: 'telemetry', device_id: 'kas', at: now(), uptime_ms: 4, data: { rssi: -50 } })
+    await settle()
+    expect(wrapper.get('[data-testid=compass-heading]').text()).toBe('3°')
+    wrapper.unmount()
+  })
+
+  it('passes the outcome of a calibration and the new state of the compass to the block Kompas', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    // A log line of another part is no outcome of the compass
+    FakeWebSocket.last.emit({ type: 'log', device_id: 'kas', at: now(), level: 'info', msg: 'Kompas gekalibreerd' })
+    await settle()
+    expect(wrapper.find('[data-testid=compass-outcome]').exists()).toBe(false)
+    FakeWebSocket.last.emit({
+      type: 'log',
+      device_id: 'kas',
+      at: now(),
+      level: 'info',
+      msg: 'Kompas gekalibreerd: offset 1.0/2.0/3.0 uT, schaal 1.00/1.00/1.00 (800 metingen)',
+      component: 'compass',
+    })
+    FakeWebSocket.last.emit({
+      type: 'components',
+      device_id: 'kas',
+      at: now(),
+      components: { compass: { state: 'ok', detail: 'gekalibreerd, niet uitgelijnd' } },
+    })
+    await settle()
+    expect(wrapper.get('[data-testid=compass-outcome]').text()).toContain('Kalibratie gelukt')
+    expect(wrapper.get('[data-testid=compass-status]').text()).toBe('Kompas: gekalibreerd, niet uitgelijnd')
+    wrapper.unmount()
+  })
+
+  it('takes over a new compass stand', async () => {
+    mockGets()
+    api.put.mockResolvedValue({ data: { ...DEVICE, compass: compassNorth } })
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    expect(wrapper.get('[data-testid=compass-mode]').text()).toBe('Doel van de opdracht')
+    wrapper.findAllComponents(SelectRoot)[0]!.vm.$emit('update:modelValue', 'north')
+    await settle()
+    expect(api.put).toHaveBeenCalledWith('/devices/kas/compass', { mode: 'north' })
+    expect(wrapper.get('[data-testid=compass-mode]').text()).toBe('Noorden')
+    wrapper.unmount()
+  })
+
+  it('sends calibrate_compass with 20 seconds through the command route', async () => {
+    mockGets()
+    api.post.mockResolvedValue({
+      data: {
+        id: 'k1',
+        name: 'calibrate_compass',
+        args: { seconds: 20 },
+        status: 'sent',
+        error: null,
+        created_at: now(),
+      },
+    })
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    await wrapper.get('[data-testid=compass-calibrate]').trigger('click')
+    await settle()
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/commands', {
+      name: 'calibrate_compass',
+      args: { seconds: 20 },
+    })
+    expect(wrapper.get('[data-testid=command-status-k1]').text()).toBe('Verstuurd')
+    wrapper.unmount()
+  })
+
+  it('sends align_ring start and confirm through the command route', async () => {
+    mockGets()
+    const sent = (step: string) => ({
+      data: { id: `a-${step}`, name: 'align_ring', args: { step }, status: 'sent', error: null, created_at: now() },
+    })
+    api.post.mockResolvedValueOnce(sent('start')).mockResolvedValueOnce(sent('confirm'))
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+    await settle()
+    await wrapper.get('[data-testid=compass-align-confirm]').trigger('click')
+    await settle()
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/commands', { name: 'align_ring', args: { step: 'start' } })
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/commands', { name: 'align_ring', args: { step: 'confirm' } })
+    expect(wrapper.get('[data-testid=command-status-a-confirm]').text()).toBe('Verstuurd')
     wrapper.unmount()
   })
 

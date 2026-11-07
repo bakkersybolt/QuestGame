@@ -15,7 +15,7 @@ from app.core.security import (
     login_throttle,
     make_session_token,
 )
-from app.iot.service import IotService, get_iot, publish_mode
+from app.iot.service import IotService, get_iot, publish_compass, publish_mode
 from app.schemas.auth import AuthStatus, LoginRequest
 from app.schemas.player import PlayerLoginRequest
 from app.services.console_events import notify_console
@@ -103,6 +103,8 @@ async def player_login(
     if login.linked:
         # The communicator speaks itself when its mode changes: no play_phrase from here
         await publish_mode(iot.broker, login.device)
+        # An open quest with a place (e.g. a test quest from before an unlink) points the compass again
+        await publish_compass(iot.broker, db, login.device)
         await notify_console(login.player.id)
     _set_session_cookie(response, make_session_token(settings.APP_PASSWORD, Role.PLAYER, login.player.id))
 

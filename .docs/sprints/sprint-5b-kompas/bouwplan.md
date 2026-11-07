@@ -185,6 +185,10 @@ communicator schuin houdt.
   naar het doel), alleen in stand `target` met een GPS-fix; in de telemetrie en de live-stream.
 - **Firmware:** versie **0.6.0**, eigendom van track C.
 - **Wie mag:** alle nieuwe endpoints alleen de beheerder (403 voor de speler).
+- **Ring uitlijnen (besloten na fase 3, 2026-11-07):** het kompasbordje zit verticaal in de koker; de led-ring ligt
+  haaks op de koker. De naald rekent daarom niet meer met de koers van +x van een plat bordje, maar met het vlak van
+  de ring. Uitlijnen via de app (fase 3b) vervangt `RING_LED0_DEG`; `RING_CLOCKWISE` blijft een constante. Geen led
+  hoeft op een vaste plek te zitten.
 
 ## Fase 1 – Fundament (sequentieel)
 
@@ -249,6 +253,71 @@ communicator schuin houdt.
 - **Documentatie-index:** stub `docs/onderdelen/kompas.md` met regel in `docs/README.md`; categorie `apparaten`
   bestaat al voor het hulpartikel.
 - **Navigatie:** geen nieuw scherm; de kaart komt op #9, tab Overzicht (track B plaatst hem).
+
+## Stand na fase 1 (Fundament) – klaar
+
+### Besluiten
+
+- **Foutcodetabel (herzien in fase 1):** `useApiError` toont de backend-`detail` nooit. Wat de gebruiker ziet:
+  - PUT `/devices/{id}/compass` 404 → frontendtekst via `messages` ("Dit apparaat bestaat niet meer.").
+  - POST `/player/test-quest` 404 → `messages {404: 'Deze plek bestaat niet meer.'}`; 409 → `messages {409: 'Er is
+    geen communicator gekoppeld.'}`; 422 `radius_m` → veldfout via `useFormFeedback` (veld heet `radius_m`, anders
+    `fieldMap`).
+  - 403 overal → de generieke tekst.
+- **Resolutie** (`services/compass.py`): `north` blijft `north`, ook ontkoppeld (op de ring wint `unlinked`); `quest`
+  zonder speler, zonder open `go_to_place`, of met een `dismissed` plek → `off`. `enabled=false` telt niet mee.
+- **Contract:** extra `compass_radius_m {min:5,max:30}`. Er is geen generator: `contract.py` en `firmware/lib/contract/`
+  worden met de hand bijgewerkt (skill `device-koppeling`).
+
+### Datamodel
+
+- Migratie `0007_compass`: `devices.compass_mode` String(8), not null, server_default `quest`. Enum `CompassMode` in
+  `backend/app/models/device.py`. `QuestStatus.CANCELLED`, `QuestSource.TEST` in `models/quest.py`.
+
+### Backend
+
+- `backend/app/iot/contract.py`: `KIND_COMPASS`, `COMPASS_QOS`/`COMPASS_RETAIN`, `COMPASS_*`, model `Compass`,
+  `CalibrateCompassArgs`. `dynsec.py`: apparaat leest `devices/<id>/compass`, backend publiceert `devices/+/compass`.
+- `quest_catalog.py`: `QuestType.GO_TO_PLACE`, `GoToPlaceParams`, `GO_TO_PLACE_REWARD`, `GO_TO_PLACE_INSTRUCTION`,
+  `go_to_place_instruction(name)`.
+- `backend/app/services/compass.py`: `build_compass_state(db, device)`, `resolve_compass_message(db, device) -> dict`
+  (gecontroleerd tegen `contract.Compass`), `device_read(db, device) -> DeviceRead`. **Gebruik altijd `device_read`**:
+  `DeviceRead.model_validate(device)` werkt niet meer (`compass` is geen kolom). De WebSocket stuurt geen `DeviceRead`.
+- `player.py`: constanten `PLACE_GONE` en `NO_DEVICE` klaar voor track A.
+- `backend/tests/factories.py`: `make_linked_player_with_place(db) -> (player, device, place)` (plek "Schuur",
+  `SHED_LAT_E6`/`SHED_LON_E6`), `make_go_to_place_quest(db, player, place, radius_m=10, source=TEST)`.
+- Tests: `test_compass.py` (9), `test_contract_compass.py` (stubs → 501), `test_roles.py`, `test_contract.py`,
+  `test_dynsec_sync.py`, `test_migrations.py`, `test_player_setup.py`, `test_device_schemas.py`.
+
+### API
+
+- Stubs (501, alleen beheerder): `PUT /devices/{device_id}/compass`, `POST /player/test-quest` (201),
+  `DELETE /player/test-quest` (204). `DeviceRead.compass: CompassState` op alle device-routes.
+
+### Firmware
+
+- `firmware/lib/contract/`: `KIND_COMPASS`, `COMPASS_MODE_*`, `COMPASS_RADIUS_M_MIN/MAX`, `MEASURE_TARGET_*`,
+  `CMD_CALIBRATE_COMPASS`; `CompassMessage`, `isCompassMode`, `parseCompass`, `buildCompass` (voor NVS),
+  `Command.calibrateSeconds`. **Let op track C:** `commands.cpp` heeft nog geen tak voor `calibrate_compass` en ackt nu
+  `ok=true` zonder iets te doen.
+
+### Frontend
+
+- `components/ui/select/` (via `frontend/scripts/shadcn-add.sh select`). `schema.d.ts` gegenereerd.
+- `src/types/device.ts`: `Device.compass` (verplicht), `CompassMode`, `CompassTarget`, `CompassState`,
+  `CompassUpdate`; `src/types/player.ts`: `TestQuestCreate`, `TestQuestRead`.
+- `src/test/fixtures/compass.ts`: `compassOff`, `compassNorth`, `compassQuestNoTarget`, `compassQuestTarget`;
+  `deviceCompassOff/North/Quest/Unlinked`; `testQuestCreate`, `testQuestRead` (plek 4 "de grote eik" uit `places`);
+  `testQuestPlaceGone` (404), `testQuestNoDevice` (409); `telemetryWithTarget`, `telemetryHeadingOnly`,
+  `makeTargetTelemetryEvent(distance)`. `makeDevice` geeft standaard `compass: {mode:'quest', target:null}`.
+
+### Docs
+
+- Stub `docs/onderdelen/kompas.md`, regel in `docs/README.md`.
+
+### Nog open
+
+- Geen. Controles groen op `4bb438b`: pytest 817, ruff, lint, build, vitest 558, `pio run -e dev`, native 48/48.
 
 ## Fase 2 – Kompas bouwen (parallel)
 
@@ -322,6 +391,64 @@ communicator schuin houdt.
 - `FIRMWARE_VERSION` naar 0.6.0. Na groene builds en native tests: OTA naar het dev-bord, controleren dat 0.6.0
   draait en verbonden is, en met `tools/watch_device.py` dat een gepubliceerd `compass`-bericht wordt gelezen.
 
+## Stand na fase 2 (Kompas bouwen) – klaar
+
+### Besluiten
+
+- **Ring-voorrang (herzien in fase 2):** tests > kalibratie > `unlinked` > kompas > kop. Een kalibratie wint van
+  `unlinked`, zodat de beheerder de voortgang ziet.
+- `calibrate_compass` ackt `ok` (= gestart) of `ok=false` met `sensor_unavailable`; er is geen ack-waarde "started".
+- GPS-fix telt vanaf 4 gebruikte satellieten; de positie verloopt na 15 s; in stand `target` wordt hij elke 1 s gelezen.
+- Kalibratie verworpen bij < 10 metingen, spreiding < 30 µT op een as, of verhouding tussen assen > 2,5.
+- Stand `north` zonder koers: zwak rondlopend ijsblauw.
+- PATCH van een plek publiceert alleen bij gewijzigde `lat`/`lon`.
+
+### Backend
+
+- `backend/app/iot/service.py`: `publish_compass(broker, session, device)`, `publish_compasses(...)`,
+  `publish_all_compass(session, broker)` (in `_on_connected` na `publish_all_modes`).
+- `backend/app/services/compass.py`: `devices_of_player`, `devices_pointing_to_place`, `give_test_quest` (fouten
+  `PlaceGone`, `NoLinkedDevice`), `stop_test_quest`.
+- Publicatiemomenten: PUT compass, POST/DELETE test-quest, POST `/devices`, ontkoppelen, reset, PATCH/DELETE/dismiss
+  van een plek. **Ontbreekt:** koppelen bij de eerste player-login in `backend/app/api/v1/endpoints/auth.py` (niet in
+  een eigendomslijst) → integratie.
+- Simulator: abonneert op `compass`, logt de stand, `calibrate_compass` (ack, na `seconds` "kalibratie klaar"),
+  `target_distance_m` 60 → 0 in stappen van 5, `target_bearing_deg` 135. `watch_device.py` toont `compass`.
+- Tests: `test_contract_compass.py` (foutcodetabel), `test_test_quest.py`, `test_compass.py`, simulator, watch_device.
+
+### API
+
+- `PUT /devices/{id}/compass`, `POST /player/test-quest` (201), `DELETE /player/test-quest` (204) gebouwd.
+
+### Frontend
+
+- `frontend/src/components/devices/DeviceCompassCard.vue` (props `device`, `reading`, `busy`; events `updated`,
+  `command`), geplaatst in `DeviceDetailView.vue` (houdt `compassReading` bij uit telemetrie en live-events).
+- testids: `compass-distance`, `compass-heading`, `compass-target`, `compass-no-target`, `compass-mode`,
+  `compass-calibrate`, `test-quest-give`, `test-quest-stop`, `test-quest-place`, `test-quest-radius`,
+  `test-quest-error`.
+- De kaart roept `api.put/post/delete` direct aan → in de integratie naar `services/devices.ts`/`services/player.ts`.
+- Conceptartikel `frontend/src/content/help/apparaten/kompas.md`.
+
+### Firmware (0.6.0)
+
+- `firmware/lib/compass/`: `compass_math.*` (kalibratie, koers met kantelcorrectie +2,5°, geo, GPS-registers),
+  `compass_ring.*` (patronen, `Layout{led0Deg, clockwise}`, `choose()` voor de voorrang). Native: `test_compass` (21).
+- `firmware/src/compass.{h,cpp}`: retained `compass` via `mqtt_link::onCompass`, NVS-sleutels `compass` en
+  `compass_cal`, `led_ring::paintCompass`, `compass::ownsRing()`.
+- `pins.h`: `RING_LED0_DEG = 0`, `RING_CLOCKWISE = true`, `MAG_SIGN_X/Y/Z = 1` (assen gelijk aangenomen; bron
+  Adafruit-bordbestand en Adafruit_AHRS) → bepalen bij de hardwarestop.
+- Flash 18,0 %, RAM 18,9 %, heap na verbinden ~228 KB. OTA: 0.6.0 draait op firebeetle, `compass` "niet
+  gekalibreerd". Het lezen van een retained `compass`-bericht is nog niet op het bord gecontroleerd → integratie.
+
+### Nog open (integratie)
+
+- `auth.py`: `publish_compass` na `publish_mode` bij koppelen, met test.
+- Servicefuncties voor de kaart.
+- De live-stream-array in `firmware/src/live_stream.cpp` (10 items) is nu precies vol; met `KEYPAD_ENABLED=1` valt
+  `button_pressed` weg → todo.
+- Retained `compass` lezen op het bord controleren met de backend van de sprintbranch.
+
 ## Fase 3 – Integratie (sequentieel)
 
 **Doel**: tracks samenvoegen, types genereren, fixtures tegen de echte backend controleren en de stromen end-to-end
@@ -342,14 +469,166 @@ testen.
   blijft bij de game-designer).
 - Hardware-checklist voor de gebruiker opstellen (hieronder) en de sprint pas afsluiten na zijn bevestiging.
 
-### Hardwarestop (gebruiker)
+### Hardwarestop (gebruiker) (herzien in fase 3)
 
-1. Firmware 0.6.0 staat erop (OTA door track C, of `appcreator flash`); #9 toont 0.6.0 en online.
-2. Stand "Noorden" kiezen; "Kompas kalibreren" en 20 s rondjes en achtjes draaien. Onderdeel Kompas: "gekalibreerd".
-3. Oriëntatie: de communicator met de kop omhoog naast het kompas van een telefoon. Meld welke led oplicht als de
-   telefoon noorden aangeeft, en of de led meedraait de goede kant op als je draait. De leider past `RING_LED0_DEG`/
-   `RING_CLOCKWISE` aan en zet de firmware via OTA opnieuw op het bord.
-4. Schuin houden (± 20°): de led blijft ongeveer op het noorden.
-5. Buiten: testopdracht naar een plek ≥ 30 m verderop. De ring wijst ernaartoe (zonder fix eerst rondlopend goud),
-   #9 toont de afstand, en binnen de straal pulseert de ring groen. Wifi uit/buiten bereik: de ring blijft wijzen.
-6. Testopdracht stoppen → de ring toont weer de kop.
+1. Firmware 0.6.0 staat erop (al via OTA); #9 toont 0.6.0 en online.
+2. #9, kaart **Kompas**: stand **"Noorden"**. Druk op **"Kompas kalibreren"** en draai de communicator 20 tellen in
+   rondjes en achtjes; de ring vult zich. Daarna onder Onderdelen bij Kompas "gekalibreerd". Staat er "Kalibratie
+   verworpen", probeer het opnieuw, verder van metaal.
+3. **Ring uitlijnen** (herzien na fase 3b): druk op "Ring uitlijnen", houd de communicator rechtop en draai tot de
+   brandende led naar het noorden wijst (kompas van de telefoon), druk op "Vastleggen". Daarna in stand "Noorden":
+   draai de communicator; het ijsblauwe licht moet op het noorden blijven. Draait het de verkeerde kant op, dan zet de
+   leider `RING_CLOCKWISE` om en de firmware via OTA opnieuw op het bord.
+4. Schuin houden (± 20°): het licht blijft ongeveer op het noorden.
+5. Buiten (communicator gekoppeld aan de speler): stand **"Doel van de opdracht"**, testopdracht naar een plek ≥ 30 m
+   verderop (een open opdracht zoals de onboarding wordt afgebroken; "Onboarding opnieuw starten" maakt hem weer aan).
+   De kaart toont "Wijst naar: <plek>". Zonder fix (< 4 satellieten) loopt een zwak goud licht rond, met fix wijst
+   goud naar de plek; de afstand komt elke 10 s (sneller in de tab Live); binnen de straal pulseert de ring groen.
+   Wifi uit/buiten bereik: de ring blijft wijzen.
+6. **"Testopdracht stoppen"** → de ring toont weer de kop; de kaart toont "Geen opdracht met een doel".
+
+## Stand na fase 3 (Integratie) – klaar (wacht op de hardwarestop)
+
+### Backend
+
+- `auth.py`: `publish_compass` na `publish_mode` bij koppelen; test
+  `test_linking_again_points_the_compass_at_the_open_test_quest` in `test_test_quest.py`.
+- `tools/watch_device.py compass <id> off|north` en `compass <id> target --lat --lon --radius` (retained, QoS 1,
+  gecontroleerd tegen `contract.Compass`); gedocumenteerd in `docs/beheer.md` en `tools/README.md`.
+
+### Frontend
+
+- `setCompass` in `frontend/src/services/devices.ts`; `giveTestQuest`/`stopTestQuest` in het nieuwe
+  `frontend/src/services/player.ts`; spec `frontend/src/services/__tests__/compass.spec.ts`.
+- Types opnieuw gegenereerd; fixtures kloppen met de echte antwoorden.
+- E2E `frontend/e2e/compass.spec.ts` (6 tests, project `flows`), hele suite 25/25, twee keer groen.
+
+### Ontwerp
+
+- Bijgewerkt: `03`, `04`, `05`, `06`, `08` in `.docs/ontwerp/`. Open vraag `kompas-op-communicator.md` aangevuld (blijft
+  open voor de game-designer).
+
+### Todo's
+
+- Nieuw: `.todos/firmware/src/live-stream-array-vergroten.md`. Bijgewerkt: `.todos/frontend/e2e/specs-onafhankelijk-maken.md`.
+
+### Dev-bord
+
+- firebeetle 0.6.0 leest retained `compass` (north, target, off gelogd); staat weer op `off`.
+
+### Nog open
+
+- Hardwarestop door de gebruiker; daarna oriëntatieconstanten in `pins.h` en OTA.
+- Kleine ongelijkheid: de firmware logt `Kompas: north`/`off`, de simulator `kompas: noorden`/`uit`.
+- Controles groen op `5fb367e`: pytest 883, ruff, lint, `vue-tsc --build --force`, build, vitest 591, e2e 25/25.
+
+## Fase 3b – Ring uitlijnen (sequentieel, toegevoegd na fase 3)
+
+**Doel**: de naald werkt bij elke montage van het kompasbordje: de beheerder lijnt de ring één keer uit via #9, de
+firmware rekent het noorden om naar het vlak van de ring.
+
+- **Contract** (skill `device-koppeling`): commando `align_ring` met `step` (string: `start`, `confirm`, `cancel`).
+  - `start`: de ring laat led 0 branden (uitlijnmarkering) tot `confirm`/`cancel` of 120 s (dan vanzelf `cancel`).
+  - `confirm`: gemiddelde van versnelling en (gekalibreerd) magneetveld over ~1 s; "omhoog" (de as van de koker) =
+    richting van de zwaartekracht tegengesteld; referentie led 0 = het noorden geprojecteerd op het vlak loodrecht op die
+    as. Bewaard in NVS (sleutel `ring_align`). Logregel "Ring uitgelijnd".
+  - Fouten met bestaande codes: `confirm`/`cancel` zonder `start` → `invalid_args`; kompas weg → `sensor_unavailable`.
+  - Onderdeel `compass`, `detail`: "niet gekalibreerd" / "gekalibreerd, niet uitgelijnd" / "gekalibreerd en
+    uitgelijnd" (of "uitgelijnd, niet gekalibreerd").
+- **Firmware** (versie **0.6.1**): `lib/compass` rekent de naald als hoek rond de opgeslagen as, van led 0 naar het
+  geprojecteerde noorden, met `RING_CLOCKWISE`. Zonder uitlijning: het oude gedrag (bordje plat, z omhoog,
+  `RING_LED0_DEG`). Staat de koker meer dan ~50° uit de opgeslagen "omhoog", dan het zwakke rondlopende licht (geen
+  betrouwbare richting). `heading_deg` = de richting waar led 0 naar wijst. Peiling naar het doel gaat via dezelfde
+  hoek. Uitlijnen staat op de ring gelijk met kalibreren (tests > kalibreren/uitlijnen > `unlinked` > kompas > kop).
+  Native tests: verticaal gemonteerd bordje (as langs +x, +y en −z), kantelen 20° rond de as verandert de naald < 3°,
+  uitlijnen en daarna 90° draaien → naald 2 leds verder, de richting van draaien klopt met `RING_CLOCKWISE`.
+- **Backend:** `CalibrateCompassArgs`-achtig model voor `align_ring` in `backend/app/iot/contract.py`; commando via de
+  bestaande commandoroute.
+- **Simulator:** antwoordt op `align_ring` (ack, logregels "Uitlijnen gestart"/"Ring uitgelijnd"/"Uitlijnen
+  geannuleerd").
+- **Frontend:** kaart Kompas, knop "Ring uitlijnen" → `start`; daarna de uitleg "Houd de communicator rechtop en draai
+  tot de brandende led naar het noorden wijst (kompas van je telefoon). Druk dan op Vastleggen." met "Vastleggen"
+  (`confirm`) en "Annuleren" (`cancel`). Hint: eerst kalibreren. Hulpartikel `apparaten/kompas.md` bijwerken.
+- **Tests:** contract (backend + firmware), simulator, kaartspec, en een e2e-stap in `compass.spec.ts` (uitlijnen →
+  simulator logt).
+- **OTA** naar het dev-bord met 0.6.1 en controleren met `watch_device.py` (align_ring start/confirm/cancel).
+- Ontwerp `03-hardware-en-koppeling.md` (commando, ring-voorrang) bijwerken.
+
+## Stand na fase 3b (Ring uitlijnen) – klaar (wacht op de hardwarestop)
+
+### Besluiten
+
+- `confirm` gebruikt de laatste ~1 s metingen die al bijgehouden worden (geen wachttijd na `confirm`); mislukt hij,
+  dan blijft het uitlijnen aan. `start` tijdens een kalibratie mag (de ring toont eerst de kalibratie).
+- Voorrang op de ring: tests > kalibratie > uitlijnen > `unlinked` > kompas > kop.
+
+### Contract
+
+- Commando `align_ring` (`step`: `start`/`confirm`/`cancel`), foutcodes `invalid_args`, `sensor_unavailable`.
+  Backend `CMD_ALIGN_RING`, `ALIGN_RING_STEP_*`, `AlignRingArgs`; firmware `CMD_ALIGN_RING`, `Command.alignStep`.
+
+### Firmware (0.6.1)
+
+- `lib/compass`: `Alignment {up, led0}`, `align()`, `tiltDeg()`, `MAX_RING_TILT_DEG = 50`, overloads van
+  `magneticHeading`/`trueHeading` met `Alignment`; `compass_ring`: `View::Aligning`. Native 79/79 (`test_compass` 30).
+- `src/compass`: `startAlignment`, `confirmAlignment`, `cancelAlignment`, `aligned`, `detail()` (vier teksten);
+  NVS-sleutel `ring_align`; time-out 120 s. `heading_deg` = richting van led 0 na uitlijnen.
+- Dev-bord: 0.6.1 online; gemeten as = +x van het bordje (verticaal, +x langs de koker). Er staat een
+  testuitlijning op; de gebruiker lijnt opnieuw uit. `devices.compass_mode` van firebeetle is `north` in de database;
+  retained staat `off`.
+
+### Frontend
+
+- Kaart Kompas: "Ring uitlijnen" (`compass-align-start`), uitleg (`compass-align-instruction`), "Vastleggen"
+  (`compass-align-confirm`), "Annuleren" (`compass-align-cancel`). Hulpartikel: sectie "Kalibreren en uitlijnen".
+- E2E: uitlijnstap in `compass.spec.ts`; suite 26/26.
+
+### Docs
+
+- `03-hardware-en-koppeling.md` (commando, voorrang, rekenwijze), `docs/beheer.md` (beheertaak "Ring uitlijnen").
+
+### Nog open
+
+- Hardwarestop (stappen hieronder in het verslag van fase 3b); `RING_CLOCKWISE` alleen omzetten als het licht verkeerd
+  meedraait.
+- Controles groen op `f055eae`: pytest 893, ruff, lint, `vue-tsc --build --force`, build, vitest 594, e2e 26/26,
+  pio dev/prod/ota (flash 18,0 %), native 79/79.
+
+## Fase 3c – Assen en stabiliteit (sequentieel, toegevoegd tijdens de hardwarestop)
+
+**Aanleiding (hardwarestop, 2026-11-07):** stilstaand rechtop is de koers stabiel (± 1°, 70 s live, 5 Hz). Bij 20°
+kantelen in de hand springt hij 30–80° en valt hij vaak weg (NaN). Vermoeden: de assen van de LIS3MDL en de
+LSM6DS3TR-C liggen niet gelijk (aangenomen in fase 2), waardoor de kantelcorrectie faalt. Daarnaast: 5 Hz met zwakke
+afvlakking, en de kaart toont niet of kalibreren/uitlijnen gelukt is.
+
+- **Diagnose:** de live-stream krijgt ruwe metingen (gekalibreerd magneetveld in de eigen assen van de LIS3MDL, en de
+  versnelling) plus `tilt_deg`; de live-array wordt groter (lost todo `live-stream-array-vergroten.md` op). Nieuw
+  `tools/compass_axes.py`: neemt de live-stream op terwijl de gebruiker draait en kantelt, en zoekt de assenomzetting
+  (24 draaiingen) waarbij de hoek tussen veld en zwaartekracht het constantst is (NL: inclinatie ~67°).
+- **Assen instelbaar:** `MAG_SIGN_X/Y/Z` in `pins.h` wordt een volledige omzetting (permutatie + teken).
+- **Gyroscoop:** complementair filter (gyro voor de korte termijn, kompas voor de lange), meten op ~25–50 Hz;
+  zwaartekracht afgevlakt; korte uitval (NaN) houdt de laatste koers ~1 s vast.
+- **Kaart Kompas:** toont live de `detail` van het onderdeel Kompas en de uitkomst van kalibreren/uitlijnen.
+- Firmware **0.6.2**, OTA, daarna meet de gebruiker met `compass_axes.py` en zet de leider de omzetting.
+
+## Stand na fase 3c (Assen en stabiliteit) – klaar
+
+### Firmware (0.6.2)
+
+- `lib/compass/src/compass_filter.{h,cpp}` (`Estimator`): zwaartekracht tau 0,3 s met gyro, complementair koersfilter
+  (tau 1 s, max 45°/s correctie), gyro-nulpunt leren, 1 s vasthouden. `compass_math`: `AxisMap`, `remap`, `wrap180`.
+- `sensors.cpp`: eigen stap van 25 ms (IMU 104 Hz, gyro ±500 °/s, LIS3MDL 80 Hz). `pins.h`: `MAG_AXES[3] = {1, 2, 3}`
+  (na een wijziging de ring opnieuw uitlijnen).
+- Live-stream: `mag_x/y/z_ut`, `acc_x/y/z`, `tilt_deg`; `LIVE_MAX_ITEMS=20`, `LIVE_PAYLOAD_SIZE=768`.
+- `components::republish()` na kalibreren (gelukt/verworpen) en uitlijnen.
+
+### Tools en frontend
+
+- `tools/compass_axes.py` (`--seconds`, `--save`, `--input`); tests `backend/tests/test_compass_axes.py`.
+- Kaart Kompas: `compass-status` (detail van het onderdeel), `compass-outcome` (uitkomst kalibreren/uitlijnen), prop
+  `compassLog`.
+
+### Hardwarestop
+
+- Gebruiker: de ring wijst het noorden netjes aan (0.6.2). Niet gedaan: assenmeting, kantelen, buiten met een doel →
+  todo `.todos/firmware/src/kompas-hardwaretest-afronden.md`.

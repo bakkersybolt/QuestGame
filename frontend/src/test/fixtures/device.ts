@@ -22,6 +22,8 @@ export function makeDevice(overrides: Partial<Device> = {}): Device {
     reset_reason: 'power_on',
     components: null,
     components_at: null,
+    // A new device: compass on the quest, but no open quest to a place (`build_compass_state`)
+    compass: { mode: 'quest', target: null },
     created_at: AT,
     ...overrides,
   }

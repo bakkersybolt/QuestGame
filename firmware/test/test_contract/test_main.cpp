@@ -1,5 +1,6 @@
 // Native tests of the contract code: `pio test -e native` (runs on the laptop, no ESP32 needed).
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -24,6 +25,20 @@ static void test_telemetry() {
     TEST_ASSERT_GREATER_THAN(0, buildTelemetry(buf, sizeof(buf), 5000, items, 2));
     TEST_ASSERT_EQUAL_STRING("{\"v\":1,\"uptime_ms\":5000,\"data\":{\"heap\":182340,\"rssi\":-61}}", buf);
     TEST_ASSERT_EQUAL(0, buildTelemetry(buf, 10, 5000, items, 2));
+}
+
+static void test_full_live_message_fits_the_buffer() {
+    // Every key the firmware may send live (live_stream.cpp, sensors, compass, audio, inputs), with long values
+    const char* keys[] = {"heap", "psram_free", "rssi", "chip_temp_c", MEASURE_ACCEL_G, MEASURE_HEADING_DEG,
+                          MEASURE_MAG_X_UT, MEASURE_MAG_Y_UT, MEASURE_MAG_Z_UT, MEASURE_ACC_X, MEASURE_ACC_Y,
+                          MEASURE_ACC_Z, MEASURE_TILT_DEG, MEASURE_TARGET_DISTANCE_M, MEASURE_TARGET_BEARING_DEG,
+                          MEASURE_MIC_DB, MEASURE_KEYPAD_KEY, MEASURE_BUTTON_PRESSED};
+    constexpr size_t COUNT = sizeof(keys) / sizeof(keys[0]);
+    TEST_ASSERT_LESS_OR_EQUAL(LIVE_MAX_ITEMS, COUNT);
+    Measurement items[COUNT];
+    for (size_t i = 0; i < COUNT; i++) items[i] = {keys[i], -12345.6789012345};
+    char buf[LIVE_PAYLOAD_SIZE];
+    TEST_ASSERT_GREATER_THAN(0, buildLive(buf, sizeof(buf), 4294967295u, items, COUNT));
 }
 
 static void test_live() {
@@ -215,6 +230,80 @@ static void test_parse_mode() {
     TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parseMode("nee", 3, mode, sizeof(mode)));
 }
 
+static void test_parse_compass() {
+    CompassMessage msg;
+    const char* off = "{\"v\":1,\"mode\":\"off\"}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(off, strlen(off), msg));
+    TEST_ASSERT_EQUAL_STRING(COMPASS_MODE_OFF, msg.mode);
+    const char* north = "{\"v\":1,\"mode\":\"north\"}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(north, strlen(north), msg));
+    TEST_ASSERT_EQUAL_STRING(COMPASS_MODE_NORTH, msg.mode);
+    TEST_ASSERT_EQUAL(0, msg.radiusM);
+    const char* target = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":52123456,\"lon_e6\":-5123456,\"radius_m\":10}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(target, strlen(target), msg));
+    TEST_ASSERT_EQUAL_STRING(COMPASS_MODE_TARGET, msg.mode);
+    TEST_ASSERT_EQUAL_INT32(52123456, msg.latE6);
+    TEST_ASSERT_EQUAL_INT32(-5123456, msg.lonE6);
+    TEST_ASSERT_EQUAL(10, msg.radiusM);
+    TEST_ASSERT_TRUE(isCompassMode(COMPASS_MODE_NORTH));
+    TEST_ASSERT_FALSE(isCompassMode("quest"));
+
+    // Round trip: what is kept in NVS parses back to the same message
+    char buf[128];
+    size_t len = buildCompass(buf, sizeof(buf), msg);
+    TEST_ASSERT_GREATER_THAN(0, len);
+    CompassMessage again;
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(buf, len, again));
+    TEST_ASSERT_EQUAL_INT32(msg.latE6, again.latE6);
+    TEST_ASSERT_EQUAL(msg.radiusM, again.radiusM);
+
+    // Errors leave an empty mode
+    const char* missing = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":52123456,\"lon_e6\":5123456}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(missing, strlen(missing), msg));
+    TEST_ASSERT_EQUAL_STRING("", msg.mode);
+    const char* radius = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":52123456,\"lon_e6\":5123456,\"radius_m\":31}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(radius, strlen(radius), msg));
+    const char* lat = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":90000001,\"lon_e6\":5123456,\"radius_m\":10}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(lat, strlen(lat), msg));
+    const char* quest = "{\"v\":1,\"mode\":\"quest\"}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(quest, strlen(quest), msg));
+    const char* v2 = "{\"v\":2,\"mode\":\"off\"}";
+    TEST_ASSERT_EQUAL(ParseResult::UnsupportedVersion, parseCompass(v2, strlen(v2), msg));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parseCompass("nee", 3, msg));
+}
+
+static void test_parse_calibrate_compass() {
+    Command cmd;
+    const char* plain = "{\"v\":1,\"id\":\"c1\",\"name\":\"calibrate_compass\",\"args\":{}}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(plain, strlen(plain), cmd));
+    TEST_ASSERT_EQUAL(CALIBRATE_COMPASS_SECONDS_DEFAULT, cmd.calibrateSeconds);
+    const char* longest = "{\"v\":1,\"id\":\"c2\",\"name\":\"calibrate_compass\",\"args\":{\"seconds\":60}}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(longest, strlen(longest), cmd));
+    TEST_ASSERT_EQUAL(60, cmd.calibrateSeconds);
+    const char* tooShort = "{\"v\":1,\"id\":\"c3\",\"name\":\"calibrate_compass\",\"args\":{\"seconds\":9}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooShort, strlen(tooShort), cmd));
+    const char* tooLong = "{\"v\":1,\"id\":\"c4\",\"name\":\"calibrate_compass\",\"args\":{\"seconds\":61}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooLong, strlen(tooLong), cmd));
+}
+
+static void test_parse_align_ring() {
+    Command cmd;
+    const char* steps[] = {ALIGN_RING_STEP_START, ALIGN_RING_STEP_CONFIRM, ALIGN_RING_STEP_CANCEL};
+    for (const char* step : steps) {
+        char json[96];
+        snprintf(json, sizeof(json), "{\"v\":1,\"id\":\"a1\",\"name\":\"align_ring\",\"args\":{\"step\":\"%s\"}}", step);
+        TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(json, strlen(json), cmd));
+        TEST_ASSERT_EQUAL_STRING(step, cmd.alignStep);
+    }
+    const char* missing = "{\"v\":1,\"id\":\"a2\",\"name\":\"align_ring\",\"args\":{}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(missing, strlen(missing), cmd));
+    TEST_ASSERT_EQUAL_STRING("a2", cmd.id);
+    const char* unknown = "{\"v\":1,\"id\":\"a3\",\"name\":\"align_ring\",\"args\":{\"step\":\"stop\"}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(unknown, strlen(unknown), cmd));
+    const char* tooLong = "{\"v\":1,\"id\":\"a4\",\"name\":\"align_ring\",\"args\":{\"step\":\"confirmed\"}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooLong, strlen(tooLong), cmd));
+}
+
 static void test_build_diag_and_log_component() {
     char buf[512];
     const char* lines[] = {"$GPGSV,1,1,01,05,40,083,30*45"};
@@ -264,6 +353,7 @@ int main() {
     RUN_TEST(test_topic);
     RUN_TEST(test_telemetry);
     RUN_TEST(test_live);
+    RUN_TEST(test_full_live_message_fits_the_buffer);
     RUN_TEST(test_info_optional_fields);
     RUN_TEST(test_status_info_log_ack);
     RUN_TEST(test_parse_blink);
@@ -276,6 +366,9 @@ int main() {
     RUN_TEST(test_parse_diag);
     RUN_TEST(test_parse_play_phrase);
     RUN_TEST(test_parse_mode);
+    RUN_TEST(test_parse_compass);
+    RUN_TEST(test_parse_calibrate_compass);
+    RUN_TEST(test_parse_align_ring);
     RUN_TEST(test_build_diag_and_log_component);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);

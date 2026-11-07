@@ -96,8 +96,13 @@ De logstukken zelf komen binnen via MQTT, niet via de REST-API.
 | :--- | :--- | :--- |
 | PUT | /devices/{device_id}/login-code | De code van 4 cijfers kiezen of wijzigen (precies 4 cijfers, uniek; 409 "Deze code is al in gebruik"); `null` wist de code. De koppeling blijft; het antwoord is het apparaat |
 | POST | /devices/{device_id}/unlink | De koppeling met de speler losmaken; `mode` wordt `unlinked` (alleen gepubliceerd bij een wisseling). 204, ook als hij niet gekoppeld was. De gegevens van de speler blijven; opnieuw beginnen is `POST /player/reset-onboarding` |
+| PUT | /devices/{device_id}/compass | Kompas (sprint 5b): `{"mode": "off" \| "north" \| "quest"}` opslaan en retained publiceren op `compass`; het antwoord is het apparaat |
+| POST | /player/test-quest | Testopdracht (sprint 5b): `{"place_id", "radius_m"}` (5–30, standaard 10). Een open opdracht wordt `cancelled`; er komt een `go_to_place`-quest met `source` `test`, en het kompas van de gekoppelde communicator(s) wijst naar de plek. 201 met `{id, place_id, place_name, radius_m, instruction}` |
+| DELETE | /player/test-quest | De open testopdracht wordt `cancelled` en het kompas opnieuw gepubliceerd; een andere open opdracht blijft. 204, ook als er niets te stoppen was |
 
-`GET /devices/{id}` geeft ook `login_code`, `player_id` en `mode`. Het commando `play_phrase` (via `POST /devices/{id}/commands`) antwoordt `invalid_args` voor een sleutel die niet in de lijst zinnen van het contract staat, en `not_found` voor een geldige zin waarvan het WAV-bestand op de communicator ontbreekt (met een korte piep).
+De drie kompas-endpoints zijn alleen voor de beheerder (403 voor de speler). Het kompas wordt ook opnieuw gepubliceerd bij koppelen (eerste spelerlogin), ontkoppelen, reset, een nieuw apparaat, het verslepen of verwijderen van de plek van de open opdracht, en na elke verbinding met de broker.
+
+`GET /devices/{id}` geeft ook `login_code`, `player_id`, `mode` en `compass` (`{mode, target}`, zie [04](04-datamodel.md)). Het commando `play_phrase` (via `POST /devices/{id}/commands`) antwoordt `invalid_args` voor een sleutel die niet in de lijst zinnen van het contract staat, en `not_found` voor een geldige zin waarvan het WAV-bestand op de communicator ontbreekt (met een korte piep).
 
 ## Kalibratie
 
@@ -125,6 +130,9 @@ Speelvelden of spelers aanmaken en verwijderen: er is er telkens één.
 | 409 | Het controlescherm zonder gekoppelde communicator | "Nog geen communicator gekoppeld" |
 | 409 | De spelerkaart zonder veelhoek | "De kaart is nog niet klaar." |
 | 409 | Een code kiezen die een ander apparaat al heeft | "Deze code is al in gebruik" |
+| 409 | Een testopdracht zonder gekoppelde communicator | "Er is geen communicator gekoppeld." |
+| 404 | Een testopdracht naar een plek die niet bestaat of verborgen is | "Deze plek bestaat niet meer." |
+| 404 | Het kompas instellen van een apparaat dat niet bestaat | "Dit apparaat bestaat niet meer." |
 | 404 | Hoofdstuk, quest, plek, erf-onderdeel, luchtfoto of rondje bestaat niet | "Niet gevonden" |
 | 409 | Voorstel maken, de kaart opvragen of een doel, onderdeel of luchtfoto toevoegen zonder veelhoek | "Teken eerst je speelveld" |
 | 409 | Een luchtfoto scannen die nog niet is uitgelijnd | "Leg de luchtfoto eerst op de goede plek" |

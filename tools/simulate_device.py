@@ -10,8 +10,17 @@ its own account and then sends status, info, telemetry and logs, and answers com
 The head follows `mode` (start: unlinked); on a change, and once at the start, it logs "🔊 <text>" like the
 voice of the firmware. `play_phrase` logs the text too (a phrase without WAV answers `not_found`).
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
-`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), and `diag`
-(a diag message per second about the GPS or the microphone, with NMEA sentences without position).
+`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), `diag`
+(a diag message per second about the GPS or the microphone, with NMEA sentences without position) and
+`calibrate_compass` (ack at once, after `seconds` the log line "Kompas gekalibreerd: …" and `components`
+again) and `align_ring` (start, confirm and cancel with the log lines of the firmware; confirm or cancel
+without start: `invalid_args`; after 120 s without confirm the alignment is cancelled). The detail of the part
+`compass` follows the calibration and the alignment like the firmware ("niet gekalibreerd", …,
+"gekalibreerd en uitgelijnd").
+Live also carries the diagnosis of the compass (mag_x/y/z_ut, acc_x/y/z, tilt_deg) of a communicator standing
+upright and still (+x of the board up).
+The compass follows the retained topic `compass` and logs it ("kompas: doel 10 m straal"); in `target` the
+telemetry has a fake `target_distance_m` that shrinks 5 m per message down to 0, and a `target_bearing_deg`.
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
 there is no SD card; the keypad is turned off (KEYPAD_ENABLED=0).
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
@@ -35,7 +44,7 @@ BOARD = "simulator"
 # Like the firmware (firmware/src/sensors.cpp, audio.cpp, ...): the state per part, published retained
 COMPONENTS: dict[str, dict[str, str]] = {
     "imu": {"state": "ok", "detail": "LSM6DS3TR-C"},
-    "compass": {"state": "ok", "detail": "LIS3MDL"},
+    "compass": {"state": "ok", "detail": "niet gekalibreerd"},  # Simulator.components(): follows the compass
     "climate": {"state": "ok", "detail": "SHT41"},
     "gps": {"state": "ok", "detail": "L76K"},
     "battery": {"state": "ok", "detail": "MAX17048"},
@@ -54,6 +63,46 @@ MODE_PHRASES: dict[str, str] = {
     contract.MODE_UNLINKED: contract.PHRASE_NOT_CONNECTED_LOG_IN,
     contract.MODE_LOW_ENERGY: contract.PHRASE_CONNECTED_LOW_ENERGY,
 }
+
+
+# Like the firmware: how the compass logs its mode (target adds the radius)
+COMPASS_TEXTS = {
+    contract.COMPASS_OFF: "uit",
+    contract.COMPASS_NORTH: "noorden",
+    contract.COMPASS_TARGET: "doel",
+}
+# The fake walk to a target: starts this far away and comes closer by TARGET_STEP_M per telemetry message
+TARGET_START_M = 60
+# align_ring start without confirm or cancel: cancelled after this (like ALIGN_TIMEOUT_MS in the firmware)
+ALIGN_TIMEOUT_S = 120
+TARGET_STEP_M = 5
+TARGET_BEARING_DEG = 135.0
+
+
+def compass_detail(calibrated: bool, aligned: bool) -> str:
+    """Like compass::detail() in the firmware: the detail of the part `compass`."""
+    if calibrated:
+        return "gekalibreerd en uitgelijnd" if aligned else "gekalibreerd, niet uitgelijnd"
+    return "uitgelijnd, niet gekalibreerd" if aligned else "niet gekalibreerd"
+
+
+def compass_diagnosis() -> dict[str, float]:
+    """The diagnosis of the compass in the live stream: upright and still (+x of the board up), with noise."""
+    return {
+        "mag_x_ut": round(-45.1 + random.uniform(-0.4, 0.4), 2),
+        "mag_y_ut": round(17.6 + random.uniform(-0.4, 0.4), 2),
+        "mag_z_ut": round(-7.4 + random.uniform(-0.4, 0.4), 2),
+        "acc_x": round(9.81 + random.uniform(-0.05, 0.05), 3),
+        "acc_y": round(random.uniform(-0.05, 0.05), 3),
+        "acc_z": round(random.uniform(-0.05, 0.05), 3),
+        "tilt_deg": round(random.uniform(0.2, 1.5), 1),
+    }
+
+
+def compass_text(message: contract.Compass) -> str:
+    """The log line of a compass message, e.g. "kompas: doel 10 m straal"."""
+    text = f"kompas: {COMPASS_TEXTS[message.mode]}"
+    return f"{text} {message.radius_m} m straal" if message.mode == contract.COMPASS_TARGET else text
 
 
 def payload(**fields: object) -> str:
@@ -150,6 +199,24 @@ class Simulator:
         # The WAVs "on LittleFS": every phrase of the contract (remove one to test not_found)
         self.phrases: dict[str, str] = dict(contract.PHRASES)
         self.last_phrase_id: str | None = None
+        # The compass (retained topic `compass`; the firmware keeps it in NVS): off until a message comes
+        self.compass_mode: str = contract.COMPASS_OFF
+        self.target_distance_m: int | None = None
+        self.calibration: asyncio.Task[None] | None = None
+        # align_ring: running between start and confirm/cancel (or the time-out)
+        self.alignment: asyncio.Task[None] | None = None
+        self.aligned = False
+        self.calibrated = False
+
+    def components(self) -> dict[str, dict[str, str]]:
+        """The parts; the detail of `compass` follows the calibration and alignment (like the firmware)."""
+        compass = {"state": "ok", "detail": compass_detail(self.calibrated, self.aligned)}
+        return {**COMPONENTS, "compass": compass}
+
+    async def publish_components(self, client: aiomqtt.Client) -> None:
+        await client.publish(
+            self.topic(contract.KIND_COMPONENTS), payload(components=self.components()), 1, retain=True
+        )
 
     def topic(self, kind: str) -> str:
         return contract.topic(self.device_id, kind)
@@ -177,11 +244,10 @@ class Simulator:
         )
         info = payload(firmware=FIRMWARE, board=BOARD, ip=lan_ip(), reset_reason=self.reset_reason)
         await client.publish(self.topic(contract.KIND_INFO), info, 1, retain=True)
-        await client.publish(
-            self.topic(contract.KIND_COMPONENTS), payload(components=COMPONENTS), 1, retain=True
-        )
+        await self.publish_components(client)
         await client.subscribe(self.topic(contract.KIND_CMD), qos=contract.CMD_QOS)
         await client.subscribe(self.topic(contract.KIND_MODE), qos=contract.MODE_QOS)
+        await client.subscribe(self.topic(contract.KIND_COMPASS), qos=contract.COMPASS_QOS)
         await self.log(client, "info", f"Simulator '{self.device_id}' verbonden")
         if not self.spoke_at_start:
             # The firmware speaks at power-on (also without wifi); the simulator at its first connection
@@ -198,6 +264,10 @@ class Simulator:
             for task in self.diag.values():
                 task.cancel()
             self.diag.clear()
+            if self.calibration is not None:
+                self.calibration.cancel()
+                self.calibration = None
+            self.stop_alignment()
 
     async def telemetry_loop(self, client: aiomqtt.Client) -> None:
         while True:
@@ -219,12 +289,24 @@ class Simulator:
                 "heading_deg": round(random.uniform(0, 360), 1),
                 "mic_db": round(random.uniform(-70, -45), 1),
                 "button_pressed": False,
+                **self.compass_measurements(),
             }
             await client.publish(
                 self.topic(contract.KIND_TELEMETRY), payload(uptime_ms=self.uptime_ms(), data=data)
             )
             await self.log(client, "debug", f"telemetrie verstuurd ({data['temp_c']} °C)")
             await asyncio.sleep(self.interval)
+
+    def compass_measurements(self) -> dict[str, float | int]:
+        """In `target`: the fake distance (5 m less each time, down to 0) and bearing; otherwise nothing."""
+        if self.compass_mode != contract.COMPASS_TARGET or self.target_distance_m is None:
+            return {}
+        data: dict[str, float | int] = {
+            "target_distance_m": self.target_distance_m,
+            "target_bearing_deg": TARGET_BEARING_DEG,
+        }
+        self.target_distance_m = max(0, self.target_distance_m - TARGET_STEP_M)
+        return data
 
     def stop_live(self) -> None:
         if self.live is not None:
@@ -249,6 +331,7 @@ class Simulator:
                 "chip_temp_c": round(random.uniform(39.0, 41.0), 1),
                 "accel_g": round(random.uniform(0.95, 1.1), 3),
                 "heading_deg": round(random.uniform(0, 360), 1),
+                **compass_diagnosis(),
                 "mic_db": round(random.uniform(-70, -45), 1),
                 "button_pressed": 0,
             }
@@ -285,6 +368,8 @@ class Simulator:
             raw = bytes(message.payload) if isinstance(message.payload, bytes | bytearray) else b""
             if message.topic.value == self.topic(contract.KIND_MODE):
                 await self.handle_mode(client, raw)
+            elif message.topic.value == self.topic(contract.KIND_COMPASS):
+                await self.handle_compass(client, raw)
             else:
                 await self.handle_command(client, raw)
 
@@ -306,6 +391,68 @@ class Simulator:
         if phrase:
             await self.speak(client, phrase)
 
+    async def handle_compass(self, client: aiomqtt.Client, raw: bytes) -> None:
+        """Like the firmware: the ring follows the compass; a new target starts the fake walk again."""
+        if not raw:
+            return  # an empty retained message clears the topic: keep the last compass (like NVS)
+        try:
+            message = contract.Compass.model_validate_json(raw)
+        except ValueError:
+            await self.log(client, "warn", "Ongeldig kompasbericht genegeerd", "compass")
+            return
+        self.compass_mode = message.mode
+        self.target_distance_m = TARGET_START_M if message.mode == contract.COMPASS_TARGET else None
+        await self.log(client, "info", compass_text(message), "compass")
+
+    async def calibration_loop(self, client: aiomqtt.Client, seconds: int) -> None:
+        await asyncio.sleep(seconds)
+        self.calibration = None
+        self.calibrated = True
+        text = "Kompas gekalibreerd: offset 0.0/0.0/0.0 uT, schaal 1.00/1.00/1.00 (simulator)"
+        await self.log(client, "info", text, "compass")
+        await self.publish_components(client)  # like the firmware: the app hears the outcome
+
+    def start_calibration(self, client: aiomqtt.Client, seconds: int) -> None:
+        """A new calibration replaces the running one."""
+        if self.calibration is not None:
+            self.calibration.cancel()
+        self.calibration = asyncio.create_task(self.calibration_loop(client, seconds), name="calibrate")
+
+    async def alignment_timeout(self, client: aiomqtt.Client, seconds: float) -> None:
+        await asyncio.sleep(seconds)
+        self.alignment = None
+        await self.log(
+            client, "warn", f"Uitlijnen geannuleerd: na {int(seconds)} s niet vastgelegd", "compass"
+        )
+
+    def stop_alignment(self) -> bool:
+        """Ends a running alignment; False when none was running."""
+        if self.alignment is None:
+            return False
+        self.alignment.cancel()
+        self.alignment = None
+        return True
+
+    async def align_ring(self, client: aiomqtt.Client, step: str) -> str | None:
+        """Like compass::startAlignment/confirmAlignment/cancelAlignment: the error code, or None."""
+        if step == contract.ALIGN_RING_STEP_START:
+            self.stop_alignment()  # a new start begins the time-out again
+            self.alignment = asyncio.create_task(
+                self.alignment_timeout(client, ALIGN_TIMEOUT_S), name="align-ring"
+            )
+            text = "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden"
+            await self.log(client, "info", text, "compass")
+            return None
+        if not self.stop_alignment():
+            return contract.ERROR_INVALID_ARGS
+        if step == contract.ALIGN_RING_STEP_CONFIRM:
+            self.aligned = True
+            await self.log(client, "info", "Ring uitgelijnd", "compass")
+            await self.publish_components(client)
+        else:
+            await self.log(client, "info", "Uitlijnen geannuleerd", "compass")
+        return None
+
     async def handle_command(self, client: aiomqtt.Client, raw: bytes) -> None:
         try:
             command = contract.Command.model_validate_json(raw)
@@ -315,6 +462,7 @@ class Simulator:
         ok, error = True, None
         live_args: contract.LiveArgs | None = None
         diag_args: contract.DiagArgs | None = None
+        calibrate_args: contract.CalibrateCompassArgs | None = None
         args_model = contract.COMMAND_ARGS.get(command.name)
         if args_model is None:
             ok, error = False, contract.ERROR_UNKNOWN_COMMAND
@@ -341,6 +489,11 @@ class Simulator:
                     await self.log(client, "info", text, "gps")
                 elif command.name == contract.CMD_DIAG:
                     diag_args = args
+                elif command.name == contract.CMD_CALIBRATE_COMPASS:
+                    calibrate_args = args
+                elif command.name == contract.CMD_ALIGN_RING:
+                    error = await self.align_ring(client, args.step)
+                    ok = error is None
                 # Like the firmware: the same play_phrase id again only gets its ack
                 elif command.name == contract.CMD_PLAY_PHRASE and command.id != self.last_phrase_id:
                     self.last_phrase_id = command.id
@@ -362,6 +515,11 @@ class Simulator:
             if diag_args.seconds == 0 and diag_args.component in self.diag:
                 await self.log(client, "info", "Diagnose gestopt (stopcommando)", diag_args.component)
             self.start_diag(client, diag_args.component, diag_args.seconds)
+        if calibrate_args is not None:
+            # Like the firmware: the ack (started) is already out, the result comes as a log line
+            text = f"Kalibratie gestart: {calibrate_args.seconds} s rondjes en achtjes"
+            await self.log(client, "info", text, "compass")
+            self.start_calibration(client, calibrate_args.seconds)
 
 
 async def clear_retained(host: str, port: int, creds: dict[str, str]) -> None:

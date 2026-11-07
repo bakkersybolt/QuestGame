@@ -150,6 +150,12 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
   - **Overzicht:** status, **Onderdelen** (per onderdeel van de controller de stand "Werkt", "Niet gevonden", "Fout" of "Nog testen", de laatste meting en de oorzaak; testknoppen voor led-ring en speaker), laatste meting, firmware, bord, IP-adres en opstartreden ("Normaal aangezet", "Teruggezet na mislukte update", …), commando's, logs, nieuw wachtwoord en verwijderen. Na een rollback (`reset_reason: ota_rollback`) een waarschuwing: "De laatste update startte niet goed op; de vorige versie draait weer".
   - **Live:** kies een duur (30/60/120/300 s) en frequentie (1/2/5/10 Hz) en start of stop live meekijken; een grafiek per meting (heap, PSRAM, RSSI, chiptemperatuur) over de laatste 60 s, met de werkelijke frequentie. **Ping** toont de laatste vijf vertragingen in ms. Live data wordt niet opgeslagen.
 - **Nieuw (onboarding):** in Overzicht een blok **Koppeling**: de code van 4 cijfers (tonen, wijzigen met `PUT /devices/{id}/login-code`), de gekoppelde speler, de stand van de kop (`mode`) en "Ontkoppelen" (`POST /devices/{id}/unlink`). Zonder code: "Kies een code; zet hem onder de schroefdop".
+- **Kompas (sprint 5b):** in Overzicht, onder Koppeling, een blok **Kompas**:
+  - **Stand** (keuzelijst): "Uit", "Noorden" of "Doel van de opdracht" (`PUT /devices/{id}/compass`), met een korte uitleg per stand. In de stand "Doel van de opdracht" het huidige doel ("Wijst naar: Schuur (straal 10 m)") of "Geen opdracht met een doel".
+  - **Koers** en **Afstand tot het doel** uit de laatste telemetrie of live-meting, met het tijdstip ("Nog geen koers ontvangen." zolang er niets is).
+  - **Testopdracht:** plek (de plekken van het speelveld) en straal (5–30 m, standaard 10), "Testopdracht geven" (`POST /player/test-quest`; een open opdracht wordt afgebroken) en "Testopdracht stoppen" (`DELETE /player/test-quest`). Zonder gekoppelde speler staat het formulier uit met "Koppel eerst een speler aan deze communicator; dan kun je een testopdracht geven."; zonder plekken "Er zijn nog geen plekken. Voeg ze toe onder Speelveld."
+  - **"Kompas kalibreren"** stuurt `calibrate_compass` met 20 s, met de uitleg "Draai de communicator 20 tellen in rondjes en achtjes."
+  - Fouten: "Deze plek bestaat niet meer.", "Er is geen communicator gekoppeld.", "Dit apparaat bestaat niet meer."
 - **Nieuw:** een tab **Kalibratie** op de detailpagina. Daar kies je een label (rennen, lopen of stil) en een duur (10–60 s) en start je "Opnemen" (`POST /devices/{id}/recordings`). Daaronder staan de opnames als grafiek, met een download als CSV (`GET /devices/{id}/recordings?format=csv`).
 - **Toestanden:** controller offline → "Start", "Ping" en "Opnemen" staan uit, met de uitleg "De controller is niet verbonden". Tijdens een OTA-update weigert de controller `live`: "De controller is bezig met bijwerken".
 - **Toegang:** beheerder.
@@ -168,4 +174,5 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 | C. Buiten spelen en terugkomen | #2, met de details voor de beheerder in #6 en #7 |
 | B. Hoofdstuk en quest (na de onboarding) | #2 (terug te lezen in #3 en #4) |
 | Kalibratie van rennen | #9 |
+| Kompas uitproberen (testopdracht "Ga naar …") | #9 (de speler ziet de opdracht op #2) |
 | Onboarding opnieuw testen | #8 |

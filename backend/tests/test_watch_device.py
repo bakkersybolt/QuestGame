@@ -90,6 +90,13 @@ def test_log_line_has_time_topic_level_component_and_text():
         ("telemetry", {"uptime_ms": 5000, "data": {"temp_c": 21.5, "heap": 1}}, "uptime_ms=5000 temp_c=21.5"),
         ("cmd", {"id": "abcdefghij", "name": "blink", "args": {"times": 2}}, 'blink {"times":2} id=abcdefgh'),
         ("log", {"level": "warn", "msg": "zonder onderdeel"}, "[warn] zonder onderdeel"),
+        ("compass", {"mode": "off"}, "compass=off"),
+        ("compass", {"mode": "north"}, "compass=north"),
+        (
+            "compass",
+            {"mode": "target", "lat_e6": 52090500, "lon_e6": 5121000, "radius_m": 10},
+            "compass=target radius_m=10 lat_e6=52090500 lon_e6=5121000",
+        ),
     ],
 )
 def test_core_of_each_kind(kind, fields, core):
@@ -121,6 +128,69 @@ async def test_publish_mode_is_retained_on_the_mode_topic():
     client = FakeClient()
     assert await watch_device.publish_mode(client, "bord", "low_energy", out=lambda line: None) == 0
     assert client.published == [("devices/bord/mode", '{"v":1,"mode":"low_energy"}', 1, True)]
+
+
+# --- compass -------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", [contract.COMPASS_OFF, contract.COMPASS_NORTH])
+def test_compass_payload_without_target(mode):
+    assert json.loads(watch_device.compass_payload(mode)) == {"v": contract.VERSION, "mode": mode}
+
+
+def test_compass_target_in_micro_degrees_follows_the_contract():
+    payload = watch_device.compass_payload("target", lat=52.0905, lon=5.121, radius_m=10)
+    assert json.loads(payload) == {
+        "v": 1,
+        "mode": "target",
+        "lat_e6": 52_090_500,
+        "lon_e6": 5_121_000,
+        "radius_m": 10,
+    }
+    contract.Compass.model_validate_json(payload)
+
+
+@pytest.mark.parametrize(
+    ("mode", "fields", "error"),
+    [
+        ("quest", {}, "Onbekende kompasstand"),  # quest is a backend mode, the device only knows target
+        ("target", {"lat": 52.0, "lon": 5.1}, "--radius"),
+        ("target", {"lat": 52.0, "lon": 5.1, "radius_m": 31}, "radius_m"),
+        ("target", {"lat": 91.0, "lon": 5.1, "radius_m": 10}, "lat_e6"),
+        ("north", {"lat": 52.0, "lon": 5.1}, "alleen bij target"),
+    ],
+)
+def test_invalid_compass_messages_are_refused(mode, fields, error):
+    with pytest.raises(ValueError, match=error):
+        watch_device.compass_payload(mode, **fields)
+
+
+async def test_publish_compass_is_retained_qos1_on_the_compass_topic():
+    client = FakeClient()
+    payload = watch_device.compass_payload("north")
+    assert await watch_device.publish_compass(client, "bord", payload, out=lambda line: None) == 0
+    assert client.published == [("devices/bord/compass", '{"v":1,"mode":"north"}', 1, True)]
+
+
+def test_compass_cli_arguments():
+    args = watch_device.parse_args(
+        ["compass", "bord", "target", "--lat", "52.09", "--lon", "5.12", "--radius", "15"]
+    )
+    assert (args.action, args.device_id, args.mode, args.lat, args.lon, args.radius) == (
+        "compass",
+        "bord",
+        "target",
+        52.09,
+        5.12,
+        15,
+    )
+    with pytest.raises(SystemExit):
+        watch_device.parse_args(["compass", "bord", "quest"])
+
+
+async def test_an_invalid_compass_message_exits_with_2_before_connecting(capsys):
+    assert await watch_device.main(["compass", "bord", "target", "--lat", "52.0"]) == 2
+    assert "Ongeldig kompasbericht" in capsys.readouterr().err
 
 
 # --- cmd -----------------------------------------------------------------------------------------------
@@ -172,6 +242,10 @@ async def test_watch_subscribes_to_the_kinds_and_prints_every_message():
     assert await watch_device.watch(client, "bord", out=lines.append) == 0
     assert client.subscribed == [contract.topic("bord", kind) for kind in watch_device.WATCH_KINDS]
     assert len(lines) == 2 and lines[1].endswith("[info] hallo")
+
+
+def test_watch_shows_the_compass():
+    assert contract.KIND_COMPASS in watch_device.WATCH_KINDS
 
 
 async def test_until_stops_at_the_first_matching_line():

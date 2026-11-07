@@ -22,6 +22,12 @@ struct Measurement {
 // The build functions return the length of the JSON, or 0 when the buffer is too small.
 size_t buildTelemetry(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
 size_t buildStatus(char* buf, size_t size, const char* state);
+/**
+ * Room for one live message (live_stream.cpp): at most LIVE_MAX_ITEMS measurements in a buffer of LIVE_PAYLOAD_SIZE.
+ * A full message (all live keys, long values) fits; checked natively in test/test_contract/.
+ */
+constexpr size_t LIVE_MAX_ITEMS = 20;
+constexpr size_t LIVE_PAYLOAD_SIZE = 768;
 /** Live measurements during `live` (same shape as telemetry, other topic; never stored by the backend). */
 size_t buildLive(char* buf, size_t size, uint32_t uptimeMs, const Measurement* items, size_t count);
 /** The state of one part in a components message, e.g. {"camera", "error", "geen antwoord"}. */
@@ -72,6 +78,8 @@ struct Command {
     char diagComponent[16];  // diag: one of the DIAG_COMPONENT_* ids
     int diagSeconds;         // diag (0 = stop)
     char phrase[32];         // play_phrase: one of the PHRASE_* keys
+    int calibrateSeconds;    // calibrate_compass
+    char alignStep[8];       // align_ring: one of the ALIGN_RING_STEP_*
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };
@@ -89,6 +97,29 @@ bool isPhrase(const char* key);
  * is then empty.
  */
 ParseResult parseMode(const char* json, size_t len, char* out, size_t size);
+
+/** A message on the topic `compass`. The target fields are only filled with COMPASS_MODE_TARGET. */
+struct CompassMessage {
+    char mode[8];  // one of the COMPASS_MODE_*
+    int32_t latE6;  // target latitude in micro-degrees
+    int32_t lonE6;  // target longitude in micro-degrees
+    int radiusM;    // arrival radius in metres (COMPASS_RADIUS_M_MIN..MAX)
+};
+
+/** True for one of the COMPASS_MODE_* values. */
+bool isCompassMode(const char* value);
+
+/**
+ * Parses a message on the topic `compass`. InvalidArgs for an unknown mode, or a target with a missing or
+ * out-of-range field; `out` is then all zero (empty mode).
+ */
+ParseResult parseCompass(const char* json, size_t len, CompassMessage& out);
+
+/**
+ * Builds a compass message (the form the backend sends), e.g. to keep it in NVS and parse it again at boot.
+ * The target fields are only written with COMPASS_MODE_TARGET.
+ */
+size_t buildCompass(char* buf, size_t size, const CompassMessage& message);
 
 /** True for a part that can send a diag message (DIAG_COMPONENT_*). */
 bool isDiagComponent(const char* id);

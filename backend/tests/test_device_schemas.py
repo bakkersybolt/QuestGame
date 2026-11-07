@@ -59,6 +59,7 @@ def test_device_read_has_ip_and_reset_reason():
             "board": "firebeetle2-esp32s3",
             "ip": "192.168.1.42",
             "reset_reason": "ota_rollback",
+            "compass": {"mode": "quest", "target": None},
             "created_at": SENT,
         }
     )

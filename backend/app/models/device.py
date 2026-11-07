@@ -21,6 +21,18 @@ class DeviceMode(StrEnum):
     CONNECTED = "connected"
 
 
+class CompassMode(StrEnum):
+    """What the led ring shows as a compass needle, chosen per device on #9.
+
+    `quest` points to the place of the player's open quest; the backend turns it into the contract's `target`
+    (or `off` without such a quest) on the retained topic `compass` (app/services/compass.py).
+    """
+
+    OFF = "off"
+    NORTH = "north"
+    QUEST = "quest"
+
+
 class Device(Base):
     __tablename__ = "devices"
     # NULL does not count as a duplicate: devices without a code are fine
@@ -50,6 +62,10 @@ class Device(Base):
     # DeviceMode: the last value sent (retained) on the topic `mode`; publish it after a change (publish_mode)
     mode: Mapped[str] = mapped_column(
         String(16), default=DeviceMode.UNLINKED, server_default=DeviceMode.UNLINKED.value
+    )
+    # CompassMode; the resolved message goes (retained) on the topic `compass` (publish_compass)
+    compass_mode: Mapped[str] = mapped_column(
+        String(8), default=CompassMode.QUEST, server_default=CompassMode.QUEST.value
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

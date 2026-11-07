@@ -38,12 +38,19 @@ char deviceId[40];
 char statusTopic[96];
 char cmdTopic[96];
 char modeTopic[96];
+char compassTopic[96];
 
 // The last received mode, set in the esp-mqtt task and read in the main loop
 portMUX_TYPE modeLock = portMUX_INITIALIZER_UNLOCKED;
 char pendingMode[16];
 volatile bool modePending = false;
 ModeHandler modeHandler = nullptr;
+
+// The last received compass message (retained topic `compass`), same pattern as the mode
+portMUX_TYPE compassLock = portMUX_INITIALIZER_UNLOCKED;
+contract::CompassMessage pendingCompass;
+volatile bool compassPending = false;
+CompassHandler compassHandler = nullptr;
 char offlinePayload[48];
 
 // Runs in the esp-mqtt task: only fixed buffers and values that are safe to read from another task
@@ -63,6 +70,7 @@ void onConnected() {
     }
     esp_mqtt_client_subscribe(client, cmdTopic, 1);
     esp_mqtt_client_subscribe(client, modeTopic, 1);
+    esp_mqtt_client_subscribe(client, compassTopic, 1);
     LOG_INFO("MQTT verbonden met %s", uri);
 }
 
@@ -83,10 +91,24 @@ void handleMode(esp_mqtt_event_handle_t event) {
     portEXIT_CRITICAL(&modeLock);
 }
 
+void handleCompass(esp_mqtt_event_handle_t event) {
+    contract::CompassMessage message;
+    contract::ParseResult result = contract::parseCompass(event->data, event->data_len, message);
+    if (result != contract::ParseResult::Ok) {
+        Serial.printf("[warn] Ongeldig kompasbericht genegeerd (%s)\n", contract::errorCode(result));
+        return;
+    }
+    portENTER_CRITICAL(&compassLock);
+    pendingCompass = message;
+    compassPending = true;
+    portEXIT_CRITICAL(&compassLock);
+}
+
 void onData(esp_mqtt_event_handle_t event) {
-    // Only complete, small messages on our own cmd and mode topics; esp-mqtt splits larger ones into chunks
+    // Only complete, small messages on our own cmd, mode and compass topics; esp-mqtt splits larger ones
     bool isMode = isTopic(event, modeTopic);
-    if (!isMode && !isTopic(event, cmdTopic)) {
+    bool isCompass = !isMode && isTopic(event, compassTopic);
+    if (!isMode && !isCompass && !isTopic(event, cmdTopic)) {
         return;
     }
     if (event->current_data_offset != 0 || event->data_len != event->total_data_len ||
@@ -96,6 +118,10 @@ void onData(esp_mqtt_event_handle_t event) {
     }
     if (isMode) {
         handleMode(event);
+        return;
+    }
+    if (isCompass) {
+        handleCompass(event);
         return;
     }
     IncomingCommand cmd;
@@ -157,6 +183,7 @@ void begin(const DeviceConfig& cfg) {
     contract::buildTopic(statusTopic, sizeof(statusTopic), deviceId, contract::KIND_STATUS);
     contract::buildTopic(cmdTopic, sizeof(cmdTopic), deviceId, contract::KIND_CMD);
     contract::buildTopic(modeTopic, sizeof(modeTopic), deviceId, contract::KIND_MODE);
+    contract::buildTopic(compassTopic, sizeof(compassTopic), deviceId, contract::KIND_COMPASS);
     contract::buildStatus(offlinePayload, sizeof(offlinePayload), contract::STATE_OFFLINE);
 
     commandQueue = xQueueCreate(4, sizeof(IncomingCommand));
@@ -230,17 +257,30 @@ void onMode(ModeHandler handler) {
     modeHandler = handler;
 }
 
+void onCompass(CompassHandler handler) {
+    compassHandler = handler;
+}
+
 void maintain() {
-    if (!modePending) {
-        return;
+    if (modePending) {
+        char mode[sizeof(pendingMode)];
+        portENTER_CRITICAL(&modeLock);
+        memcpy(mode, pendingMode, sizeof(mode));
+        modePending = false;
+        portEXIT_CRITICAL(&modeLock);
+        if (modeHandler) {
+            modeHandler(mode);
+        }
     }
-    char mode[sizeof(pendingMode)];
-    portENTER_CRITICAL(&modeLock);
-    memcpy(mode, pendingMode, sizeof(mode));
-    modePending = false;
-    portEXIT_CRITICAL(&modeLock);
-    if (modeHandler) {
-        modeHandler(mode);
+    if (compassPending) {
+        contract::CompassMessage message;
+        portENTER_CRITICAL(&compassLock);
+        message = pendingCompass;
+        compassPending = false;
+        portEXIT_CRITICAL(&compassLock);
+        if (compassHandler) {
+            compassHandler(message);
+        }
     }
 }
 

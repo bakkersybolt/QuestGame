@@ -1,10 +1,10 @@
 ---
 onderwerp: Firmware
 categorie: onderdeel
-trefwoorden: [firmware, kop, stem, mode, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden, sensor, onderdelen, pinnen, i2c, i2s, keypad, led-ring, speaker, microfoon, sd]
+trefwoorden: [firmware, kop, stem, mode, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden, sensor, onderdelen, pinnen, i2c, i2s, keypad, led-ring, speaker, microfoon, sd, kompas, compass, gyroscoop, kalibreren, uitlijnen]
 code:
   - firmware/
-bijgewerkt: sprint-5
+bijgewerkt: sprint-5b
 ---
 
 # Firmware
@@ -21,27 +21,29 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `serial_console` | Instellen via USB (`tools/provision_device.py`), `hello` en fabrieksinstellingen |
 | `ble_provisioning` | Instellen via BLE; staat uit tot het ontwerp erom vraagt |
 | `wifi_link` | Wifi, opnieuw verbinden met oplopende pauze |
-| `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden; leest het retained topic `mode` en geeft het in de hoofdlus aan een callback (`main.cpp` geeft het aan `head` en `voice`) |
+| `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden; leest de retained topics `mode` en `compass` en geeft ze in de hoofdlus aan een callback (`main.cpp` geeft `mode` aan `head` en `voice`, `compass` aan `compass`) |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
-| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`, `play_phrase`) en een ack sturen; `live` tijdens een update krijgt de fout `busy`; `play_phrase` zonder WAV `not_found`, hetzelfde commando-id nog eens alleen de ack |
-| `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |
+| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`, `play_phrase`, `calibrate_compass`, `align_ring`) en een ack sturen; `live` tijdens een update krijgt de fout `busy`; `play_phrase` zonder WAV `not_found`, hetzelfde commando-id nog eens alleen de ack |
+| `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA. Hooguit `LIVE_MAX_ITEMS` (20) metingen in `LIVE_PAYLOAD_SIZE` (768) bytes (`lib/contract/messages.h`, native getest); past iets niet, dan één waarschuwing in de log |
 | `time_sync` | Klok via NTP (`pool.ntp.org`, Nederlandse tijd) |
 | `ota_link` | Bijwerken via wifi (ArduinoOTA) en de enige plek die mDNS start |
 | `boot_guard` | Rollback na een mislukte update; opstartreden (een reset via USB wordt `unknown`, de resetknop `power_on`) |
 | `remote_log` | Logs naar USB en naar `devices/<id>/log`; `LOGC_INFO(contract::COMPONENT_GPS, …)` geeft de regel een onderdeel mee |
 | `diag` | Diagnose per onderdeel (`diag`, GPS en microfoon, hooguit 600 s): elke seconde een bericht op `diag`. Voor de GPS leest `sensors` dan ook de NMEA-zinnen, niet-blokkerend, en stuurt ze alleen na `lib/nmea` |
 | `status_led` | Led: snel = niet ingesteld, langzaam = verbinden, korte puls = verbonden, dubbel = bijwerken |
-| `pins.h` | Pinnen en I2C-adressen, overgenomen uit `.docs/hardware/design-docs/aansluitschema.md` |
+| `pins.h` | Pinnen en I2C-adressen, overgenomen uit `.docs/hardware/design-docs/aansluitschema.md`; ook de assen van het kompas (`MAG_AXES`) en de richting van de ring (`RING_CLOCKWISE`) |
 | `components` | Status per onderdeel; retained op `components` na elke verbinding en na een verandering (hooguit 1× per s) |
-| `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw |
+| `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw. Versnelling, gyroscoop en kompas elke 25 ms (~40 Hz) naar `compass` (de leestijd staat ~50 s na het opstarten één keer in de log: "Beweging: …") |
 | `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10; staat uit tot `KEYPAD_ENABLED=1` in `platformio.ini`); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
 | `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`: probeert bij het starten beide draadvolgordes en beide kanalen, en elke 30 s opnieuw zolang hij stil is; speaker (I2S1) met testtoon (hooguit 3 s, zacht), piep en `writeSpeaker` voor de stem (DMA-buffer ± 256 ms); geen nieuwe microfoonproef terwijl de speaker speelt |
-| `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; toont de kop, behalve tijdens een test (`test_led_ring`, `test_gps`) |
+| `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; toont de kop, behalve tijdens een test (`test_led_ring`, `test_gps`) of als `compass::ownsRing()` (kompas, kalibreren, uitlijnen) |
 | `head` | De kop volgt `mode`: `unlinked` knippert rood (1,1 s), `low_energy` rustig grijs met afwisselend bleek goud, `connected` zacht wit. Bewaard in NVS (sleutel `mode`), zonder waarde `unlinked`. Patroon en "welke zin bij welke wisseling" in `head.h` (native getest) |
+| `compass` | De ring als kompasnaald (stand `off`/`north`/`target`), kalibreren en ring uitlijnen; bewaart bericht, kalibratie en uitlijning in NVS (`compass`, `compass_cal`, `ring_align`); meldt `target_distance_m`/`target_bearing_deg` en de diagnose in de live-stream. De GPS-positie blijft in het geheugen. Zie [Kompas](kompas.md) |
 | `voice` | Speelt `/phrases/<sleutel>.wav` uit LittleFS in stukjes af; bij opstart in `unlinked` en bij een echte wisseling van `mode`. Zie [Stem](stem.md) |
 | `gps_test` | Satelliettest voor buiten (`test_gps`, 1–60 min, ook zonder wifi): led 1 rood, een groene led per satelliet (hooguit 7, 40 % helderheid), knippert rood zonder GPS; stopt na de tijd of met de duimknop. Geen camera-controle tijdens de test (de klok stoort de GPS). Uitslag in `detail` van `gps`; patroon en tekst in `lib/gps_test` (native getest) |
 | `storage` | microSD (SPI): alleen of er een kaart is; zonder kaart elke 30 s opnieuw |
 | `lib/contract`, `lib/provisioning`, `lib/inputs`, `lib/gps_test` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
+| `lib/compass` | Kalibratie, koers met kantelcorrectie, gyrofilter, afstand en peiling, ringpatronen; native getest in `test/test_compass` |
 | `lib/wav` | Controleert de WAV-header (mono 16 kHz 16 bit) en maakt stereo met volume; native getest in `test/test_wav` |
 | `lib/nmea` | Haalt breedte, lengte, hoogte, snelheid en koers uit de NMEA-zinnen en gooit onbekende zinnen weg (privacy); native getest in `test/test_nmea` |
 
@@ -79,3 +81,4 @@ Elk onderdeel meldt `ok`, `missing`, `error`, `unchecked` of `disabled` (uitgeze
 
 - [Koppeling met de hardware](koppeling.md)
 - [Stem van de communicator](stem.md)
+- [Kompas op de led-ring](kompas.md)

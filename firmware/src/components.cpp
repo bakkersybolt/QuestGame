@@ -81,6 +81,10 @@ void set(Id id, State state, const char* detail) {
     dirty = true;
 }
 
+void republish() {
+    dirty = true;
+}
+
 State state(Id id) {
     size_t i = static_cast<size_t>(id);
     return i < COUNT ? entries[i].state : State::Missing;

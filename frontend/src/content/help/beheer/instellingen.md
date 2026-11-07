@@ -1,10 +1,10 @@
 ---
 title: Instellingen
 category: beheer
-keywords: [instellingen, speler, naam, leeftijd, energie, maatje, onboarding, opnieuw beginnen, reset, voortgang wissen]
+keywords: [instellingen, speler, naam, leeftijd, energie, maatje, onboarding, reset, voortgang wissen, testopdracht]
 roles: []
 status: published
-updated: sprint-5
+updated: sprint-5b-kompas
 ---
 
 ## Wat is het
@@ -23,7 +23,7 @@ Wil je de eerste keer verbinden opnieuw doen, bijvoorbeeld om te testen? Kies **
 
 - Wachters, meters, berichten en opdrachten worden gewist; de energie gaat terug naar 5%.
 - De communicator wordt ontkoppeld: de kop knippert rood en hij zegt "Niet verbonden. Log in.".
-- De code van de communicator blijft staan. Het kind kan meteen opnieuw verbinden.
+- De code van de communicator blijft staan. Het kind kan meteen opnieuw verbinden en krijgt dan weer de eerste opdracht. Zo krijg je die ook terug na een testopdracht (zie [Kompas](../apparaten/kompas.md)).
 
 ## Goed om te weten
 

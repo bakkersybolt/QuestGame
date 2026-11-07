@@ -13,6 +13,7 @@ import { toast } from 'vue-sonner'
 import FormAlert from '@/components/common/FormAlert.vue'
 import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
 import DebugPanel from '@/components/devices/DebugPanel.vue'
+import DeviceCompassCard, { type CompassLog, type CompassReading } from '@/components/devices/DeviceCompassCard.vue'
 import DeviceComponentsCard from '@/components/devices/DeviceComponentsCard.vue'
 import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
 import DeviceLinkCard, { type DeviceLink } from '@/components/devices/DeviceLinkCard.vue'
@@ -47,6 +48,7 @@ import {
 } from '@/services/devices'
 import type {
   CommandArg,
+  CompassState,
   Contract,
   Device,
   DeviceCommand,
@@ -82,6 +84,10 @@ const device = ref<Device | null>(null)
 const latest = ref<TelemetryPoint | null>(null)
 /** Latest value per key for Onderdelen: telemetry, overwritten by live data (a few times per second during Live). */
 const partData = ref<Record<string, Measurement>>({})
+/** Heading and distance to the target for the block Kompas, from telemetry and live data. */
+const compassReading = ref<CompassReading | null>(null)
+/** The newest log line of the part `compass`: the block Kompas shows the outcome of calibrating and aligning. */
+const compassLog = ref<CompassLog | null>(null)
 const commands = ref<DeviceCommand[]>([])
 const contract = ref<Contract | null>(null)
 const logs = ref<{ at: string; level: LogLevel; msg: string }[]>([])
@@ -109,6 +115,30 @@ const LOG_CLASS: Record<LogLevel, string> = {
   error: 'text-destructive',
 }
 
+const COMPASS_KEYS = ['heading_deg', 'target_distance_m'] as const
+
+function numberOrNull(value: Measurement | undefined): number | null {
+  return typeof value === 'number' ? value : null
+}
+
+/**
+ * Updates the compass reading from a message with `heading_deg` or `target_distance_m`; other messages leave it.
+ * Telemetry carries all measurements, so a missing distance there means none (no target or no GPS fix); a live
+ * message only overwrites what it carries.
+ */
+function updateCompassReading(data: Record<string, Measurement>, at: string, complete: boolean): void {
+  if (!COMPASS_KEYS.some((key) => key in data)) return
+  const previous = compassReading.value
+  const pick = (key: (typeof COMPASS_KEYS)[number]) =>
+    key in data || complete ? numberOrNull(data[key]) : (previous?.[key] ?? null)
+  compassReading.value = { heading_deg: pick('heading_deg'), target_distance_m: pick('target_distance_m'), at }
+}
+
+/** A new stand or target from the block Kompas. */
+function applyCompass(compass: CompassState): void {
+  if (device.value) device.value.compass = compass
+}
+
 function argsOf(name: string): [string, CommandArg][] {
   return Object.entries(contract.value?.commands[name]?.properties ?? {})
 }
@@ -124,6 +154,7 @@ async function load(): Promise<void> {
     device.value = d
     latest.value = telemetry[0] ?? null
     partData.value = { ...(telemetry[0]?.data ?? {}) }
+    if (telemetry[0]) updateCompassReading(telemetry[0].data, telemetry[0].received_at, true)
     commands.value = cmds
     contract.value = c
     for (const name of Object.keys(c.commands)) {
@@ -148,6 +179,7 @@ function onEvent(event: DeviceEvent): void {
     case 'telemetry':
       latest.value = { received_at: event.at, uptime_ms: event.uptime_ms, data: event.data }
       partData.value = { ...partData.value, ...event.data }
+      updateCompassReading(event.data, event.at, true)
       d.online = true
       d.last_seen_at = event.at
       break
@@ -168,11 +200,13 @@ function onEvent(event: DeviceEvent): void {
       break
     case 'live':
       partData.value = { ...partData.value, ...event.data }
+      updateCompassReading(event.data, event.at, false)
       d.online = true
       d.last_seen_at = event.at
       break
     case 'log':
       logs.value = [{ at: event.at, level: event.level, msg: event.msg }, ...logs.value].slice(0, MAX_LOGS)
+      if (event.component === 'compass') compassLog.value = { at: event.at, level: event.level, msg: event.msg }
       break
     case 'ack': {
       const command = commands.value.find((c) => c.id === event.command_id)
@@ -290,6 +324,15 @@ onMounted(load)
           <DeviceInfoCard :device="device" />
 
           <DeviceLinkCard :device="device" @updated="applyLink" />
+
+          <DeviceCompassCard
+            :device="device"
+            :reading="compassReading"
+            :compass-log="compassLog"
+            :busy="busy !== null"
+            @updated="applyCompass"
+            @command="send"
+          />
 
           <DeviceComponentsCard
             :components="device.components"

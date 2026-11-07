@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import simulate_device  # noqa: E402 - lives in tools/, found through the path above
@@ -19,6 +21,7 @@ class FakeClient:
     def __init__(self, host: str, port: int, **kwargs: object) -> None:
         self.host, self.port, self.kwargs = host, port, kwargs
         self.published: list[tuple[str, bytes, int, bool]] = []
+        self.subscribed: list[tuple[str, int]] = []
         FakeClient.instances.append(self)
 
     async def __aenter__(self) -> "FakeClient":
@@ -31,7 +34,7 @@ class FakeClient:
         self.published.append((topic, payload, qos, retain))
 
     async def subscribe(self, topic: str, qos: int = 0) -> None:
-        return None
+        self.subscribed.append((topic, qos))
 
 
 async def test_clear_retained_publishes_empty_retained_status_info_and_components(monkeypatch):
@@ -48,6 +51,36 @@ async def test_clear_retained_publishes_empty_retained_status_info_and_component
         ("devices/sim-x/info", b"", 1, True),
         ("devices/sim-x/components", b"", 1, True),
     ]
+
+
+def components(client: "FakeClient") -> dict[str, dict[str, str]]:
+    """The parts in the last `components` message the simulator published ({} when none)."""
+    for topic, raw, *_ in reversed(client.published):
+        if topic.endswith("/components"):
+            return contract.Components.model_validate_json(raw).model_dump()["components"]
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("calibrated", "aligned", "detail"),
+    [
+        (False, False, "niet gekalibreerd"),
+        (True, False, "gekalibreerd, niet uitgelijnd"),
+        (True, True, "gekalibreerd en uitgelijnd"),
+        (False, True, "uitgelijnd, niet gekalibreerd"),
+    ],
+)
+def test_compass_detail_like_the_firmware(calibrated: bool, aligned: bool, detail: str):
+    assert simulate_device.compass_detail(calibrated, aligned) == detail
+
+
+def test_simulated_compass_diagnosis_is_upright_and_still():
+    data = simulate_device.compass_diagnosis()
+    assert set(data) <= set(contract.MEASUREMENTS)
+    contract.Live.model_validate({"v": 1, "uptime_ms": 1, "data": data})
+    assert 9.7 < data["acc_x"] < 9.9 and data["tilt_deg"] < 2
+    field = (data["mag_x_ut"] ** 2 + data["mag_y_ut"] ** 2 + data["mag_z_ut"] ** 2) ** 0.5
+    assert 45 < field < 55  # the field of the earth in the Netherlands
 
 
 def test_simulated_components_are_valid_and_complete():
@@ -170,3 +203,115 @@ async def test_simulator_plays_phrases_like_the_firmware():
         "🔊 Verbonden. Energie laag.",
         "Stem: /phrases/not_connected_log_in.wav ontbreekt, piep",
     ]
+
+
+# --- Compass (sprint 5b) ---
+
+TARGET = b'{"v":1,"mode":"target","lat_e6":52090500,"lon_e6":5121000,"radius_m":10}'
+
+
+async def test_simulator_subscribes_to_the_compass():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+
+    async def no_commands(_client: object) -> None:
+        return None
+
+    simulator.command_loop = no_commands  # type: ignore[method-assign]  # run() returns right away
+    await simulator.run(client)  # type: ignore[arg-type]  # FakeClient stands in for aiomqtt.Client
+    assert ("devices/sim-x/compass", contract.COMPASS_QOS) in client.subscribed
+
+
+async def test_simulator_logs_the_compass():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    assert simulator.compass_mode == "off"  # like the firmware without a stored compass
+    await simulator.handle_compass(client, TARGET)
+    await simulator.handle_compass(client, b'{"v":1,"mode":"north"}')
+    await simulator.handle_compass(client, b'{"v":1,"mode":"target"}')  # target without its fields
+    await simulator.handle_compass(client, b"")  # a cleared retained topic: keeps the last one
+    await simulator.handle_compass(client, b'{"v":1,"mode":"off"}')
+    assert logs(client) == [
+        "kompas: doel 10 m straal",
+        "kompas: noorden",
+        "Ongeldig kompasbericht genegeerd",
+        "kompas: uit",
+    ]
+    assert simulator.compass_mode == "off"
+
+
+async def test_simulator_walks_to_the_target_in_steps_of_5_m():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    assert simulator.compass_measurements() == {}  # off: no target measurements
+    await simulator.handle_compass(client, TARGET)
+    distances = []
+    for _ in range(15):
+        data = simulator.compass_measurements()
+        contract.Telemetry.model_validate({"v": 1, "uptime_ms": 1, "data": data})
+        assert 0 <= data["target_bearing_deg"] < 360
+        assert set(data) <= set(contract.MEASUREMENTS)
+        distances.append(data["target_distance_m"])
+    assert distances[:3] == [60, 55, 50]
+    assert distances[-3:] == [0, 0, 0]
+    await simulator.handle_compass(client, TARGET)  # a new target starts again
+    assert simulator.compass_measurements()["target_distance_m"] == 60
+    await simulator.handle_compass(client, b'{"v":1,"mode":"north"}')
+    assert simulator.compass_measurements() == {}
+
+
+async def test_simulator_calibrates_the_compass():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    for command_id, args, ok in (("a", {"seconds": 10}, True), ("b", {}, True), ("c", {"seconds": 5}, False)):
+        raw = json.dumps({"v": 1, "id": command_id, "name": "calibrate_compass", "args": args}).encode()
+        await simulator.handle_command(client, raw)
+        ack = json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+        assert ack["ok"] is ok, args
+    assert simulator.calibration is not None  # the second one replaced the first
+    simulator.calibration.cancel()
+    assert logs(client)[:2] == [
+        "Kalibratie gestart: 10 s rondjes en achtjes",
+        "Kalibratie gestart: 20 s rondjes en achtjes",
+    ]
+    await simulator.calibration_loop(client, 0)  # the time is up
+    assert logs(client)[-1].startswith("Kompas gekalibreerd: ")  # like the firmware
+    assert simulator.calibration is None
+    # Like the firmware: components again, with the new detail of the compass
+    assert components(client)["compass"] == {"state": "ok", "detail": "gekalibreerd, niet uitgelijnd"}
+
+
+async def test_simulator_aligns_the_ring():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+
+    async def align(command_id: str, args: dict[str, object]) -> dict[str, object]:
+        raw = json.dumps({"v": 1, "id": command_id, "name": "align_ring", "args": args}).encode()
+        await simulator.handle_command(client, raw)
+        return json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+
+    # confirm or cancel without start: invalid_args, like the firmware; an unknown step too
+    assert await align("a", {"step": "confirm"}) == {"v": 1, "id": "a", "ok": False, "error": "invalid_args"}
+    assert (await align("b", {"step": "cancel"}))["error"] == "invalid_args"
+    assert (await align("c", {"step": "stop"}))["error"] == "invalid_args"
+    assert (await align("d", {"step": "start"}))["ok"] is True
+    assert simulator.alignment is not None
+    assert (await align("e", {"step": "cancel"}))["ok"] is True
+    assert simulator.alignment is None and not simulator.aligned
+    assert (await align("f", {"step": "start"}))["ok"] is True
+    assert (await align("g", {"step": "confirm"}))["ok"] is True
+    assert simulator.aligned and simulator.alignment is None
+    assert components(client)["compass"]["detail"] == "uitgelijnd, niet gekalibreerd"
+    compass_logs = [log for log in logs(client) if not log.startswith("Commando")]
+    assert compass_logs == [
+        "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden",
+        "Uitlijnen geannuleerd",
+        "Uitlijnen gestart: houd de communicator rechtop en draai led 0 naar het noorden",
+        "Ring uitgelijnd",
+    ]
+    # Without confirm the time runs out
+    assert (await align("h", {"step": "start"}))["ok"] is True
+    simulator.stop_alignment()
+    await simulator.alignment_timeout(client, 0)
+    assert logs(client)[-1] == "Uitlijnen geannuleerd: na 0 s niet vastgelegd"
+    assert (await align("i", {"step": "confirm"}))["error"] == "invalid_args"

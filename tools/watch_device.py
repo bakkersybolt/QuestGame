@@ -1,21 +1,25 @@
-"""Watch a device on the broker: its logs live, set its `mode` or send it a command, without the backend.
+"""Watch a device on the broker: its logs live, set its `mode` or `compass`, or send it a command, without
+the backend.
 
     backend/.venv/bin/python tools/watch_device.py firebeetle                    # watch (Ctrl+C stops)
     backend/.venv/bin/python tools/watch_device.py watch firebeetle --seconds 10 # stop after 10 s
     backend/.venv/bin/python tools/watch_device.py watch firebeetle --until "mode=low_energy" --seconds 30
     backend/.venv/bin/python tools/watch_device.py mode firebeetle low_energy
+    backend/.venv/bin/python tools/watch_device.py compass firebeetle north
+    backend/.venv/bin/python tools/watch_device.py compass firebeetle target \
+        --lat 52.0905 --lon 5.121 --radius 10
     backend/.venv/bin/python tools/watch_device.py cmd firebeetle play_phrase \
         --args '{"phrase": "connected_low_energy"}'
 
 Connects with the broker's admin account (MQTT_ADMIN_USER/MQTT_ADMIN_PASSWORD from the .env in the project
 root or backend/.env, like the backend) under its own client id, so the backend stays connected.
-`watch` prints one line per message (time, topic, the core of the payload) of log, status, info, ack and
-mode (with --telemetry also telemetry). With --until it stops at the first line that contains the text: exit
-code 0, or 1 when --seconds ran out first. Agents: always give --seconds (`timeout` does not work in
-their shell).
-`mode` and `cmd` bypass the backend and its database: devices.mode keeps its value (the backend publishes
-that again at its next start or change) and the command is not stored (the backend logs "Ack ... voor
-onbekend commando"). Use them to test the device, not to play.
+`watch` prints one line per message (time, topic, the core of the payload) of log, status, info, ack, mode
+and compass (with --telemetry also telemetry). With --until it stops at the first line that contains the
+text: exit code 0, or 1 when --seconds ran out first. Agents: always give --seconds (`timeout` does not
+work in their shell).
+`mode`, `compass` and `cmd` bypass the backend and its database: devices.mode and devices.compass_mode keep
+their value (the backend publishes them again at its next start or change) and the command is not stored
+(the backend logs "Ack ... voor onbekend commando"). Use them to test the device, not to play.
 """
 
 import argparse
@@ -32,13 +36,14 @@ import aiomqtt
 
 from devtools import contract, mqtt_admin
 
-SUBCOMMANDS = ("watch", "mode", "cmd")
+SUBCOMMANDS = ("watch", "mode", "compass", "cmd")
 WATCH_KINDS = (
     contract.KIND_LOG,
     contract.KIND_STATUS,
     contract.KIND_INFO,
     contract.KIND_ACK,
     contract.KIND_MODE,
+    contract.KIND_COMPASS,
 )
 ACK_TIMEOUT_S = 10.0
 MAX_RAW = 200  # characters of a payload that is not JSON
@@ -71,6 +76,11 @@ def summarize(kind: str, payload: bytes) -> str:
         return str(data.get("state", data))
     if kind == contract.KIND_MODE:
         return f"mode={data.get('mode')}"
+    if kind == contract.KIND_COMPASS:
+        if data.get("mode") != contract.COMPASS_TARGET:
+            return f"compass={data.get('mode')}"
+        target = f"lat_e6={data.get('lat_e6')} lon_e6={data.get('lon_e6')}"
+        return f"compass=target radius_m={data.get('radius_m')} {target}"
     if kind == contract.KIND_ACK:
         result = "ok" if data.get("ok") else f"fout: {data.get('error')}"
         return f"id={str(data.get('id', ''))[:8]} {result}"
@@ -103,6 +113,25 @@ def mode_payload(mode: str) -> str:
     if mode not in contract.MODES:
         raise ValueError(f"Onbekende mode '{mode}' (kies uit: {', '.join(contract.MODES)})")
     return contract.Mode(v=contract.VERSION, mode=mode).model_dump_json()
+
+
+def compass_payload(
+    mode: str, lat: float | None = None, lon: float | None = None, radius_m: int | None = None
+) -> str:
+    """The retained compass message; `target` needs lat/lon in degrees (sent as micro-degrees) and a radius.
+
+    ValueError (pydantic's ValidationError is one) for a mode outside the contract or fields that do not fit.
+    """
+    if mode not in contract.COMPASS_MODES:
+        raise ValueError(f"Onbekende kompasstand '{mode}' (kies uit: {', '.join(contract.COMPASS_MODES)})")
+    fields: dict[str, Any] = {"v": contract.VERSION, "mode": mode}
+    if mode == contract.COMPASS_TARGET:
+        if lat is None or lon is None or radius_m is None:
+            raise ValueError("target heeft --lat, --lon en --radius nodig")
+        fields |= {"lat_e6": round(lat * 1_000_000), "lon_e6": round(lon * 1_000_000), "radius_m": radius_m}
+    elif lat is not None or lon is not None:
+        raise ValueError("--lat en --lon horen alleen bij target")
+    return contract.Compass.model_validate(fields).model_dump_json(exclude_none=True)
 
 
 def command_message(name: str, args: dict[str, Any], command_id: str | None = None) -> contract.Command:
@@ -147,6 +176,13 @@ async def publish_mode(client: aiomqtt.Client, device_id: str, mode: str, out: O
     topic = contract.topic(device_id, contract.KIND_MODE)
     await client.publish(topic, mode_payload(mode), qos=contract.MODE_QOS, retain=contract.MODE_RETAIN)
     out(f"mode={mode} retained op {topic} (de database van de backend weet dit niet)")
+    return 0
+
+
+async def publish_compass(client: aiomqtt.Client, device_id: str, payload: str, out: Output = _print) -> int:
+    topic = contract.topic(device_id, contract.KIND_COMPASS)
+    await client.publish(topic, payload, qos=contract.COMPASS_QOS, retain=contract.COMPASS_RETAIN)
+    out(f"{payload} retained op {topic} (de database van de backend weet dit niet)")
     return 0
 
 
@@ -223,6 +259,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p_mode.add_argument("device_id")
     p_mode.add_argument("mode", choices=contract.MODES)
 
+    p_compass = sub.add_parser(
+        "compass", parents=[common], help="kompas retained publiceren (omzeilt de database van de backend)"
+    )
+    p_compass.add_argument("device_id")
+    p_compass.add_argument("mode", choices=contract.COMPASS_MODES)
+    p_compass.add_argument("--lat", type=float, help="breedtegraad van het doel in graden (alleen target)")
+    p_compass.add_argument("--lon", type=float, help="lengtegraad van het doel in graden (alleen target)")
+    p_compass.add_argument("--radius", type=int, help="aankomststraal in meter, 5-30 (alleen target)")
+
     p_cmd = sub.add_parser(
         "cmd", parents=[common], help="commando sturen en op de ack wachten (omzeilt de backend)"
     )
@@ -240,6 +285,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
     command = None
+    compass = None
+    if args.action == "compass":
+        try:
+            compass = compass_payload(args.mode, args.lat, args.lon, args.radius)
+        except ValueError as error:
+            print(f"✗ Ongeldig kompasbericht: {error}", file=sys.stderr)
+            return 2
     if args.action == "cmd":
         try:
             parsed = json.loads(args.args)
@@ -253,6 +305,8 @@ async def main(argv: list[str]) -> int:
         async with connect(args.host, args.port) as client:
             if args.action == "mode":
                 return await publish_mode(client, args.device_id, args.mode)
+            if compass is not None:
+                return await publish_compass(client, args.device_id, compass)
             if command is not None:
                 return await send_command(client, args.device_id, command, args.timeout)
             kinds = WATCH_KINDS + ((contract.KIND_TELEMETRY,) if args.telemetry else ())

@@ -8,6 +8,9 @@
 // the battery meter (bus B), plus a check whether the camera answers on SCCB. Each part sets its state in
 // `components`; a part that is missing is looked for again every 10 s, so plugging it in later works.
 // Reading is short (a few ms per sensor) and paced in maintain(): no blocking waits.
+// Compass: the raw magnetometer and accelerometer go to `compass` (calibration, tilt correction, declination);
+// heading_deg is the corrected heading. In compass mode target the GPS position is read every second and handed
+// to `compass` only (memory only): it is never logged, sent or stored.
 namespace sensors {
 
 void begin();
@@ -24,7 +27,10 @@ void setGpsRaw(bool on);
  * sentences, already without position, into `lines`. The pointers stay valid until the next maintain().
  */
 size_t gpsDiag(contract::DiagField* out, size_t max, const char** lines, size_t& lineCount, size_t maxLines);
-/** The values that change quickly (accel_g, heading_deg), for the live stream. */
+/**
+ * The values that change quickly (accel_g, heading_deg, and in compass mode target with a fix target_distance_m
+ * and target_bearing_deg), for the live stream.
+ */
 size_t liveMeasurements(contract::Measurement* out, size_t max);
 
 }  // namespace sensors

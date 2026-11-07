@@ -13,6 +13,7 @@ class QuestType(StrEnum):
     RUN_INTERVALS = "run_intervals"
     STAND_STILL = "stand_still"
     BE_OUTSIDE = "be_outside"
+    GO_TO_PLACE = "go_to_place"
 
 
 class _Params(BaseModel):
@@ -39,10 +40,28 @@ class BeOutsideParams(_Params):
     minutes: int = Field(ge=5, le=60)
 
 
+GO_TO_PLACE_RADIUS_M_MIN = 5
+GO_TO_PLACE_RADIUS_M_MAX = 30
+GO_TO_PLACE_RADIUS_M_DEFAULT = 10
+
+
+class GoToPlaceParams(_Params):
+    """Go to the place `place_id`; arrived within `radius_m` metres (the compass of the ring points there).
+
+    `place_id` is also stored in `quests.place_id`, so the compass and the map find the target.
+    """
+
+    place_id: int
+    radius_m: int = Field(
+        default=GO_TO_PLACE_RADIUS_M_DEFAULT, ge=GO_TO_PLACE_RADIUS_M_MIN, le=GO_TO_PLACE_RADIUS_M_MAX
+    )
+
+
 QUEST_CATALOG: dict[QuestType, type[_Params]] = {
     QuestType.RUN_INTERVALS: RunIntervalsParams,
     QuestType.STAND_STILL: StandStillParams,
     QuestType.BE_OUTSIDE: BeOutsideParams,
+    QuestType.GO_TO_PLACE: GoToPlaceParams,
 }
 
 
@@ -65,3 +84,11 @@ ONBOARDING_QUEST_TYPE = QuestType.RUN_INTERVALS
 ONBOARDING_QUEST_PARAMS: dict[str, Any] = {"runs": 3, "seconds": 20}
 ONBOARDING_QUEST_REWARD = 30
 ONBOARDING_QUEST_INSTRUCTION = "Ren 3 keer kort, telkens 20 tellen. Neem alleen je communicator mee."
+
+# The test quest that the admin gives on #9 (POST /player/test-quest, source `test`; sprint 5b build plan)
+GO_TO_PLACE_REWARD = 10
+GO_TO_PLACE_INSTRUCTION = "Ga naar {place}. Volg het licht van je communicator."
+
+
+def go_to_place_instruction(place_name: str) -> str:
+    return GO_TO_PLACE_INSTRUCTION.format(place=place_name)

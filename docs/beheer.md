@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass, ring uitlijnen, align_ring, kompasassen, compass_axes, MAG_AXES]
 code:
   - backend/app/
-bijgewerkt: sprint-5
+bijgewerkt: sprint-5b
 ---
 
 # Beheer
@@ -26,7 +26,12 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Code van een communicator kiezen of wissen | #9 Apparaten, blok Koppeling, of `PUT /api/v1/devices/<id>/login-code` met `{"login_code": "3751"}` (`null` wist). Precies 4 cijfers, uniek over apparaten | beheerder |
 | Communicator ontkoppelen | #9 Apparaten, of `POST /api/v1/devices/<id>/unlink`: de kop gaat op `unlinked`; de code en de gegevens van de speler blijven | beheerder |
 | Onboarding opnieuw starten | #8 Instellingen, of `POST /api/v1/player/reset-onboarding`: wachters, meters, berichten en opdrachten weg, energie 5, communicator ontkoppeld; de code blijft. Zie [Onboarding](onderdelen/onboarding.md) | beheerder |
-| Meekijken met een apparaat op de broker (logs, `mode`), of `mode` of een commando sturen zonder backend | `backend/.venv/bin/python tools/watch_device.py <id>` (`--seconds`, `--until`, `--telemetry`), `… mode <id> <mode>`, `… cmd <id> <naam> --args '<json>'`. `mode` en `cmd` omzeilen de database: alleen om te testen. Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
+| Kompasstand kiezen | #9 Apparaten, kaart Kompas, of `PUT /api/v1/devices/<id>/compass` met `{"mode": "off" \| "north" \| "quest"}`. De backend publiceert het topic `compass` retained. Zie [Kompas](onderdelen/kompas.md) | beheerder |
+| Testopdracht geven of stoppen | #9 Apparaten, kaart Kompas, of `POST /api/v1/player/test-quest` met `{"place_id": 4, "radius_m": 10}` (straal 5–30). Een open opdracht (bijv. de onboardingopdracht) wordt `cancelled`; "Onboarding opnieuw starten" maakt die weer aan. Stoppen: `DELETE /api/v1/player/test-quest` | beheerder |
+| Kompas kalibreren | #9 Apparaten, kaart Kompas, of het commando `calibrate_compass` (`seconds` 10–60, standaard 20); draai de communicator in rondjes en achtjes. Het resultaat staat in de log en bij het onderdeel Kompas ("gekalibreerd") | beheerder |
+| Ring uitlijnen (na het kalibreren, één keer na het inbouwen) | #9 Apparaten, kaart Kompas, "Ring uitlijnen": rechtop houden, de brandende led naar het noorden draaien, "Vastleggen". Zonder app: `… watch_device.py cmd <id> align_ring --args '{"step": "start"}'` en daarna `confirm` of `cancel`. Bij het onderdeel Kompas staat dan "gekalibreerd en uitgelijnd" | beheerder |
+| Kompasassen meten (als de naald bij kantelen wegloopt) | `backend/.venv/bin/python tools/compass_axes.py <id>` (60 s; `--seconds`, `--save <bestand>`, `--input <bestand>`). Draai de communicator ondertussen langzaam rond en kantel hem in alle richtingen. De tool print de regel `MAG_AXES` voor `firmware/src/pins.h`, of waarom er geen uitkomst is (te weinig bewogen, kalibratie twijfelachtig). Na een nieuwe `MAG_AXES`: firmware via OTA en de ring opnieuw uitlijnen | ontwikkelaar |
+| Meekijken met een apparaat op de broker (logs, `mode`, `compass`), of `mode`, het kompas of een commando sturen zonder backend | `backend/.venv/bin/python tools/watch_device.py <id>` (`--seconds`, `--until`, `--telemetry`), `… mode <id> <mode>`, `… compass <id> off\|north`, `… compass <id> target --lat <graden> --lon <graden> --radius <m>`, `… cmd <id> <naam> --args '<json>'`. `mode`, `compass` en `cmd` omzeilen de database: alleen om te testen. Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
 | Stem opnieuw maken (nieuwe of gewijzigde zin in `phrases`) | `backend/.venv/bin/python tools/make_phrases.py` (macOS; `--only <sleutel>` voor één zin, `--check` meldt ontbrekende WAV's), daarna de WAV's committen. Zie [Stem](onderdelen/stem.md) | ontwikkelaar |
 | Zinnen op de communicator zetten | `cd firmware && pio run -e ota -t uploadfs` (via USB: `-e dev`); wist alleen LittleFS | ontwikkelaar |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
@@ -93,4 +98,8 @@ Is de opstartreden daarna **Teruggezet na mislukte update** (`ota_rollback`), da
 | OTA-upload op macOS: "Host … Not Found" of "No route to host" | macOS blokkeert het lokale netwerk voor de terminal of editor: zet die aan bij Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk, en start de terminal opnieuw |
 | OTA-upload krijgt geen antwoord | Klopt `OTA_HOST`? Staan laptop en controller op hetzelfde netwerk? Is de controller na het flashen opnieuw ingesteld met `OTA_PASSWORD`? |
 | OTA-upload: "Authentication Failed" | `OTA_PASSWORD` in `.env` is anders dan op de controller: draai `provision_device.py` opnieuw (via USB) |
+| Kaart Kompas: "Kalibratie verworpen" | Te weinig gedraaid of te dicht bij metaal; de vorige kalibratie blijft. Opnieuw, rondjes en achtjes, verder van metaal |
+| Kompasnaald springt of valt weg bij kantelen | Assen van het kompas kloppen niet: meet ze met `tools/compass_axes.py` (zie de beheertaak hierboven) |
+| Kompaslicht draait de verkeerde kant op | Zet `RING_CLOCKWISE` in `firmware/src/pins.h` om, flash via OTA en lijn de ring opnieuw uit |
+| Ring loopt zwak rond in stand Doel van de opdracht | Geen GPS-fix (minder dan 4 satellieten): ga naar buiten, of test met `test_gps` |
 | De frontend krijgt geen antwoord van de API | Draait de backend op `BACKEND_PORT`? Staat `VITE_PROXY_TARGET` goed? Zie [configuratie.md](configuratie.md) |

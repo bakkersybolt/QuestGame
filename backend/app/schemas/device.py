@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field
 
 from app.iot.contract import DEVICE_ID_PATTERN
-from app.models.device import DeviceMode
+from app.models.device import CompassMode, DeviceMode
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -18,6 +18,32 @@ UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 class ComponentRead(BaseModel):
     state: str = Field(description="ok | missing | error | unchecked (component_states in het contract)")
     detail: str | None = None
+
+
+class CompassTarget(BaseModel):
+    """The place the ring points to: the open go_to_place quest of the linked player (no coordinates)."""
+
+    quest_id: int
+    place_id: int
+    place_name: str
+    radius_m: int = Field(description="Aankomststraal in meters (5-30)")
+
+
+class CompassState(BaseModel):
+    """The compass of a device as the app shows it on #9 (app/services/compass.py builds it)."""
+
+    mode: CompassMode = Field(description="off | north | quest (gekozen op #9)")
+    target: CompassTarget | None = Field(
+        description="Het doel bij mode quest met een open opdracht naar een plek; anders null"
+    )
+
+
+class CompassUpdate(BaseModel):
+    """PUT /devices/{device_id}/compass: the compass mode of the led ring."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: CompassMode
 
 
 class DeviceCreate(BaseModel):
@@ -49,6 +75,9 @@ class DeviceRead(BaseModel):
     login_code: str | None = Field(None, description="De code van 4 cijfers; null = nog geen code gekozen")
     player_id: int | None = Field(None, description="De gekoppelde speler; null = niet gekoppeld")
     mode: DeviceMode = DeviceMode.UNLINKED
+    # Compass on the led ring (sprint 5b): the chosen mode and the resolved target; not a column, built with
+    # app/services/compass.py `device_read` (DeviceRead.model_validate(device) alone does not work)
+    compass: CompassState
     created_at: UtcDatetime
 
 

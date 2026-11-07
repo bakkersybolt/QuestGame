@@ -1,11 +1,11 @@
 ---
 onderwerp: Architectuur
 categorie: architectuur
-trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, pdok, game-map, alembic, inloggen, esp32, firebeetle, ota, live, rollen, speler, beheerder, onboarding, controlescherm, stem]
+trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend, database, services, openstreetmap, pdok, game-map, alembic, inloggen, esp32, firebeetle, ota, live, rollen, speler, beheerder, onboarding, controlescherm, stem, kompas]
 code:
   - backend/app/
   - frontend/src/
-bijgewerkt: sprint-5
+bijgewerkt: sprint-5b
 ---
 
 # Architectuur
@@ -46,6 +46,7 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 | Inloggen en rollen | `backend/app/core/security.py`, `backend/app/api/deps.py`, `frontend/src/router/guard.ts` (zie [Inloggen en sessies](onderdelen/inloggen.md)) |
 | Speler, controlescherm en spelerkaart | `backend/app/services/{onboarding,player,console,player_map}.py`, `frontend/src/views/player/` (zie [Onboarding](onderdelen/onboarding.md)) |
 | Kop en stem van de communicator | `firmware/src/head.*`, `firmware/src/voice.*` (zie [Stem](onderdelen/stem.md)) |
+| Kompas op de led-ring en testopdracht | `backend/app/services/compass.py`, `firmware/src/compass.*`, `firmware/lib/compass/` (zie [Kompas](onderdelen/kompas.md)) |
 | Speelveld, doelen en erf | `backend/app/services/play_area.py`, `yard_features.py` (zie [Speelveld en plekken](onderdelen/speelveld.md)) |
 | Game-map en `playfield.json` | `backend/app/services/playfield/`, `play_area_map.py` (zie [De game-map](onderdelen/game-map.md)) |
 | Migraties | `backend/alembic/` (zie [Beheer](beheer.md)) |

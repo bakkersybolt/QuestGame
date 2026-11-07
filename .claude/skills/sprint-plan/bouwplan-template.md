@@ -60,6 +60,7 @@ map (`verslag-fase-<n>-<titel>.md`, `verslag-sprint.md`).
 - Documentatie (skill `documentatie`, "Tijdens een fase"): nieuwe route → `meta.help` en een conceptartikel in
   `frontend/src/content/help/`; nieuwe configuratievariabele → `docs/configuratie.md`; nieuw CLI-commando of
   beheertaak → `docs/beheer.md`. De rest schrijft de documentatie-agent bij het afsluiten van de sprint.
+  Grenzen: hooguit 400 woorden per doc in `docs/`, hooguit 250 woorden per hulpartikel; elk doc in de index.
 - Na elke fase schrijft de leider "Stand na fase N" in dit document en een faseverslag
   `verslag-fase-<n>-<titel>.md` in deze map.
 - **Poorten:** deze app gebruikt Postgres **5434**, backend **8200**, frontend **5300**;
@@ -100,7 +101,10 @@ Na elke fase komt hier een blok (nieuwste onderaan, vóór de fasebeschrijvingen
 **Doel**: <één zin>.
 
 - <aanpak in punten, met bestanden en functies>
-- Foutcodetabel: <endpoint → statuscode per fout>; dit is de enige bron voor statuscodes, ook voor tests en e2e.
+- Foutcodetabel: <endpoint → statuscode per fout → wat de gebruiker ziet: tekst via `messages`, veldfout via
+  `useFormFeedback` of de generieke tekst; nooit "backend-`detail`", want `useApiError` toont die niet>; dit is de
+  enige bron voor statuscodes, ook voor tests en e2e.
+- Bijwerkmomenten: <per publicatie-, melding- of bijwerkmoment het bestand en de functie, en wie het bezit>.
 - Contracttests: één bestand per router (`backend/tests/test_contract_<router>.py`, verwacht 501 van de stubs),
   eigendom van de track die die router bouwt; die track vervangt de 501-verwachtingen zelf.
 - PATCH-semantiek: <per veld: wissen met expliciete `null`, weglaten = ongewijzigd (`exclude_unset`)>.
