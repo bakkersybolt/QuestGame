@@ -1,7 +1,7 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass, ring uitlijnen, align_ring]
 code:
   - backend/app/
 bijgewerkt: sprint-5b
@@ -29,6 +29,7 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Kompasstand kiezen | #9 Apparaten, kaart Kompas, of `PUT /api/v1/devices/<id>/compass` met `{"mode": "off" \| "north" \| "quest"}`. De backend publiceert het topic `compass` retained. Zie [Kompas](onderdelen/kompas.md) | beheerder |
 | Testopdracht geven of stoppen | #9 Apparaten, kaart Kompas, of `POST /api/v1/player/test-quest` met `{"place_id": 4, "radius_m": 10}` (straal 5–30). Een open opdracht (bijv. de onboardingopdracht) wordt `cancelled`; "Onboarding opnieuw starten" maakt die weer aan. Stoppen: `DELETE /api/v1/player/test-quest` | beheerder |
 | Kompas kalibreren | #9 Apparaten, kaart Kompas, of het commando `calibrate_compass` (`seconds` 10–60, standaard 20); draai de communicator in rondjes en achtjes. Het resultaat staat in de log en bij het onderdeel Kompas ("gekalibreerd") | beheerder |
+| Ring uitlijnen (na het kalibreren, één keer na het inbouwen) | #9 Apparaten, kaart Kompas, "Ring uitlijnen": rechtop houden, de brandende led naar het noorden draaien, "Vastleggen". Zonder app: `… watch_device.py cmd <id> align_ring --args '{"step": "start"}'` en daarna `confirm` of `cancel`. Bij het onderdeel Kompas staat dan "gekalibreerd en uitgelijnd" | beheerder |
 | Meekijken met een apparaat op de broker (logs, `mode`, `compass`), of `mode`, het kompas of een commando sturen zonder backend | `backend/.venv/bin/python tools/watch_device.py <id>` (`--seconds`, `--until`, `--telemetry`), `… mode <id> <mode>`, `… compass <id> off\|north`, `… compass <id> target --lat <graden> --lon <graden> --radius <m>`, `… cmd <id> <naam> --args '<json>'`. `mode`, `compass` en `cmd` omzeilen de database: alleen om te testen. Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
 | Stem opnieuw maken (nieuwe of gewijzigde zin in `phrases`) | `backend/.venv/bin/python tools/make_phrases.py` (macOS; `--only <sleutel>` voor één zin, `--check` meldt ontbrekende WAV's), daarna de WAV's committen. Zie [Stem](onderdelen/stem.md) | ontwikkelaar |
 | Zinnen op de communicator zetten | `cd firmware && pio run -e ota -t uploadfs` (via USB: `-e dev`); wist alleen LittleFS | ontwikkelaar |

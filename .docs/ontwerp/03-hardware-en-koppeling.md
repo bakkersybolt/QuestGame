@@ -71,10 +71,12 @@ De led-ring werkt als kompasnaald. De backend publiceert de stand **retained** o
 
 - **Wie bepaalt het doel:** de backend rekent `devices.compass_mode` om: `north` blijft `north`, `quest` wordt `target` met de plek van de open `go_to_place`-quest van de speler, anders `off`. Coördinaten gaan als gehele micrograden (het contract kent geen float).
 - **Opnieuw gepubliceerd** bij een andere stand, een testopdracht geven of stoppen, een verplaatste of verwijderde plek van de open quest, koppelen, ontkoppelen en reset (dan `off`), een nieuw apparaat en na elke verbinding van de backend met de broker.
-- **Koers:** kantelcorrectie met de versnellingsmeter en +2,5° afwijking (NL, 2026) voor het geografische noorden. De richting valt meestal tussen twee leds; de helderheid wordt over die twee verdeeld (8 leds = 45°). De oriëntatie van de ring staat als constanten in `firmware/src/pins.h`.
+- **Koers:** kantelcorrectie met de versnellingsmeter en +2,5° afwijking (NL, 2026) voor het geografische noorden. De richting valt meestal tussen twee leds; de helderheid wordt over die twee verdeeld (8 leds = 45°). De nummering van de leds (`RING_CLOCKWISE`, van boven gezien) staat in `firmware/src/pins.h`; hoe de ring t.o.v. het kompasbordje ligt, legt de beheerder één keer vast met **Ring uitlijnen**.
 - **GPS:** een fix telt vanaf 4 gebruikte satellieten; de positie wordt alleen in het geheugen gebruikt en verloopt na 15 s (privacy: zie [08](08-randvoorwaarden-en-scope.md)).
 - **Kalibratie:** commando `calibrate_compass` (`seconds` 10–60, standaard 20): rondjes en achtjes draaien, de ring toont de voortgang. Daarna gaan offset en schaal per as naar NVS. Te weinig spreiding (minder dan 10 metingen, < 30 µT op een as of een verhouding tussen de assen > 2,5) → verworpen, de oude kalibratie blijft. Het onderdeel `compass` meldt "gekalibreerd" of "niet gekalibreerd".
-- **Voorrang op de ring:** ringtest/satelliettest > kalibratie > `unlinked` (rood knipperen) > kompas > kop.
+- **Ring uitlijnen (fase 3b):** commando `align_ring` met `step` `start` (alleen led 0 brandt, hooguit 120 s, daarna vanzelf geannuleerd), `confirm` (vastleggen) of `cancel`. `confirm`/`cancel` zonder `start` → `invalid_args`; geen kompas, versnellingsmeter of verse metingen → `sensor_unavailable`. Het onderdeel `compass` meldt "niet gekalibreerd", "gekalibreerd, niet uitgelijnd", "gekalibreerd en uitgelijnd" of "uitgelijnd, niet gekalibreerd". Eerst kalibreren, dan uitlijnen.
+- **Rekenwijze na uitlijnen:** bij `confirm` houdt de beheerder de koker rechtop met led 0 naar het (geografische) noorden. De firmware middelt de laatste ~1 s versnelling en gekalibreerd magneetveld en bewaart in NVS (`ring_align`) twee eenheidsvectoren in de assen van het bordje: *omhoog* (de as van de koker, tegen de zwaartekracht in) en *led 0* (het geografische noorden, loodrecht op omhoog). Daarna is de koers de richting van led 0: in het vlak van de ring (loodrecht op de opgeslagen as) is "naar het noorden" de richting zonder oostcomponent (as × oost, met oost = magneetveld × de huidige zwaartekracht-omhoog, dus met kantelcorrectie); de hoek van led 0 naar die richting, met de klok mee gezien vanaf de kop, is de koers. De naald (noorden en peiling naar het doel) gebruikt die hoek met led 0 als nulpunt en `RING_CLOCKWISE`. Staat de koker meer dan 50° uit de opgeslagen as, dan is er geen betrouwbare richting (zwak rondlopend licht). Zonder uitlijning geldt het oude gedrag: koers van +x van een plat bordje en `RING_LED0_DEG`. Zo maakt het niet uit hoe het bordje in de koker zit. `heading_deg` is na uitlijnen de richting van led 0.
+- **Voorrang op de ring:** ringtest/satelliettest > kalibratie > uitlijnen > `unlinked` (rood knipperen) > kompas > kop.
 
 ### Wat er in het log komt
 
@@ -109,6 +111,7 @@ Voor beheer en ontwikkeling (sprint 4):
 | `ping` | geen | Niets; de backend meet de vertraging (`latency_ms` = ack − verzonden) | ack direct |
 | `live` | `seconds`: 0–300, standaard 60 (`0` stopt); `rate_hz`: 1–10, standaard 5 | Stuurt heap, PSRAM, RSSI en chiptemperatuur op het topic `live` (QoS 0, niet retained, niet opgeslagen); stopt vanzelf, en bij verlies van de broker | ack direct; `busy` tijdens een OTA-update |
 | `calibrate_compass` | `seconds`: 10–60, standaard 20 | Kalibreert het kompas in stappen (sprint 5b) | ack `ok` = gestart, `sensor_unavailable` zonder kompas; het resultaat als logregel en in het onderdeel `compass` |
+| `align_ring` | `step`: `start`, `confirm`, `cancel` | Lijnt de led-ring uit op het kompas (sprint 5b, fase 3b): `start` laat led 0 branden (time-out 120 s), `confirm` legt de as en led 0 vast in NVS, `cancel` stopt | ack direct; `invalid_args` voor `confirm`/`cancel` zonder `start`, `sensor_unavailable` zonder kompas of bruikbare meting; logregels "Uitlijnen gestart", "Ring uitgelijnd", "Uitlijnen geannuleerd" |
 
 | Topic | Richting | Wat |
 | :--- | :--- | :--- |
@@ -160,6 +163,7 @@ De precieze vorm (topic, velden) bepaalt de skill `device-koppeling` per plak. H
 | Bevestiging van een logstuk door de backend | bericht, backend naar apparaat | volgt |
 | Topic `components` (stand per onderdeel); sensorsleutels in de telemetrie (`temp_c`, `humidity`, `battery_pct`, `battery_v`, `gps_sats`, `steps`, `accel_g`, `heading_deg`, `mic_db`, `keypad_key`, `keypad_mv`, `button_pressed`); `test_led_ring`, `test_speaker`; `sensor_unavailable` | topic + metingen + commando's | 22 (gebouwd, 2026-11-03) |
 | Topic `compass` (retained); `calibrate_compass`; metingen `target_distance_m`, `target_bearing_deg`; `heading_deg` gekalibreerd | topic + commando + metingen | 30 en 31 (gebouwd, sprint 5b) |
+| `align_ring` (ring uitlijnen; `heading_deg` = richting van led 0) | commando | 30 en 31 (gebouwd, sprint 5b fase 3b) |
 | `battery_pct` in het log van een rondje | meting | volgt |
 | ~~`start_quest`~~ | vervalt (de opdracht bestaat alleen in de backend) | — |
 | `record_raw` met ruwe IMU-data | commando + bericht | volgt |
