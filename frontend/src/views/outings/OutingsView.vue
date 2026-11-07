@@ -140,10 +140,11 @@ function duration(item: OutingList['items'][number]): string {
         <TableHeader>
           <TableRow>
             <TableHead>Datum</TableHead>
-            <TableHead>Duur</TableHead>
-            <TableHead>Tijd buiten</TableHead>
+            <!-- Duur and Opdracht only from md, Tijd buiten from sm: on a phone the result stays in view -->
+            <TableHead class="hidden md:table-cell">Duur</TableHead>
+            <TableHead class="hidden sm:table-cell">Tijd buiten</TableHead>
             <TableHead>Renstukken</TableHead>
-            <TableHead>Opdracht</TableHead>
+            <TableHead class="hidden md:table-cell">Opdracht</TableHead>
             <TableHead>Resultaat</TableHead>
           </TableRow>
         </TableHeader>
@@ -167,10 +168,10 @@ function duration(item: OutingList['items'][number]): string {
               </RouterLink>
               <div v-if="!device" class="text-muted-foreground text-xs">{{ item.device_name }}</div>
             </TableCell>
-            <TableCell class="tabular-nums">{{ duration(item) }}</TableCell>
-            <TableCell class="tabular-nums">{{ formatOutdoor(item.outdoor_seconds) }}</TableCell>
+            <TableCell class="hidden tabular-nums md:table-cell">{{ duration(item) }}</TableCell>
+            <TableCell class="hidden tabular-nums sm:table-cell">{{ formatOutdoor(item.outdoor_seconds) }}</TableCell>
             <TableCell class="tabular-nums">{{ item.run_count ?? '–' }}</TableCell>
-            <TableCell>{{ questTypeLabel(item.quest_type) }}</TableCell>
+            <TableCell class="hidden md:table-cell">{{ questTypeLabel(item.quest_type) }}</TableCell>
             <TableCell :class="TONE_CLASSES[resultLook(item).tone]" data-testid="outing-result">
               {{ resultLook(item).label }}
             </TableCell>
