@@ -24,8 +24,6 @@ namespace {
 
 // QoS 1 may deliver a command twice: the last REMEMBERED ids get their earlier answer again, without running
 constexpr size_t REMEMBERED = 8;
-// align_ring start without confirm or cancel: compass.cpp cancels it after this long (ALIGN_TIMEOUT_MS)
-constexpr unsigned long ALIGN_TIMEOUT_MS = 120000;
 
 struct Answer {
     char id[sizeof(contract::Command::id)];
@@ -35,11 +33,6 @@ struct Answer {
 
 Answer answers[REMEMBERED] = {};
 size_t nextAnswer = 0;
-
-// Calibration and alignment come before a signal on the ring: the window in which they run, as started here
-unsigned long calibratingUntil = 0;
-bool aligning = false;
-unsigned long alignStarted = 0;
 
 void ack(const char* id, bool ok, const char* error) {
     char payload[160];
@@ -67,10 +60,9 @@ void finish(const char* id, bool ok, const char* error) {
     ack(id, ok, error);
 }
 
+// Calibration and alignment come before a signal on the ring
 bool compassOwnsRingFirst() {
-    unsigned long now = millis();
-    if (aligning && now - alignStarted >= ALIGN_TIMEOUT_MS) aligning = false;
-    return aligning || (calibratingUntil != 0 && static_cast<long>(now - calibratingUntil) < 0);
+    return compass::calibrating() || compass::aligning();
 }
 
 /** Runs a valid command; returns the error code for the ack (nullptr = ok). */
@@ -102,29 +94,22 @@ const char* run(const contract::Command& cmd) {
             LOG_WARN("Commando calibrate_compass geweigerd: het kompas werkt niet");
             return contract::ERROR_SENSOR_UNAVAILABLE;
         }
-        calibratingUntil = millis() + static_cast<unsigned long>(cmd.calibrateSeconds) * 1000UL;
-        if (calibratingUntil == 0) calibratingUntil = 1;
     } else if (strcmp(cmd.name, contract::CMD_ALIGN_RING) == 0) {
         if (strcmp(cmd.alignStep, contract::ALIGN_RING_STEP_START) == 0) {
             if (!compass::startAlignment()) {
                 LOG_WARN("Commando align_ring geweigerd: het kompas werkt niet");
                 return contract::ERROR_SENSOR_UNAVAILABLE;
             }
-            aligning = true;
-            alignStarted = millis();
         } else if (strcmp(cmd.alignStep, contract::ALIGN_RING_STEP_CONFIRM) == 0) {
             compass::ConfirmResult confirmed = compass::confirmAlignment();
             if (confirmed != compass::ConfirmResult::Ok) {
                 bool notStarted = confirmed == compass::ConfirmResult::NotStarted;
                 if (notStarted) {
-                    aligning = false;
                     LOG_WARN("Commando align_ring confirm geweigerd: uitlijnen is niet gestart");
                 }
                 return notStarted ? contract::ERROR_INVALID_ARGS : contract::ERROR_SENSOR_UNAVAILABLE;
             }
-            aligning = false;
         } else {
-            aligning = false;
             if (!compass::cancelAlignment()) {
                 LOG_WARN("Commando align_ring cancel geweigerd: uitlijnen is niet gestart");
                 return contract::ERROR_INVALID_ARGS;

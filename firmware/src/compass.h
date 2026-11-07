@@ -15,7 +15,8 @@
 // tilt compensated (lib/compass) with the calibration from `calibrate_compass` (also in NVS). After `align_ring`
 // (also in NVS) the heading is that of led 0 in the plane of the ring, whatever way the board sits in the tube;
 // without it the heading of +x of a flat board with RING_LED0_DEG. The ring order is
-// tests > calibration > alignment > unlinked (head) > compass > head; the head asks ownsRing() before it paints.
+// tests > calibration > alignment > signal > unlinked (head) > compass > head; the head asks ownsRing() before
+// it paints.
 //
 // Privacy: the GPS position (setPosition) stays in memory only. It is never logged, sent or stored; only the
 // distance and bearing to the target go out as measurements (target_distance_m, target_bearing_deg).
@@ -61,6 +62,8 @@ void clearPosition();
 /** Starts a calibration of `seconds` (contract range); false when the magnetometer does not work. */
 bool startCalibration(int seconds);
 bool calibrated();
+/** True while a calibration runs (it comes before a signal on the ring). */
+bool calibrating();
 
 /** align_ring start: led 0 burns until confirm/cancel or 120 s; false when the magnetometer does not work. */
 bool startAlignment();
@@ -73,6 +76,8 @@ ConfirmResult confirmAlignment();
 /** align_ring cancel: false when no alignment was running. */
 bool cancelAlignment();
 bool aligned();
+/** True between align_ring start and confirm/cancel or the timeout of 120 s (it comes before a signal). */
+bool aligning();
 
 /**
  * The detail text of the part `compass`: "niet gekalibreerd", "gekalibreerd, niet uitgelijnd", "gekalibreerd en

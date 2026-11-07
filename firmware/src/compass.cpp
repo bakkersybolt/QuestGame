@@ -47,7 +47,7 @@ struct Sample {
     compass_math::Vec3 mag;  // raw, in the axes of the LIS3MDL (calibration and MAG_AXES applied at confirm)
     compass_math::Vec3 accel;
 };
-bool aligning = false;
+bool isAligning = false;
 unsigned long alignStartedAt = 0;
 Sample samples[ALIGN_SAMPLES];
 size_t sampleCount = 0, sampleNext = 0;
@@ -68,7 +68,7 @@ int32_t posLatE6 = 0, posLonE6 = 0;
 unsigned long positionAt = 0;
 
 // Calibration in steps on millis(): feed() collects, maintain() finishes
-bool calibrating = false;
+bool isCalibrating = false;
 unsigned long calStartedAt = 0, calDurationMs = 0;
 compass_math::MinMax minMax;
 
@@ -127,7 +127,7 @@ void refreshDetail() {
 }
 
 void finishCalibration() {
-    calibrating = false;
+    isCalibrating = false;
     repaint = true;
     compass_math::Calibration next = calibration;
     compass_math::CalResult result = compass_math::finish(minMax, next);
@@ -162,8 +162,8 @@ void finishCalibration() {
 void paint(unsigned long now) {
     compass_ring::State state;
     state.mode = mode;
-    state.calibrating = calibrating;
-    state.aligning = aligning;
+    state.calibrating = isCalibrating;
+    state.aligning = isAligning;
     state.unlinked = head::mode() == head::Mode::Unlinked;
     state.headingKnown = headingKnown(now);
     state.fix = fix(now);
@@ -258,11 +258,11 @@ void begin() {
 
 void maintain() {
     unsigned long now = millis();
-    if (calibrating && now - calStartedAt >= calDurationMs) {
+    if (isCalibrating && now - calStartedAt >= calDurationMs) {
         finishCalibration();
     }
-    if (aligning && now - alignStartedAt >= ALIGN_TIMEOUT_MS) {
-        aligning = false;
+    if (isAligning && now - alignStartedAt >= ALIGN_TIMEOUT_MS) {
+        isAligning = false;
         repaint = true;
         LOGC_WARN(contract::COMPONENT_COMPASS, "Uitlijnen geannuleerd: na %lu s niet vastgelegd",
                   ALIGN_TIMEOUT_MS / 1000UL);
@@ -294,10 +294,10 @@ void feed(const compass_math::Vec3& magUt, bool hasMag, const compass_math::Vec3
     lastFeedUs = nowUs;
     lastFeedAt = now;
     fed = true;
-    if (hasMag && calibrating) {
+    if (hasMag && isCalibrating) {
         compass_math::add(minMax, magUt);
     }
-    if (hasMag && aligning) {
+    if (hasMag && isAligning) {
         samples[sampleNext] = {magUt, accel};
         sampleNext = (sampleNext + 1) % ALIGN_SAMPLES;
         if (sampleCount < ALIGN_SAMPLES) sampleCount++;
@@ -369,7 +369,7 @@ bool startCalibration(int seconds) {
     compass_math::reset(minMax);
     calStartedAt = millis();
     calDurationMs = static_cast<unsigned long>(seconds) * 1000UL;
-    calibrating = true;
+    isCalibrating = true;
     repaint = true;
     LOGC_INFO(contract::COMPONENT_COMPASS, "Kalibratie gestart: %d s rondjes en achtjes draaien", seconds);
     return true;
@@ -379,11 +379,15 @@ bool calibrated() {
     return isCalibrated;
 }
 
+bool calibrating() {
+    return isCalibrating;
+}
+
 bool startAlignment() {
     if (components::state(components::Id::Compass) != components::State::Ok) {
         return false;
     }
-    aligning = true;
+    isAligning = true;
     alignStartedAt = millis();
     sampleCount = 0;
     sampleNext = 0;
@@ -393,7 +397,7 @@ bool startAlignment() {
 }
 
 ConfirmResult confirmAlignment() {
-    if (!aligning) {
+    if (!isAligning) {
         return ConfirmResult::NotStarted;
     }
     if (sampleCount < ALIGN_MIN_SAMPLES || millis() - lastSampleAt > ALIGN_SAMPLE_MAX_AGE_MS) {
@@ -418,7 +422,7 @@ ConfirmResult confirmAlignment() {
     }
     alignment = next;
     isAligned = true;
-    aligning = false;
+    isAligning = false;
     estimator.forgetHeading();  // the heading now belongs to led 0: start the smoothing afresh
     repaint = true;
     if (!config_store::saveRingAlignment(alignment)) {
@@ -432,10 +436,10 @@ ConfirmResult confirmAlignment() {
 }
 
 bool cancelAlignment() {
-    if (!aligning) {
+    if (!isAligning) {
         return false;
     }
-    aligning = false;
+    isAligning = false;
     repaint = true;
     LOGC_INFO(contract::COMPONENT_COMPASS, "Uitlijnen geannuleerd");
     return true;
@@ -443,6 +447,10 @@ bool cancelAlignment() {
 
 bool aligned() {
     return isAligned;
+}
+
+bool aligning() {
+    return isAligning;
 }
 
 const char* detail() {
