@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { useAuthStore } from '@/stores/auth'
 import { mockedApi } from '@/test/api'
-import { authOff, authOn, loggedIn } from '@/test/fixtures/auth'
+import { authOff, authOn, loggedIn, playerLoggedIn } from '@/test/fixtures/auth'
 import { httpError } from '@/test/helpers'
 
 vi.mock('@/services/api', () => ({
@@ -54,6 +54,45 @@ describe('auth store', () => {
     await auth.logout()
     expect(api.post).toHaveBeenLastCalledWith('/auth/logout')
     expect(auth.authenticated).toBe(false)
+  })
+
+  it('takes over the role', async () => {
+    api.get.mockResolvedValue({ data: playerLoggedIn })
+    const auth = useAuthStore()
+    await auth.check()
+    expect(auth.role).toBe('player')
+  })
+
+  it('logs in as the player with the code of the communicator', async () => {
+    api.post.mockResolvedValue({})
+    const auth = useAuthStore()
+    await auth.playerLogin('comm-1', '3751')
+    expect(api.post).toHaveBeenCalledWith('/auth/player-login', { device_id: 'comm-1', code: '3751' })
+    expect([auth.authenticated, auth.role, auth.checked]).toEqual([true, 'player', true])
+  })
+
+  it('passes a failed player login on to the screen', async () => {
+    api.post.mockRejectedValue(httpError(401, 'Code onjuist'))
+    const auth = useAuthStore()
+    await expect(auth.playerLogin('comm-1', '0000')).rejects.toThrow()
+    expect(auth.role).toBeNull()
+  })
+
+  it('is the admin again after logging out with login off', async () => {
+    api.post.mockResolvedValue({})
+    const auth = useAuthStore()
+    auth.apply({ ...authOff, role: 'player' })
+    await auth.logout()
+    expect([auth.authenticated, auth.role]).toEqual([true, 'admin'])
+  })
+
+  it('has the admin role after the password login', async () => {
+    api.post.mockResolvedValue({})
+    const auth = useAuthStore()
+    await auth.login('geheim')
+    expect(auth.role).toBe('admin')
+    await auth.logout()
+    expect(auth.role).toBeNull()
   })
 
   it('passes a failed login on to the screen', async () => {

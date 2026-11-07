@@ -1,6 +1,10 @@
 {
   "categories": [
     {
+      "key": "speler",
+      "title": "Speler"
+    },
+    {
       "key": "aan-de-slag",
       "title": "Aan de slag"
     },
@@ -11,6 +15,10 @@
     {
       "key": "speelveld",
       "title": "Speelveld"
+    },
+    {
+      "key": "beheer",
+      "title": "Beheer"
     }
   ]
 }

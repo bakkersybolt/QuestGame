@@ -22,7 +22,7 @@ const { isActive } = useNavigation()
     <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
       <div class="flex min-w-0 items-center gap-8">
         <RouterLink
-          :to="{ name: 'home' }"
+          :to="{ name: 'console' }"
           data-testid="nav-brand"
           class="font-heading text-highlight truncate text-xl font-bold tracking-wide"
         >

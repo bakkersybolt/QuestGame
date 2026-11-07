@@ -44,6 +44,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/player-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inloggen als speler met de code van de communicator
+         * @description Checks the code of the communicator and sets a player cookie (30 days). The first successful login
+         *     links the communicator to the player (stroom D, step 3); a second login only gives a new cookie.
+         */
+        post: operations["player_login_api_v1_auth_player_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -70,7 +91,9 @@ export interface paths {
         };
         /**
          * Ingelogd of niet
-         * @description Never 401: the frontend uses it to decide whether to show the login screen.
+         * @description Never 401: the frontend uses it to decide whether to show the login screen, and which screens (role).
+         *
+         *     With login off a request without a cookie is the admin; with a player cookie the player.
          */
         get: operations["me_api_v1_auth_me_get"];
         put?: never;
@@ -123,6 +146,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{device_id}/login-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * De code van 4 cijfers kiezen, wijzigen of wissen
+         * @description `{"login_code": "3751"}` sets the code (unique over devices); `null` clears it.
+         */
+        put: operations["set_login_code_api_v1_devices__device_id__login_code_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Koppeling met de speler losmaken
+         * @description Unlinks the communicator; its mode becomes `unlinked` (retained). Not linked: 204 as well.
+         */
+        post: operations["unlink_device_api_v1_devices__device_id__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{device_id}/credentials": {
         parameters: {
             query?: never;
@@ -152,6 +215,26 @@ export interface paths {
         };
         /** Laatste metingen */
         get: operations["list_telemetry_api_v1_devices__device_id__telemetry_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ruwe berichten (debug)
+         * @description The last raw MQTT messages to and from the device, newest first (in memory: empty after a restart).
+         */
+        get: operations["list_messages_api_v1_devices__device_id__messages_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -284,6 +367,26 @@ export interface paths {
         patch: operations["update_place_api_v1_play_area_places__place_id__patch"];
         trace?: never;
     };
+    "/api/v1/play-area/map.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De game-map als SVG
+         * @description The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets).
+         */
+        get: operations["get_map_svg_api_v1_play_area_map_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/play-area/map/refresh": {
         parameters: {
             query?: never;
@@ -299,26 +402,6 @@ export interface paths {
          *     the polygon; targets with `user_edited` or `dismissed` are left alone).
          */
         post: operations["refresh_map_api_v1_play_area_map_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/play-area/map.svg": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * De game-map als SVG
-         * @description The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets).
-         */
-        get: operations["get_map_svg_api_v1_play_area_map_svg_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -384,6 +467,109 @@ export interface paths {
         patch: operations["update_yard_feature_api_v1_play_area_yard_features__feature_id__patch"];
         trace?: never;
     };
+    "/api/v1/player": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De speler
+         * @description The player of the cookie (the admin: the one player), with energy and buddy.
+         */
+        get: operations["get_player_api_v1_player_get"];
+        /**
+         * Naam en leeftijd wijzigen
+         * @description Replaces name and age (age may be null).
+         */
+        put: operations["update_player_api_v1_player_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/player/reset-onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Onboarding opnieuw starten
+         * @description Back to the start: guardians, meters, messages and quests gone, energy 5, not onboarded; the
+         *     communicator is unlinked and its mode becomes `unlinked` (retained). The code stays.
+         */
+        post: operations["reset_onboarding_api_v1_player_reset_onboarding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/console": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alles voor het controlescherm
+         * @description Player, rank, energy, guardians, meters, open quest, last 20 messages and the linked communicator.
+         */
+        get: operations["get_console_api_v1_console_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/{message_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bericht als gelezen markeren */
+        post: operations["mark_message_read_api_v1_messages__message_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/player-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De plekken op de kaart van de speler
+         * @description The places (name, kind, distance and direction from the base; no address or coordinates), the label
+         *     of the base and the colour of the last picture from Overzij.
+         */
+        get: operations["get_player_map_api_v1_player_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -407,13 +593,15 @@ export interface components {
     schemas: {
         /**
          * AuthStatus
-         * @description `auth_enabled` false: no password set (development), everything is open.
+         * @description `auth_enabled` false: no password set (development); without a cookie you are then the admin.
          */
         AuthStatus: {
             /** Authenticated */
             authenticated: boolean;
             /** Auth Enabled */
             auth_enabled: boolean;
+            /** @description admin of player; null als je niet ingelogd bent */
+            role: components["schemas"]["Role"] | null;
         };
         /**
          * BasePoint
@@ -474,6 +662,58 @@ export interface components {
          * @enum {string}
          */
         CompassDirection: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
+        /** ComponentRead */
+        ComponentRead: {
+            /**
+             * State
+             * @description ok | missing | error | unchecked (component_states in het contract)
+             */
+            state: string;
+            /** Detail */
+            detail?: string | null;
+        };
+        /**
+         * ConsoleDevice
+         * @description The linked communicator.
+         */
+        ConsoleDevice: {
+            /** Device Id */
+            device_id: string;
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            mode: components["schemas"]["DeviceMode"];
+        };
+        /** ConsoleRead */
+        ConsoleRead: {
+            player: components["schemas"]["PlayerRead"];
+            /**
+             * Rank
+             * @description Vaste tekst, bijv. 'Nieuwe wachter'
+             */
+            rank: string;
+            /**
+             * Guardians
+             * @description Altijd vier: fire, wind, ice, water
+             */
+            guardians: components["schemas"]["GuardianRead"][];
+            /**
+             * Meters
+             * @description Negen, in de volgorde van MeterKey
+             */
+            meters: components["schemas"]["MeterRead"][];
+            /** @description De open opdracht; null als er geen openstaat */
+            quest: components["schemas"]["QuestRead"] | null;
+            /**
+             * Messages
+             * @description De laatste 20, nieuwste eerst
+             */
+            messages: components["schemas"]["PlayerMessageRead"][];
+            device: components["schemas"]["ConsoleDevice"];
+        };
         /** DeviceCreate */
         DeviceCreate: {
             /**
@@ -505,6 +745,24 @@ export interface components {
             ip: string | null;
             /** Reset Reason */
             reset_reason: string | null;
+            /** Components */
+            components?: {
+                [key: string]: components["schemas"]["ComponentRead"];
+            } | null;
+            /** Components At */
+            components_at?: string | null;
+            /**
+             * Login Code
+             * @description De code van 4 cijfers; null = nog geen code gekozen
+             */
+            login_code?: string | null;
+            /**
+             * Player Id
+             * @description De gekoppelde speler; null = niet gekoppeld
+             */
+            player_id?: number | null;
+            /** @default unlinked */
+            mode: components["schemas"]["DeviceMode"];
             /**
              * Created At
              * Format: date-time
@@ -526,6 +784,12 @@ export interface components {
             /** Mqtt Uri */
             mqtt_uri: string;
         };
+        /**
+         * DeviceMode
+         * @description The state of a communicator for its head and voice (modes in the contract; retained topic `mode`).
+         * @enum {string}
+         */
+        DeviceMode: "unlinked" | "low_energy" | "connected";
         /** DeviceRead */
         DeviceRead: {
             /** Device Id */
@@ -544,6 +808,24 @@ export interface components {
             ip: string | null;
             /** Reset Reason */
             reset_reason: string | null;
+            /** Components */
+            components?: {
+                [key: string]: components["schemas"]["ComponentRead"];
+            } | null;
+            /** Components At */
+            components_at?: string | null;
+            /**
+             * Login Code
+             * @description De code van 4 cijfers; null = nog geen code gekozen
+             */
+            login_code?: string | null;
+            /**
+             * Player Id
+             * @description De gekoppelde speler; null = niet gekoppeld
+             */
+            player_id?: number | null;
+            /** @default unlinked */
+            mode: components["schemas"]["DeviceMode"];
             /**
              * Created At
              * Format: date-time
@@ -601,6 +883,27 @@ export interface components {
             /** Lon */
             lon: number;
         };
+        /**
+         * GuardianElement
+         * @description Element of a guardian; also the buddy of a player (`players.buddy_element`).
+         * @enum {string}
+         */
+        GuardianElement: "fire" | "wind" | "ice" | "water";
+        /** GuardianRead */
+        GuardianRead: {
+            element: components["schemas"]["GuardianElement"];
+            status: components["schemas"]["GuardianStatus"];
+            /**
+             * Name
+             * @description Alleen als de wachter onthuld is (revealed_at); anders null
+             */
+            name: string | null;
+        };
+        /**
+         * GuardianStatus
+         * @enum {string}
+         */
+        GuardianStatus: "offline" | "online";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -612,6 +915,17 @@ export interface components {
             lat: number;
             /** Lon */
             lon: number;
+        };
+        /**
+         * LoginCodeUpdate
+         * @description PUT /devices/{device_id}/login-code: the 4-digit code; null clears it.
+         */
+        LoginCodeUpdate: {
+            /**
+             * Login Code
+             * @description Precies 4 cijfers, of null
+             */
+            login_code: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -636,6 +950,81 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * MessageKind
+         * @enum {string}
+         */
+        MessageKind: "text" | "video";
+        /**
+         * MessageRead
+         * @description One raw MQTT message from the journal (in memory, the last 2000 per device).
+         */
+        MessageRead: {
+            /** Seq */
+            seq: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Device Id */
+            device_id: string;
+            /**
+             * Direction
+             * @description in = van het apparaat, out = naar het apparaat
+             */
+            direction: string;
+            /** Topic */
+            topic: string;
+            /** Kind */
+            kind: string | null;
+            /**
+             * Size
+             * @description Lengte van de payload in bytes
+             */
+            size: number;
+            /**
+             * Raw
+             * @description De payload als tekst, ingekort tot 4096 tekens
+             */
+            raw: string;
+            /**
+             * Parsed
+             * @description De JSON van de payload; null als het geen JSON is
+             */
+            parsed?: unknown;
+            /**
+             * Valid
+             * @description Klopt het bericht met het contract?
+             */
+            valid: boolean;
+            /**
+             * Error
+             * @description Waarom het contract het bericht afkeurt
+             */
+            error?: string | null;
+        };
+        /**
+         * MeterKey
+         * @description Three meters, then six lamps, in the order of the console.
+         * @enum {string}
+         */
+        MeterKey: "temperature" | "compass" | "battery" | "connection" | "movement" | "location" | "light" | "microphone" | "camera";
+        /** MeterRead */
+        MeterRead: {
+            key: components["schemas"]["MeterKey"];
+            state: components["schemas"]["MeterState"];
+            /**
+             * Value
+             * @description Alleen bij working, anders null. battery: laatste battery_pct (geheel getal); movement: 'active' (telemetrie in de laatste 5 minuten) of 'idle'; connection: 'weak' (comm_energy < 50), 'good' of 'none' (communicator offline)
+             */
+            value: number | string | null;
+        };
+        /**
+         * MeterState
+         * @enum {string}
+         */
+        MeterState: "working" | "needs_repair";
         /**
          * PlaceCreate
          * @description An own place; `source` is always `custom`, `kind` defaults to `custom`.
@@ -761,6 +1150,109 @@ export interface components {
             /** Warning Margin M */
             warning_margin_m?: number;
         };
+        /**
+         * PlayerLoginRequest
+         * @description POST /auth/player-login: the communicator (from the QR code, /c/<device_id>) and its code.
+         */
+        PlayerLoginRequest: {
+            /** Device Id */
+            device_id: string;
+            /**
+             * Code
+             * @description Precies 4 cijfers
+             */
+            code: string;
+        };
+        /** PlayerMapPlace */
+        PlayerMapPlace: {
+            /**
+             * Number
+             * @description Hetzelfde nummer als op de kaart (map.svg)
+             */
+            number: number;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["PlaceKind"];
+            /**
+             * Distance M
+             * @description Afstand vanaf de basis in meters, 1 decimaal
+             */
+            distance_m: number;
+            direction: components["schemas"]["CompassDirection"];
+        };
+        /** PlayerMapRead */
+        PlayerMapRead: {
+            /**
+             * Base Label
+             * @description 'Jouw basis'
+             */
+            base_label: string;
+            /** Places */
+            places: components["schemas"]["PlayerMapPlace"][];
+            /**
+             * Overzij Color
+             * @description Kleur van het laatste beeld uit Overzij: gelijk aan comm_energy
+             */
+            overzij_color: number;
+        };
+        /**
+         * PlayerMessageRead
+         * @description A message on the console (`MessageRead` is taken by the raw MQTT journal of /devices).
+         */
+        PlayerMessageRead: {
+            /** Id */
+            id: number;
+            /** @description Afzender; null = de communicator zelf */
+            guardian_element: components["schemas"]["GuardianElement"] | null;
+            kind: components["schemas"]["MessageKind"];
+            /** Template Key */
+            template_key: string | null;
+            /** Text */
+            text: string;
+            /**
+             * Clarity
+             * @description Hoeveel er doorkomt; de rest toont de frontend als ▒
+             */
+            clarity: number;
+            /** Read At */
+            read_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PlayerRead */
+        PlayerRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Age */
+            age: number | null;
+            /**
+             * Comm Energy
+             * @description Communicatie-energie 0-100 (geheel getal)
+             */
+            comm_energy: number;
+            /** @description Het maatje; null tot de eerste koppeling */
+            buddy_element: components["schemas"]["GuardianElement"] | null;
+            /**
+             * Onboarded At
+             * @description Eerste koppeling; null = onboarding niet gedaan
+             */
+            onboarded_at: string | null;
+        };
+        /**
+         * PlayerUpdate
+         * @description PUT /player: replaces name and age (age may be null).
+         */
+        PlayerUpdate: {
+            /** Name */
+            name: string;
+            /** Age */
+            age?: number | null;
+        };
         /** Playfield */
         Playfield: {
             /** Address */
@@ -832,6 +1324,47 @@ export interface components {
             /** Osm Id */
             osm_id: string | null;
         };
+        /** QuestRead */
+        QuestRead: {
+            /** Id */
+            id: number;
+            source: components["schemas"]["QuestSource"];
+            /**
+             * Quest Type
+             * @description Sleutel uit de questcatalogus, bijv. run_intervals
+             */
+            quest_type: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Instruction */
+            instruction: string;
+            /** Energy Reward */
+            energy_reward: number;
+            status: components["schemas"]["QuestStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * QuestSource
+         * @enum {string}
+         */
+        QuestSource: "onboarding" | "chapter" | "follow_up";
+        /**
+         * QuestStatus
+         * @description open -> completed | partial; never back to open.
+         * @enum {string}
+         */
+        QuestStatus: "open" | "completed" | "partial";
+        /**
+         * Role
+         * @enum {string}
+         */
+        Role: "admin" | "player";
         /** TelemetryRead */
         TelemetryRead: {
             /**
@@ -1003,6 +1536,63 @@ export interface operations {
             };
         };
     };
+    player_login_api_v1_auth_player_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code onjuist, of de communicator heeft nog geen code (vakjes schudden) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deze communicator kennen we niet. Vraag het aan wie je communicator bewaart. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description De code is niet precies 4 cijfers */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wacht even en probeer het opnieuw (10 foute codes per minuut per communicator) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (sprint 5, track A) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     logout_api_v1_auth_logout_post: {
         parameters: {
             query?: never;
@@ -1165,6 +1755,103 @@ export interface operations {
             };
         };
     };
+    set_login_code_api_v1_devices__device_id__login_code_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginCodeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceRead"];
+                };
+            };
+            /** @description Apparaat niet gevonden */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deze code is al in gebruik (bij een ander apparaat) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Niet precies 4 cijfers */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (sprint 5, track A) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlink_device_api_v1_devices__device_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Apparaat niet gevonden */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Nog niet gebouwd (sprint 5, track A) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     rotate_credentials_api_v1_devices__device_id__credentials_post: {
         parameters: {
             query?: never;
@@ -1216,6 +1903,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelemetryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_messages_api_v1_devices__device_id__messages_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                kind?: string | null;
+                direction?: ("in" | "out") | null;
+            };
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageRead"][];
                 };
             };
             /** @description Validation Error */
@@ -1518,6 +2240,33 @@ export interface operations {
             };
         };
     };
+    get_map_svg_api_v1_play_area_map_svg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De kaart */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+            /** @description Teken eerst je speelveld */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     refresh_map_api_v1_play_area_map_refresh_post: {
         parameters: {
             query?: never;
@@ -1545,33 +2294,6 @@ export interface operations {
             };
             /** @description De kaart kon niet worden opgehaald, probeer het later opnieuw (alle Overpass-servers, 60 s per server) */
             502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    get_map_svg_api_v1_play_area_map_svg_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description De kaart */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/svg+xml": string;
-                };
-            };
-            /** @description Teken eerst je speelveld */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1733,6 +2455,207 @@ export interface operations {
             };
             /** @description Controleer de invoer (geometrie past niet bij de soort, ongeldige geometrie, of kroonstraal buiten 0,5-15 of bij een niet-boom; of een andere geometriesoort zonder geometry) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_player_api_v1_player_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerRead"];
+                };
+            };
+            /** @description Nog niet gebouwd (sprint 5, track A) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_player_api_v1_player_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerRead"];
+                };
+            };
+            /** @description Naam leeg of langer dan 50 tekens, of leeftijd buiten 6-14 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (sprint 5, track A) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_onboarding_api_v1_player_reset_onboarding_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (sprint 5, track A) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_console_api_v1_console_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleRead"];
+                };
+            };
+            /** @description Nog geen communicator gekoppeld */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (sprint 5, track B) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mark_message_read_api_v1_messages__message_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bericht niet gevonden (of van een andere speler) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Nog niet gebouwd (sprint 5, track B) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_player_map_api_v1_player_map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerMapRead"];
+                };
+            };
+            /** @description De kaart is nog niet klaar (nog geen veelhoek getekend) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd (sprint 5, track B) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

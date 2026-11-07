@@ -23,14 +23,14 @@ async function submitPassword(wrapper: Awaited<ReturnType<typeof mountLogin>>['w
 }
 
 describe('LoginView', () => {
-  it('logs in and goes to the adventure', async () => {
+  it('logs in and goes to the console', async () => {
     api.post.mockResolvedValue({})
     const { wrapper, router } = await mountLogin()
     await submitPassword(wrapper, 'geheim')
 
     expect(api.post).toHaveBeenCalledWith('/auth/login', { password: 'geheim' })
     expect(useAuthStore().authenticated).toBe(true)
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('console')
     wrapper.unmount()
   })
 
@@ -46,7 +46,7 @@ describe('LoginView', () => {
     api.post.mockResolvedValue({})
     const { wrapper, router } = await mountLogin('/inloggen?redirect=//evil.example/x')
     await submitPassword(wrapper, 'geheim')
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('console')
     wrapper.unmount()
   })
 

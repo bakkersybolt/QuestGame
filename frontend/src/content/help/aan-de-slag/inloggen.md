@@ -16,7 +16,7 @@ ingelogd op dit apparaat.
 ## Zo doe je het
 
 1. Vul het wachtwoord in bij **Wachtwoord**.
-2. Tik op **Inloggen**. Je komt terug op het scherm waar je heen wilde, of anders bij **Avontuur**.
+2. Tik op **Inloggen**. Je komt terug op het scherm waar je heen wilde, of anders bij het **Controlescherm**.
 3. Uitloggen: open het tandwiel **Beheer** rechtsboven (op een telefoon het menu met de drie streepjes) en kies
    **Uitloggen**.
 

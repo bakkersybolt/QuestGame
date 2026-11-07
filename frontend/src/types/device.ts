@@ -57,7 +57,19 @@ export interface Device {
   /** Null until a controller with firmware 0.3.0 or newer has connected. */
   components?: Components | null
   components_at?: string | null
+  /** Onboarding (sprint 5): the 4-digit code (null = none chosen yet), the linked player and the head. */
+  login_code?: string | null
+  player_id?: number | null
+  mode?: DeviceMode
   created_at: string
+}
+
+/** The state of a communicator for its head and voice (`modes` in `contract/messages.json`). */
+export type DeviceMode = 'unlinked' | 'low_energy' | 'connected'
+
+/** PUT /devices/{id}/login-code: exactly 4 digits, or null to clear it. */
+export interface LoginCodeUpdate {
+  login_code: string | null
 }
 
 /** Shown once after creating a device or a new password; the backend does not keep the password. */

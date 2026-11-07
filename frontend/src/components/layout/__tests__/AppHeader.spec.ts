@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App.vue'
 import { useAuthStore } from '@/stores/auth'
 import { mockedApi } from '@/test/api'
-import { authOff } from '@/test/fixtures/auth'
+import { authOff, authOn, playerLoggedIn } from '@/test/fixtures/auth'
 import { httpError, mountView, setAuthState, settle } from '@/test/helpers'
 
 vi.mock('@/services/api', () => ({
@@ -39,11 +39,23 @@ describe('App navigation', () => {
   it('shows the brand and the player screens in the header bar', async () => {
     const { wrapper } = await mountView(App, '/')
     expect(wrapper.get('[data-testid=nav-brand]').text()).toBe('QuestGame')
-    const adventure = wrapper.get('[data-testid=nav-home]')
-    expect(adventure.text()).toBe('Avontuur')
-    expect(adventure.attributes('aria-current')).toBe('page')
+    const console = wrapper.get('[data-testid=nav-console]')
+    expect(console.text()).toBe('Controlescherm')
+    expect(console.attributes('aria-current')).toBe('page')
     // Admin screens are not in the bar itself.
     expect(wrapper.find('[data-testid=nav-play-area]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['/', '/kaart', '/c/comm-1'])('has no app header bar for the player on %s', async (path) => {
+    const { wrapper } = await mountView(App, path, () => setAuthState(playerLoggedIn))
+    expect(wrapper.find('header').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('has no app header bar on /start without a session', async () => {
+    const { wrapper } = await mountView(App, '/start', () => setAuthState(authOn))
+    expect(wrapper.find('header').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -61,6 +73,7 @@ describe('App navigation', () => {
     expect(inBody('[data-testid=nav-admin-play-area]')?.textContent?.trim()).toBe('Speelveld')
     expect(inBody('[data-testid=nav-admin-devices]')?.getAttribute('href')).toBe('/apparaten')
     expect(inBody('[data-testid=nav-admin-help]')?.textContent?.trim()).toBe('Help')
+    expect(inBody('[data-testid=nav-admin-settings]')?.getAttribute('href')).toBe('/instellingen')
     expect(inBody('[data-testid=nav-theme-toggle]')?.textContent).toContain('Licht thema')
     expect(inBody('[data-testid=nav-logout]')).not.toBeNull()
     wrapper.unmount()
@@ -118,7 +131,7 @@ describe('App navigation', () => {
     const { wrapper } = await mountView(App, '/')
     await openMobileMenu(wrapper)
 
-    expect(inBody('[data-testid=nav-mobile-home]')?.textContent?.trim()).toBe('Avontuur')
+    expect(inBody('[data-testid=nav-mobile-console]')?.textContent?.trim()).toBe('Controlescherm')
     expect(inBody('[data-testid=nav-mobile-play-area]')?.getAttribute('href')).toBe('/speelveld')
     expect(inBody('[data-testid=nav-mobile-devices]')).not.toBeNull()
     expect(inBody('[data-testid=nav-mobile-help]')).not.toBeNull()

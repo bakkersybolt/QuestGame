@@ -27,9 +27,13 @@ export function notifyUnauthorized(): void {
   unauthorizedHandler?.()
 }
 
-/** A 401 on the login itself means "wrong password": the login screen shows that, nothing else happens. */
+/**
+ * A 401 on a login itself means "wrong password" or "wrong code": the login screen (#1) or #10 shows that,
+ * nothing else happens.
+ */
 function isLoginRequest(url: string | undefined): boolean {
-  return (url ?? '').replace(/\/+$/, '').endsWith('/auth/login')
+  const path = (url ?? '').replace(/\/+$/, '')
+  return path.endsWith('/auth/login') || path.endsWith('/auth/player-login')
 }
 
 api.interceptors.response.use(
