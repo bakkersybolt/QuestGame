@@ -384,13 +384,15 @@ export interface paths {
         /**
          * Doel verwijderen (een OSM-doel komt niet terug bij een nieuw voorstel)
          * @description An own place is deleted; an OSM place is dismissed: never shown again, and kept out of proposals.
+         *     A compass that pointed to it (the open quest went there) becomes `off`.
          */
         delete: operations["delete_place_api_v1_play_area_places__place_id__delete"];
         options?: never;
         head?: never;
         /**
          * Doel aan- of uitzetten, hernoemen, verslepen of van soort veranderen
-         * @description A left-out field stays as it is (`exclude_unset`).
+         * @description A left-out field stays as it is (`exclude_unset`). A moved place that a compass points to (the open
+         *     quest goes there) is published to that device again.
          */
         patch: operations["update_place_api_v1_play_area_places__place_id__patch"];
         trace?: never;
@@ -532,7 +534,8 @@ export interface paths {
         /**
          * Onboarding opnieuw starten
          * @description Back to the start: guardians, meters, messages and quests gone, energy 5, not onboarded; the
-         *     communicator is unlinked and its mode becomes `unlinked` (retained). The code stays.
+         *     communicator is unlinked and its mode becomes `unlinked` (retained), its compass `off`. The code
+         *     stays; the next player login creates the onboarding quest again.
          */
         post: operations["reset_onboarding_api_v1_player_reset_onboarding_post"];
         delete?: never;
@@ -559,7 +562,7 @@ export interface paths {
         /**
          * Testopdracht stoppen
          * @description The open test quest becomes `cancelled` and the compass is published again; no open test quest: 204
-         *     as well (nothing to do).
+         *     as well (nothing to do). Another open quest (e.g. the onboarding quest) stays open.
          */
         delete: operations["cancel_test_quest_api_v1_player_test_quest_delete"];
         options?: never;
@@ -1963,13 +1966,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (fundament sprint 5b) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     unlink_device_api_v1_devices__device_id__unlink_post: {
@@ -2772,13 +2768,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (fundament sprint 5b) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     cancel_test_quest_api_v1_player_test_quest_delete: {
@@ -2806,13 +2795,6 @@ export interface operations {
             };
             /** @description Dit mag alleen de beheerder */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Nog niet gebouwd (fundament sprint 5b) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
