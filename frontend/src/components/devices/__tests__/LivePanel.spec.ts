@@ -12,18 +12,8 @@ vi.mock('@/services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-// unovis draws with canvas and SVG measuring, which jsdom lacks; the points are checked via data-points.
-vi.mock('@unovis/vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  const stub = defineComponent({
-    inheritAttrs: false,
-    setup:
-      (_, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  })
-  return { VisXYContainer: stub, VisLine: stub, VisAxis: stub, VisTooltip: stub, VisCrosshair: stub }
-})
+// unovis draws with canvas and SVG measuring, which jsdom lacks (shared stub in src/test/unovisStub.ts)
+vi.mock('@unovis/vue', () => import('@/test/unovisStub'))
 const api = mockedApi()
 
 function ack(command_id: string, ok = true, error: string | null = null, name = 'ping'): DeviceEvent {
