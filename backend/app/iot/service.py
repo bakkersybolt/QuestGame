@@ -21,6 +21,7 @@ from app.iot.hub import Hub
 from app.iot.journal import Direction, MessageJournal
 from app.models.device import Device
 from app.services.compass import resolve_compass_message
+from app.services.log_sync import IDLE_CHECK_INTERVAL_S, close_idle_outings, prune_log_chunks
 
 logger = logging.getLogger(__name__)
 
@@ -158,6 +159,7 @@ class IotService:
         self._tasks = [
             asyncio.create_task(self.broker.run(), name="mqtt-broker"),
             asyncio.create_task(self._prune_loop(), name="telemetry-prune"),
+            asyncio.create_task(self._idle_outings_loop(), name="idle-outings"),
         ]
 
     async def stop(self) -> None:
@@ -171,7 +173,7 @@ class IotService:
     async def _on_message(self, topic: str, payload: bytes) -> None:
         await record_message(self.journal, self.hub, "in", topic, payload)
         async with async_session_maker() as session:
-            await handle_device_message(session, self.hub, topic, payload)
+            await handle_device_message(session, self.hub, topic, payload, iot=self)
 
     async def _on_sent(self, topic: str, payload: bytes) -> None:
         await record_message(self.journal, self.hub, "out", topic, payload)
@@ -202,7 +204,26 @@ class IotService:
                     )
             except Exception:
                 logger.exception("Opruimen van oude metingen mislukt")
+            try:
+                async with async_session_maker() as session:
+                    removed = await prune_log_chunks(session, settings.LOG_KEEP_DAYS)
+                if removed:
+                    logger.info(
+                        "%s oude logstukken verwijderd (ouder dan %s dagen)", removed, settings.LOG_KEEP_DAYS
+                    )
+            except Exception:
+                logger.exception("Opruimen van oude logstukken mislukt")
             await asyncio.sleep(PRUNE_INTERVAL_S)
+
+    async def _idle_outings_loop(self) -> None:
+        """Closes receiving outings whose communicator stopped sending (log_sync.close_idle_outings)."""
+        while True:
+            await asyncio.sleep(IDLE_CHECK_INTERVAL_S)
+            try:
+                async with async_session_maker() as session:
+                    await close_idle_outings(session, self)
+            except Exception:
+                logger.exception("Afsluiten van stille rondjes mislukt")
 
 
 iot_service = IotService()

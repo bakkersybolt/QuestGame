@@ -1,7 +1,9 @@
 """Processing of messages from devices: store what matters and pass a live event to the frontend."""
 
+import json
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 from sqlalchemy import delete, select
@@ -10,6 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.iot import contract
 from app.iot.hub import Hub
 from app.models.device import Command, Device, Telemetry
+from app.services.log_sync import handle_log_chunk
+
+if TYPE_CHECKING:
+    from app.iot.service import IotService
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +24,11 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, payload: bytes) -> None:
+async def handle_device_message(
+    session: AsyncSession, hub: Hub, topic: str, payload: bytes, iot: "IotService | None" = None
+) -> None:
+    """Validates a device message and stores what matters. `iot` (broker and hub) is needed for log chunks:
+    they are acknowledged over the broker and may close and evaluate an outing (app/services/log_sync.py)."""
     parsed = contract.parse_topic(topic)
     if parsed is None:
         return
@@ -84,6 +94,13 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
     elif isinstance(message, contract.Log):
         # Logs are not stored: they are for watching live (frontend, `appcreator dev`)
         event |= {"level": message.level, "msg": message.msg, "component": message.component}
+    elif isinstance(message, contract.LogChunk):
+        if iot is None:
+            logger.warning("Logstuk van '%s' genegeerd: geen broker om het te bevestigen", device_id)
+            return
+        # The raw JSON, not a dump of the model: `wifi_rssi: null` and a left-out `wifi_rssi` differ
+        await handle_log_chunk(session, iot, device, message, json.loads(payload), now)
+        return
     elif isinstance(message, contract.Ack):
         command = await session.get(Command, message.id)
         if command is None or command.device_pk != device.id:
