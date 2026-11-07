@@ -15,7 +15,7 @@ De simulator en het instelscript hebben de backend nodig (`watch_device.py` alle
 
 ## Scenario's (continu log)
 
-`simulate_device.py --scenario <naam>` speelt een middag na als `log_chunk`s, zoals de communicator die na thuiskomst verstuurt. De stukken komen uit de generator van de testdata (`backend/tests/fixtures/log_chunks/make_fixtures.py`), de scenario's staan in `tools/sim_scenarios.py`. Elke stap krijgt een nieuwe `session_id` en tijden in het verleden: het log eindigt op het moment dat de stap begint (`--fixture-times` houdt de sessie en tijden van de fixture).
+`simulate_device.py --scenario <naam>` speelt een middag na als `log_chunk`s, zoals de communicator die na thuiskomst verstuurt. De stukken komen uit de generator van de testdata (`backend/tests/fixtures/log_chunks/make_fixtures.py`), de scenario's staan in `tools/sim_scenarios.py`. Elke stap krijgt een nieuwe `session_id` en tijden in het verleden: het log eindigt hooguit een minuut vóór het moment dat de stap begint, verschoven in hele minuten zodat de klokminuten van de fixture blijven (`--fixture-times` houdt de sessie en tijden van de fixture).
 
 | Scenario | Wat hij stuurt |
 | :--- | :--- |

@@ -70,10 +70,12 @@ def log_end(chunks: list[Chunk]) -> int | None:
 
 
 def retime(chunks: list[Chunk], end_epoch: int, session_id: str) -> list[Chunk]:
-    """The same chunks with a new session_id, shifted so the log ends at `end_epoch` (boot_epoch null stays
-    null). Activity, steps, signals, seq and start_ms do not change."""
+    """The same chunks with a new session_id, shifted by whole minutes so the log ends at most a minute
+    before `end_epoch` (boot_epoch null stays null). Whole minutes keep the clock minutes of the fixture: the
+    backend cuts outings per clock minute, so another alignment could change how many indoor minutes close an
+    outing. Activity, steps, signals, seq and start_ms do not change."""
     end = log_end(chunks)
-    shift = 0 if end is None else end_epoch - end
+    shift = 0 if end is None else (end_epoch - end) // 60 * 60
     return [
         {
             **chunk,

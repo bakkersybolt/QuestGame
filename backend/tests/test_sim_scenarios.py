@@ -50,7 +50,7 @@ def test_a_scenario_sends_the_chunks_of_its_fixture(name):
             assert step.chunks(fixture_times=True) == load_log_chunks(step.fixture), step.name
 
 
-def test_retimed_chunks_end_now_with_a_new_session():
+def test_retimed_chunks_end_by_now_in_whole_minutes_with_a_new_session():
     step = sim_scenarios.steps("partial")[0]
     fixture = load_log_chunks("partial")
     now = 1_790_000_000
@@ -58,8 +58,9 @@ def test_retimed_chunks_end_now_with_a_new_session():
     assert re.fullmatch(r"[0-9a-f]{8}", chunks[0]["session_id"])
     assert chunks[0]["session_id"] != fixture[0]["session_id"]
     assert {c["session_id"] for c in chunks} == {chunks[0]["session_id"]}
-    assert sim_scenarios.log_end(chunks) == now
+    assert now - 60 < sim_scenarios.log_end(chunks) <= now
     shift = chunks[0]["boot_epoch"] - fixture[0]["boot_epoch"]
+    assert shift % 60 == 0  # the clock minutes of the fixture stay, so the outings are cut the same way
     for got, want in zip(chunks, fixture, strict=True):
         assert got == {**want, "session_id": got["session_id"], "boot_epoch": want["boot_epoch"] + shift}
     # Every start gets its own session, so playing it again is not a duplicate for the backend
