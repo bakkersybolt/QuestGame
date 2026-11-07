@@ -8,7 +8,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.deps import DbSession
+from app.api.deps import DbSession, Iot
+from app.iot.service import publish_compasses
 from app.schemas.play_area import (
     GeocodeResult,
     PlaceCreate,
@@ -18,6 +19,7 @@ from app.schemas.play_area import (
     PlayAreaUpdate,
 )
 from app.services import play_area as service
+from app.services.compass import devices_pointing_to_place
 from app.services.geocoding import search_address
 from app.services.http import ExternalServiceError, HttpClient
 
@@ -115,14 +117,18 @@ async def create_place(payload: PlaceCreate, db: DbSession) -> PlaceRead:
         },
     },
 )
-async def update_place(place_id: int, payload: PlaceUpdate, db: DbSession) -> PlaceRead:
-    """A left-out field stays as it is (`exclude_unset`)."""
+async def update_place(place_id: int, payload: PlaceUpdate, db: DbSession, iot: Iot) -> PlaceRead:
+    """A left-out field stays as it is (`exclude_unset`). A moved place that a compass points to (the open
+    quest goes there) is published to that device again."""
+    changes = payload.model_dump(exclude_unset=True)
+    pointing = await devices_pointing_to_place(db, place_id) if {"lat", "lon"} & changes.keys() else []
     try:
-        place = await service.update_place(db, place_id, payload.model_dump(exclude_unset=True))
+        place = await service.update_place(db, place_id, changes)
     except service.PlaceNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
     except service.OutsideBoundaryError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, OUTSIDE_BOUNDARY) from exc
+    await publish_compasses(iot.broker, db, pointing)
     return await _place_read(db, place.id)
 
 
@@ -132,9 +138,12 @@ async def update_place(place_id: int, payload: PlaceUpdate, db: DbSession) -> Pl
     summary="Doel verwijderen (een OSM-doel komt niet terug bij een nieuw voorstel)",
     responses={404: {"description": f"{NOT_FOUND} (of al verwijderd)"}},
 )
-async def delete_place(place_id: int, db: DbSession) -> None:
-    """An own place is deleted; an OSM place is dismissed: never shown again, and kept out of proposals."""
+async def delete_place(place_id: int, db: DbSession, iot: Iot) -> None:
+    """An own place is deleted; an OSM place is dismissed: never shown again, and kept out of proposals.
+    A compass that pointed to it (the open quest went there) becomes `off`."""
+    pointing = await devices_pointing_to_place(db, place_id)
     try:
         await service.delete_place(db, place_id)
     except service.PlaceNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
+    await publish_compasses(iot.broker, db, pointing)
