@@ -52,3 +52,10 @@ async def test_device_read_has_the_onboarding_fields(client, db):
     device = (await client.get("/api/v1/devices/comm-1")).json()
     assert (device["login_code"], device["mode"]) == ("3751", "low_energy")
     assert device["player_id"] is not None
+
+
+async def test_a_new_device_publishes_unlinked(client, iot):
+    """Overwrites a retained mode of an earlier device with the same id."""
+    response = await client.post("/api/v1/devices", json={"name": "Comm", "device_id": "comm-9"})
+    assert response.status_code == 201
+    assert ("devices/comm-9/mode", {"v": 1, "mode": "unlinked"}, 1, True) in iot.broker.published

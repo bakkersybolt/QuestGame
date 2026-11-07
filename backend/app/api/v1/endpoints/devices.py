@@ -110,7 +110,8 @@ async def list_devices(db: DbSession):
     "", response_model=DeviceCreated, status_code=status.HTTP_201_CREATED, summary="Apparaat aanmaken"
 )
 async def create_device(payload: DeviceCreate, db: DbSession, iot: Iot):
-    """Creates the device and its broker account. The password is in the answer, only this once."""
+    """Creates the device and its broker account, and publishes its mode (`unlinked`, retained). The password
+    is in the answer, only this once."""
     device_id = payload.device_id
     if device_id is None:
         base = _slug(payload.name)
@@ -129,6 +130,8 @@ async def create_device(payload: DeviceCreate, db: DbSession, iot: Iot):
     db.add(device)
     await db.commit()
     await db.refresh(device)
+    # A new device starts `unlinked`; this also replaces a retained mode of an earlier device with this id
+    await publish_mode(iot.broker, device)
     return DeviceCreated(
         **DeviceRead.model_validate(device).model_dump(),
         credentials=_credentials(device_id, password),
