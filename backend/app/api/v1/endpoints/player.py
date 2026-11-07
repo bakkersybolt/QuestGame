@@ -1,14 +1,15 @@
-"""The one player (`/player`): name and age, and starting the onboarding over (admin and tests, also e2e).
+"""The one player (`/player`): name and age, starting the onboarding over (admin and tests, also e2e), and
+the test quest of #9 (sprint 5b).
 
-Who may: the player and the admin (`PlayerId`); starting over only the admin.
+Who may: the player and the admin (`PlayerId`); starting over and the test quest only the admin.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, DbSession, Iot, PlayerId, require_admin
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, DbSession, Iot, PlayerId, not_built, require_admin
 from app.iot.service import publish_mode
 from app.models.player import Player
-from app.schemas.player import PlayerRead, PlayerUpdate
+from app.schemas.player import PlayerRead, PlayerUpdate, TestQuestCreate, TestQuestRead
 from app.services import onboarding
 from app.services.console_events import notify_console
 from app.services.player import load_player, replace_name_and_age
@@ -60,3 +61,44 @@ async def reset_onboarding(player_id: PlayerId, db: DbSession, iot: Iot) -> None
     for device in await onboarding.reset_onboarding(db, player):
         await publish_mode(iot.broker, device)
     await notify_console(player.id)
+
+
+PLACE_GONE = "De plek bestaat niet (meer) of is verborgen"
+NO_DEVICE = "Er is geen communicator gekoppeld."
+NOT_BUILT_YET = {501: {"description": "Nog niet gebouwd (fundament sprint 5b)"}}
+
+
+@router.post(
+    "/test-quest",
+    response_model=TestQuestRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Testopdracht geven: ga naar een plek",
+    dependencies=[Depends(require_admin)],
+    responses={
+        403: {"description": ADMIN_ONLY},
+        404: {"description": PLACE_GONE},
+        409: {"description": NO_DEVICE},
+        422: {"description": "radius_m buiten 5-30"},
+        **GONE,
+        **NOT_BUILT_YET,
+    },
+)
+async def create_test_quest(
+    payload: TestQuestCreate, player_id: PlayerId, db: DbSession, iot: Iot
+) -> TestQuestRead:
+    """A go_to_place quest (source `test`) to the place; an open quest is `cancelled` first (at most one is
+    open). The compass of the linked communicator is published again."""
+    raise not_built()
+
+
+@router.delete(
+    "/test-quest",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Testopdracht stoppen",
+    dependencies=[Depends(require_admin)],
+    responses={403: {"description": ADMIN_ONLY}, **GONE, **NOT_BUILT_YET},
+)
+async def cancel_test_quest(player_id: PlayerId, db: DbSession, iot: Iot) -> None:
+    """The open test quest becomes `cancelled` and the compass is published again; no open test quest: 204
+    as well (nothing to do)."""
+    raise not_built()

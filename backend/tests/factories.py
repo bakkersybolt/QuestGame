@@ -1,5 +1,5 @@
 """Shared test scenarios: a play area, places, sample answers of Overpass and Nominatim, and (sprint 5) the
-player, communicators and an onboarded player.
+player, communicators and an onboarded player, and (sprint 5b) a linked player with a place and a test quest.
 
 Import from here, never from another test file. The samples keep the tests offline: Nominatim and Overpass are
 always mocked (e.g. with `httpx.MockTransport`).
@@ -13,6 +13,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.device import Device, DeviceMode
@@ -24,10 +25,14 @@ from app.models.player import START_COMM_ENERGY, Player
 from app.models.quest import Quest, QuestSource, QuestStatus
 from app.models.yard_feature import YardFeature
 from app.services.quest_catalog import (
+    GO_TO_PLACE_RADIUS_M_DEFAULT,
+    GO_TO_PLACE_REWARD,
     ONBOARDING_QUEST_INSTRUCTION,
     ONBOARDING_QUEST_PARAMS,
     ONBOARDING_QUEST_REWARD,
     ONBOARDING_QUEST_TYPE,
+    QuestType,
+    go_to_place_instruction,
 )
 
 # A square of about 200 x 200 m in the center of Utrecht, as a GeoJSON Polygon ([lon, lat], closed ring)
@@ -373,3 +378,49 @@ async def make_linked_player(
     await db.refresh(player)
     await db.refresh(device)
     return player, device
+
+
+# --- Compass (sprint 5b): a linked player with a place, and a test quest to it ----------------------------
+
+# The place of the scenario (inside SQUARE_UTRECHT) and its compass target in micro-degrees
+SHED = {"name": "Schuur", "kind": "shed", "lat": 52.0905, "lon": 5.121}
+SHED_LAT_E6 = 52_090_500
+SHED_LON_E6 = 5_121_000
+
+
+async def make_linked_player_with_place(db: AsyncSession) -> tuple[Player, Device, Place]:
+    """A linked player (`make_linked_player`: open onboarding quest, comm-1 on low_energy, compass_mode quest)
+    and a play area with one place, "Schuur" (no quest to it yet: see `make_go_to_place_quest`)."""
+    player, device = await make_linked_player(db)
+    play_area = await make_play_area(db)
+    place = await make_place(db, play_area, **SHED)
+    return player, device, place
+
+
+async def make_go_to_place_quest(
+    db: AsyncSession,
+    player: Player,
+    place: Place,
+    radius_m: int = GO_TO_PLACE_RADIUS_M_DEFAULT,
+    source: QuestSource = QuestSource.TEST,
+) -> Quest:
+    """An open go_to_place quest to `place`, as POST /player/test-quest leaves it: an open quest of the player
+    becomes `cancelled` first (at most one is open). Written directly, independent of the endpoint."""
+    for open_quest in await db.scalars(
+        select(Quest).where(Quest.player_id == player.id, Quest.status == QuestStatus.OPEN)
+    ):
+        open_quest.status = QuestStatus.CANCELLED
+    quest = Quest(
+        player_id=player.id,
+        source=source,
+        quest_type=QuestType.GO_TO_PLACE,
+        params={"place_id": place.id, "radius_m": radius_m},
+        place_id=place.id,
+        instruction=go_to_place_instruction(place.name),
+        energy_reward=GO_TO_PLACE_REWARD,
+        status=QuestStatus.OPEN,
+    )
+    db.add(quest)
+    await db.commit()
+    await db.refresh(quest)
+    return quest
