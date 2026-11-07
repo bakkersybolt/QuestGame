@@ -20,11 +20,20 @@ constexpr const char* KIND_LIVE = "live";
 constexpr const char* KIND_COMPONENTS = "components";
 constexpr const char* KIND_DIAG = "diag";
 constexpr const char* KIND_MODE = "mode";  // backend -> device, retained: the device gets it after every connect
+constexpr const char* KIND_COMPASS = "compass";  // backend -> device, retained; the device keeps the last one in NVS
 
 // State of the communicator for its head and voice, in the order of modes; without a stored value: unlinked
 constexpr const char* MODE_UNLINKED = "unlinked";      // not linked to a player: head blinks red
 constexpr const char* MODE_LOW_ENERGY = "low_energy";  // linked, low energy: head calm grey
 constexpr const char* MODE_CONNECTED = "connected";    // linked with enough energy (later): head soft white
+
+// What the led ring shows as a compass needle, in the order of compass_modes; without a stored value: off
+constexpr const char* COMPASS_MODE_OFF = "off";        // no compass: the head as with mode
+constexpr const char* COMPASS_MODE_NORTH = "north";    // ice blue led(s) towards geographic north
+constexpr const char* COMPASS_MODE_TARGET = "target";  // gold led(s) towards the target, green within radius_m
+// Arrival radius of a target in metres (compass_radius_m)
+constexpr int COMPASS_RADIUS_M_MIN = 5;
+constexpr int COMPASS_RADIUS_M_MAX = 30;
 
 constexpr const char* STATE_ONLINE = "online";
 constexpr const char* STATE_OFFLINE = "offline";
@@ -63,6 +72,9 @@ constexpr const char* MEASURE_MIC_DB = "mic_db";
 constexpr const char* MEASURE_KEYPAD_KEY = "keypad_key";
 constexpr const char* MEASURE_KEYPAD_MV = "keypad_mv";
 constexpr const char* MEASURE_BUTTON_PRESSED = "button_pressed";
+// Only in compass mode target with a GPS fix; the position itself never leaves the device (privacy)
+constexpr const char* MEASURE_TARGET_DISTANCE_M = "target_distance_m";
+constexpr const char* MEASURE_TARGET_BEARING_DEG = "target_bearing_deg";
 
 // Commands
 constexpr const char* CMD_BLINK = "blink";
@@ -103,6 +115,11 @@ constexpr const char* PHRASE_NOT_CONNECTED_LOG_IN = "not_connected_log_in";
 constexpr const char* PHRASE_CONNECTED_LOW_ENERGY = "connected_low_energy";
 
 constexpr const char* CMD_PLAY_PHRASE = "play_phrase";
+
+constexpr const char* CMD_CALIBRATE_COMPASS = "calibrate_compass";
+constexpr int CALIBRATE_COMPASS_SECONDS_MIN = 10;
+constexpr int CALIBRATE_COMPASS_SECONDS_MAX = 60;
+constexpr int CALIBRATE_COMPASS_SECONDS_DEFAULT = 20;
 
 // Error codes in an ack
 constexpr const char* ERROR_UNKNOWN_COMMAND = "unknown_command";

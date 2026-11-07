@@ -161,6 +161,58 @@ ParseResult parseMode(const char* json, size_t len, char* out, size_t size) {
     return ParseResult::Ok;
 }
 
+bool isCompassMode(const char* value) {
+    return strcmp(value, COMPASS_MODE_OFF) == 0 || strcmp(value, COMPASS_MODE_NORTH) == 0 ||
+           strcmp(value, COMPASS_MODE_TARGET) == 0;
+}
+
+ParseResult parseCompass(const char* json, size_t len, CompassMessage& out) {
+    memset(&out, 0, sizeof(out));
+    JsonDocument doc;
+    if (deserializeJson(doc, json, len)) {
+        return ParseResult::InvalidJson;
+    }
+    if ((doc["v"] | 0) != VERSION) {
+        return ParseResult::UnsupportedVersion;
+    }
+    const char* mode = doc["mode"] | "";
+    if (!isCompassMode(mode)) {
+        return ParseResult::InvalidArgs;
+    }
+    if (strcmp(mode, COMPASS_MODE_TARGET) == 0) {
+        JsonVariant lat = doc["lat_e6"];
+        JsonVariant lon = doc["lon_e6"];
+        JsonVariant radius = doc["radius_m"];
+        if (!lat.is<int32_t>() || !lon.is<int32_t>() || !radius.is<int>()) {
+            return ParseResult::InvalidArgs;
+        }
+        int32_t latE6 = lat.as<int32_t>();
+        int32_t lonE6 = lon.as<int32_t>();
+        int radiusM = radius.as<int>();
+        if (latE6 < -90000000 || latE6 > 90000000 || lonE6 < -180000000 || lonE6 > 180000000 ||
+            radiusM < COMPASS_RADIUS_M_MIN || radiusM > COMPASS_RADIUS_M_MAX) {
+            return ParseResult::InvalidArgs;
+        }
+        out.latE6 = latE6;
+        out.lonE6 = lonE6;
+        out.radiusM = radiusM;
+    }
+    copyString(out.mode, sizeof(out.mode), mode);
+    return ParseResult::Ok;
+}
+
+size_t buildCompass(char* buf, size_t size, const CompassMessage& message) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["mode"] = message.mode;
+    if (strcmp(message.mode, COMPASS_MODE_TARGET) == 0) {
+        doc["lat_e6"] = message.latE6;
+        doc["lon_e6"] = message.lonE6;
+        doc["radius_m"] = message.radiusM;
+    }
+    return finish(doc, buf, size);
+}
+
 bool isDiagComponent(const char* id) {
     return strcmp(id, DIAG_COMPONENT_GPS) == 0 || strcmp(id, DIAG_COMPONENT_MICROPHONE) == 0;
 }
@@ -250,6 +302,14 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
             return ParseResult::InvalidArgs;
         }
         copyString(out.phrase, sizeof(out.phrase), phrase);
+        return ParseResult::Ok;
+    }
+    if (strcmp(out.name, CMD_CALIBRATE_COMPASS) == 0) {
+        int seconds = args["seconds"] | CALIBRATE_COMPASS_SECONDS_DEFAULT;
+        if (seconds < CALIBRATE_COMPASS_SECONDS_MIN || seconds > CALIBRATE_COMPASS_SECONDS_MAX) {
+            return ParseResult::InvalidArgs;
+        }
+        out.calibrateSeconds = seconds;
         return ParseResult::Ok;
     }
     return ParseResult::UnknownCommand;

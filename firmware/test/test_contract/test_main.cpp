@@ -215,6 +215,62 @@ static void test_parse_mode() {
     TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parseMode("nee", 3, mode, sizeof(mode)));
 }
 
+static void test_parse_compass() {
+    CompassMessage msg;
+    const char* off = "{\"v\":1,\"mode\":\"off\"}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(off, strlen(off), msg));
+    TEST_ASSERT_EQUAL_STRING(COMPASS_MODE_OFF, msg.mode);
+    const char* north = "{\"v\":1,\"mode\":\"north\"}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(north, strlen(north), msg));
+    TEST_ASSERT_EQUAL_STRING(COMPASS_MODE_NORTH, msg.mode);
+    TEST_ASSERT_EQUAL(0, msg.radiusM);
+    const char* target = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":52123456,\"lon_e6\":-5123456,\"radius_m\":10}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(target, strlen(target), msg));
+    TEST_ASSERT_EQUAL_STRING(COMPASS_MODE_TARGET, msg.mode);
+    TEST_ASSERT_EQUAL_INT32(52123456, msg.latE6);
+    TEST_ASSERT_EQUAL_INT32(-5123456, msg.lonE6);
+    TEST_ASSERT_EQUAL(10, msg.radiusM);
+    TEST_ASSERT_TRUE(isCompassMode(COMPASS_MODE_NORTH));
+    TEST_ASSERT_FALSE(isCompassMode("quest"));
+
+    // Round trip: what is kept in NVS parses back to the same message
+    char buf[128];
+    size_t len = buildCompass(buf, sizeof(buf), msg);
+    TEST_ASSERT_GREATER_THAN(0, len);
+    CompassMessage again;
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCompass(buf, len, again));
+    TEST_ASSERT_EQUAL_INT32(msg.latE6, again.latE6);
+    TEST_ASSERT_EQUAL(msg.radiusM, again.radiusM);
+
+    // Errors leave an empty mode
+    const char* missing = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":52123456,\"lon_e6\":5123456}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(missing, strlen(missing), msg));
+    TEST_ASSERT_EQUAL_STRING("", msg.mode);
+    const char* radius = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":52123456,\"lon_e6\":5123456,\"radius_m\":31}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(radius, strlen(radius), msg));
+    const char* lat = "{\"v\":1,\"mode\":\"target\",\"lat_e6\":90000001,\"lon_e6\":5123456,\"radius_m\":10}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(lat, strlen(lat), msg));
+    const char* quest = "{\"v\":1,\"mode\":\"quest\"}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCompass(quest, strlen(quest), msg));
+    const char* v2 = "{\"v\":2,\"mode\":\"off\"}";
+    TEST_ASSERT_EQUAL(ParseResult::UnsupportedVersion, parseCompass(v2, strlen(v2), msg));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parseCompass("nee", 3, msg));
+}
+
+static void test_parse_calibrate_compass() {
+    Command cmd;
+    const char* plain = "{\"v\":1,\"id\":\"c1\",\"name\":\"calibrate_compass\",\"args\":{}}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(plain, strlen(plain), cmd));
+    TEST_ASSERT_EQUAL(CALIBRATE_COMPASS_SECONDS_DEFAULT, cmd.calibrateSeconds);
+    const char* longest = "{\"v\":1,\"id\":\"c2\",\"name\":\"calibrate_compass\",\"args\":{\"seconds\":60}}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(longest, strlen(longest), cmd));
+    TEST_ASSERT_EQUAL(60, cmd.calibrateSeconds);
+    const char* tooShort = "{\"v\":1,\"id\":\"c3\",\"name\":\"calibrate_compass\",\"args\":{\"seconds\":9}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooShort, strlen(tooShort), cmd));
+    const char* tooLong = "{\"v\":1,\"id\":\"c4\",\"name\":\"calibrate_compass\",\"args\":{\"seconds\":61}}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooLong, strlen(tooLong), cmd));
+}
+
 static void test_build_diag_and_log_component() {
     char buf[512];
     const char* lines[] = {"$GPGSV,1,1,01,05,40,083,30*45"};
@@ -276,6 +332,8 @@ int main() {
     RUN_TEST(test_parse_diag);
     RUN_TEST(test_parse_play_phrase);
     RUN_TEST(test_parse_mode);
+    RUN_TEST(test_parse_compass);
+    RUN_TEST(test_parse_calibrate_compass);
     RUN_TEST(test_build_diag_and_log_component);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);

@@ -13,7 +13,8 @@
     "live": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Live metingen tijdens `live`, niet opgeslagen" },
     "components": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Status per onderdeel (sensoren, led-ring, speaker, …), bij elke verbinding en bij elke verandering" },
     "diag": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Diagnose van één onderdeel tijdens `diag`, elke seconde; niet opgeslagen (alleen in het berichtenlogboek)" },
-    "mode": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "De toestand voor de kop en de stem (een van modes); de backend publiceert hem retained bij elke wijziging en bij het opstarten, dus het apparaat krijgt hem na elke (her)verbinding" }
+    "mode": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "De toestand voor de kop en de stem (een van modes); de backend publiceert hem retained bij elke wijziging en bij het opstarten, dus het apparaat krijgt hem na elke (her)verbinding" },
+    "compass": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "Wat de led-ring als kompasnaald toont (een van compass_modes), met het doel bij target; de backend publiceert hem retained bij elke wijziging en bij het opstarten. Het apparaat bewaart het laatste bericht in NVS, zodat de ring zonder wifi blijft werken" }
   },
   "messages": {
     "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans); de sleutels van de onderdelen staan in measurements" },
@@ -25,6 +26,13 @@
     "live": { "v": "int", "uptime_ms": "int", "data": "object met metingen (zelfde vorm als telemetry)" },
     "diag": { "v": "int", "component": "string (een van diag_components)", "uptime_ms": "int", "data": "object: per sleutel een getal, tekst, bool of lijst met tekst; nooit een positie (privacy)" },
     "mode": { "v": "int", "mode": "string (een van modes)" },
+    "compass": {
+      "v": "int",
+      "mode": "string (een van compass_modes)",
+      "lat_e6": "int, alleen bij target: breedtegraad van het doel in micrograden (-90000000 tot 90000000)",
+      "lon_e6": "int, alleen bij target: lengtegraad van het doel in micrograden (-180000000 tot 180000000)",
+      "radius_m": "int, alleen bij target: aankomststraal in meters (5 tot 30)"
+    },
     "components": { "v": "int", "components": "object: per onderdeel (sleutel uit component_ids) {\"state\": een van component_states, \"detail\": string, optioneel: toelichting, bij missing of error de oorzaak}" }
   },
   "states": ["online", "offline"],
@@ -35,6 +43,12 @@
     "low_energy": "gekoppeld, communicatie-energie laag: kop rustig grijs, zin connected_low_energy bij de wisseling",
     "connected": "gekoppeld met genoeg energie (later): kop zacht wit"
   },
+  "compass_modes": {
+    "off": "de ring is geen kompas: de kop zoals bij mode; standaard, ook zonder bewaarde waarde",
+    "north": "ijsblauwe led(s) in de richting van het geografische noorden",
+    "target": "gouden led(s) in de richting van het doel; zonder GPS-fix een zwak rondlopend goud licht; binnen radius_m pulseert de hele ring groen"
+  },
+  "compass_radius_m": { "min": 5, "max": 30 },
   "component_ids": ["imu", "compass", "climate", "gps", "battery", "camera", "storage", "microphone", "speaker", "led_ring", "keypad", "button"],
   "component_states": {
     "ok": "gevonden en werkt",
@@ -51,11 +65,13 @@
     "gps_sats": "aantal gebruikte satellieten, gps (nooit de positie: privacy)",
     "steps": "stappen sinds het opstarten, imu (stappenteller in de chip)",
     "accel_g": "grootte van de versnelling in g, imu",
-    "heading_deg": "kompasrichting 0–360, compass (nog niet gekalibreerd)",
+    "heading_deg": "koers 0–360 ten opzichte van het geografische noorden, compass (gekalibreerd met calibrate_compass, kantelcorrectie met de imu, afwijking +2,5°)",
     "mic_db": "geluidsniveau in dBFS (0 = maximaal), microphone",
     "keypad_key": "0 = geen, 1–4 = ingedrukte knop, keypad",
     "keypad_mv": "spanning op de keypad-pin in mV, keypad",
-    "button_pressed": "bool, button"
+    "button_pressed": "bool, button",
+    "target_distance_m": "afstand in hele meters tot het doel, compass (alleen in compass-stand target met een GPS-fix; de positie zelf gaat nooit mee: privacy)",
+    "target_bearing_deg": "peiling 0–360 vanaf de communicator naar het doel, ten opzichte van het geografische noorden, compass (alleen in compass-stand target met een GPS-fix)"
   },
   "diag_components": {
     "gps": "I2C-status, satellieten (gebruikt en in zicht), fix, UTC-tijd en de NMEA-zinnen zonder positie: breedte, lengte, hoogte, snelheid en koers haalt het apparaat zelf weg",
@@ -103,6 +119,10 @@
     "play_phrase": {
       "description": "Speelt een vaste zin (een sleutel uit phrases) af als WAV uit het bestandssysteem; ontbreekt het bestand, dan een korte piep en de fout not_found",
       "args": { "phrase": { "type": "string", "enum": ["not_connected_log_in", "connected_low_energy"] } }
+    },
+    "calibrate_compass": {
+      "description": "Kalibreert het kompas: draai de communicator seconds lang in rondjes en achtjes, de ring toont de voortgang. Ack direct; het resultaat komt als logregel en in detail van compass. Te weinig spreiding: de kalibratie wordt verworpen en de oude blijft",
+      "args": { "seconds": { "type": "int", "min": 10, "max": 60, "default": 20 } }
     }
   },
   "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable", "not_found"]

@@ -6,7 +6,7 @@ tests/test_contract.py checks that the constants below match contract/messages.j
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 VERSION = 1
 
@@ -21,6 +21,7 @@ KIND_LIVE = "live"
 KIND_COMPONENTS = "components"
 KIND_DIAG = "diag"
 KIND_MODE = "mode"
+KIND_COMPASS = "compass"
 
 # Published by the devices (the backend subscribes to these), with their QoS
 DEVICE_KINDS = {
@@ -37,12 +38,24 @@ CMD_QOS = 1
 # Published by the backend, retained: a device gets the last value after every (re)connect
 MODE_QOS = 1
 MODE_RETAIN = True
+COMPASS_QOS = 1
+COMPASS_RETAIN = True
 
 # The state of a communicator for its head and voice (modes in the contract); devices.mode holds the last sent
 MODE_UNLINKED = "unlinked"  # not linked to a player yet: head blinks red, "Niet verbonden. Log in."
 MODE_LOW_ENERGY = "low_energy"  # linked, low communication energy: head calm grey
 MODE_CONNECTED = "connected"  # linked with enough energy (later): head soft white
 MODES = (MODE_UNLINKED, MODE_LOW_ENERGY, MODE_CONNECTED)
+
+# What the led ring shows as a compass needle (compass_modes in the contract); the device keeps the last
+# one in NVS
+COMPASS_OFF = "off"  # no compass: the head as with mode; default, also without a stored value
+COMPASS_NORTH = "north"  # ice blue led(s) towards geographic north
+COMPASS_TARGET = "target"  # gold led(s) towards the target; green pulsing ring within radius_m
+COMPASS_MODES = (COMPASS_OFF, COMPASS_NORTH, COMPASS_TARGET)
+# Arrival radius of a target in metres (compass_radius_m in the contract)
+COMPASS_RADIUS_M_MIN = 5
+COMPASS_RADIUS_M_MAX = 30
 
 # Fixed sentences of the communicator: key -> text (phrases in the contract); WAV files on the device
 PHRASE_NOT_CONNECTED_LOG_IN = "not_connected_log_in"
@@ -107,6 +120,8 @@ MEASUREMENTS = (
     "keypad_key",
     "keypad_mv",
     "button_pressed",
+    "target_distance_m",
+    "target_bearing_deg",
 )
 
 CMD_BLINK = "blink"
@@ -146,6 +161,11 @@ DIAG_SECONDS_DEFAULT = 120
 DIAG_COMPONENTS = ("gps", "microphone")
 
 CMD_PLAY_PHRASE = "play_phrase"
+
+CMD_CALIBRATE_COMPASS = "calibrate_compass"
+CALIBRATE_COMPASS_SECONDS_MIN = 10
+CALIBRATE_COMPASS_SECONDS_MAX = 60
+CALIBRATE_COMPASS_SECONDS_DEFAULT = 20
 
 ERROR_UNKNOWN_COMMAND = "unknown_command"
 ERROR_INVALID_ARGS = "invalid_args"
@@ -258,6 +278,27 @@ class Mode(Message):
     mode: Literal["unlinked", "low_energy", "connected"]
 
 
+class Compass(Message):
+    """Backend -> device on the retained topic `compass`; the target fields only (all three) with target.
+
+    Coordinates are whole micro-degrees, because the contract has no floats.
+    """
+
+    mode: Literal["off", "north", "target"]
+    lat_e6: int | None = Field(default=None, ge=-90_000_000, le=90_000_000)
+    lon_e6: int | None = Field(default=None, ge=-180_000_000, le=180_000_000)
+    radius_m: int | None = Field(default=None, ge=COMPASS_RADIUS_M_MIN, le=COMPASS_RADIUS_M_MAX)
+
+    @model_validator(mode="after")
+    def _target_fields(self) -> "Compass":
+        fields = (self.lat_e6, self.lon_e6, self.radius_m)
+        if self.mode == COMPASS_TARGET and any(value is None for value in fields):
+            raise ValueError("target needs lat_e6, lon_e6 and radius_m")
+        if self.mode != COMPASS_TARGET and any(value is not None for value in fields):
+            raise ValueError("only target has lat_e6, lon_e6 and radius_m")
+        return self
+
+
 class Command(Message):
     id: str
     name: str
@@ -314,6 +355,14 @@ class PlayPhraseArgs(BaseModel):
     phrase: Literal["not_connected_log_in", "connected_low_energy"]
 
 
+class CalibrateCompassArgs(BaseModel):
+    seconds: int = Field(
+        default=CALIBRATE_COMPASS_SECONDS_DEFAULT,
+        ge=CALIBRATE_COMPASS_SECONDS_MIN,
+        le=CALIBRATE_COMPASS_SECONDS_MAX,
+    )
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
@@ -324,4 +373,5 @@ COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_TEST_GPS: TestGpsArgs,
     CMD_DIAG: DiagArgs,
     CMD_PLAY_PHRASE: PlayPhraseArgs,
+    CMD_CALIBRATE_COMPASS: CalibrateCompassArgs,
 }

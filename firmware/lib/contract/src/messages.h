@@ -72,6 +72,7 @@ struct Command {
     char diagComponent[16];  // diag: one of the DIAG_COMPONENT_* ids
     int diagSeconds;         // diag (0 = stop)
     char phrase[32];         // play_phrase: one of the PHRASE_* keys
+    int calibrateSeconds;    // calibrate_compass
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };
@@ -89,6 +90,29 @@ bool isPhrase(const char* key);
  * is then empty.
  */
 ParseResult parseMode(const char* json, size_t len, char* out, size_t size);
+
+/** A message on the topic `compass`. The target fields are only filled with COMPASS_MODE_TARGET. */
+struct CompassMessage {
+    char mode[8];  // one of the COMPASS_MODE_*
+    int32_t latE6;  // target latitude in micro-degrees
+    int32_t lonE6;  // target longitude in micro-degrees
+    int radiusM;    // arrival radius in metres (COMPASS_RADIUS_M_MIN..MAX)
+};
+
+/** True for one of the COMPASS_MODE_* values. */
+bool isCompassMode(const char* value);
+
+/**
+ * Parses a message on the topic `compass`. InvalidArgs for an unknown mode, or a target with a missing or
+ * out-of-range field; `out` is then all zero (empty mode).
+ */
+ParseResult parseCompass(const char* json, size_t len, CompassMessage& out);
+
+/**
+ * Builds a compass message (the form the backend sends), e.g. to keep it in NVS and parse it again at boot.
+ * The target fields are only written with COMPASS_MODE_TARGET.
+ */
+size_t buildCompass(char* buf, size_t size, const CompassMessage& message);
 
 /** True for a part that can send a diag message (DIAG_COMPONENT_*). */
 bool isDiagComponent(const char* id);
