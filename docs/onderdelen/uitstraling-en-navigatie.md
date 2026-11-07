@@ -26,7 +26,7 @@ Het palet "nacht-rood-goud" met Cinzel en Nunito, een donker en een licht thema,
 | Groep | Waar | Nu |
 | :--- | :--- | :--- |
 | `player` | Bovenbalk (`AppHeader.vue`) | Controlescherm |
-| `admin` | Tandwiel **Beheer** (`AdminMenu.vue`) | Speelveld, Apparaten, Help, Instellingen, plus de themaschakelaar en **Uitloggen** (alleen als inloggen aan staat) |
+| `admin` | Tandwiel **Beheer** (`AdminMenu.vue`) | Speelveld, Help, Apparaten, Rondjes, Instellingen, plus de themaschakelaar en **Uitloggen** (alleen als inloggen aan staat) |
 | beide | Hamburgermenu onder 768 px (`MobileMenu.vue`) | alles |
 
 Een scherm komt in het menu door `meta.nav` en `meta.navGroup` in `router/routes.ts`; het menu toont alleen schermen die bestaan. `/inloggen` heeft geen navigatie.

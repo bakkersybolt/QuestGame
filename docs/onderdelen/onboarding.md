@@ -13,7 +13,8 @@ code:
   - backend/app/api/v1/endpoints/
   - frontend/src/views/player/
   - frontend/src/stores/console.ts
-bijgewerkt: sprint-6 (track B)
+  - frontend/src/components/player/useFirstContact.ts
+bijgewerkt: sprint-6
 ---
 
 # Onboarding
@@ -68,6 +69,9 @@ Na elk rondje roept `close_outing` `evaluate_outing` aan (zie [Rondjes](rondjes.
 | Spelerschermen | `frontend/src/views/player/`, `frontend/src/components/player/` |
 | Store en stream | `frontend/src/stores/console.ts`, `frontend/src/composables/useConsoleStream.ts` |
 | Weergaveregels (blokjes, ▒) | `frontend/src/components/player/consoleDisplay.ts` |
+| Reeks, vervolgteksten en vaste berichten | `backend/app/services/quest_catalog.py` (`ONBOARDING_SERIES`, `FIRST_CONTACT_*`, `FULLY_CHARGED_*`) |
+| Standen van #2 (`data-state`, op volgorde): `first_contact`, `receiving`, `fully_charged`, `no_quest`, `partial`, `first_quest`/`waiting`/`charging`/`on_the_way` | `frontend/src/views/player/ConsoleView.vue` |
+| Eerste contact op #2 (flitsen, ruis ~3 s, `prefers-reduced-motion`) | `frontend/src/components/player/useFirstContact.ts`, `ConsoleVideo.vue` |
 
 ## Beheer en valkuilen
 
