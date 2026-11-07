@@ -1,12 +1,12 @@
 ---
 onderwerp: Lokaal ontwikkelen
 categorie: ontwikkelen
-trefwoorden: [installeren, starten, poorten, docker, venv, worktree, types genereren, proxy, appcreator dev, inloggen, wachtwoord, lokaal netwerk, ota, usb-logs]
+trefwoorden: [installeren, starten, poorten, docker, venv, worktree, types genereren, proxy, appcreator dev, inloggen, wachtwoord, lokaal netwerk, ota, usb-logs, speler, beheerder, simulator]
 code:
   - dev.sh
   - docker-compose.yml
   - .env
-bijgewerkt: sprint-4
+bijgewerkt: sprint-5
 ---
 
 # Lokaal ontwikkelen
@@ -37,8 +37,8 @@ Deze app heeft een eigen poortblok, zodat hij naast andere apps en worktrees dra
 1. Alles samen met gecombineerde logs: `appcreator dev` (of `./dev.sh`, maar die leest de USB-poort van een controller niet mee). Dat start eerst de database met `docker compose up -d postgres`; het compose-project heet vast `questgame`, dus ook vanuit een worktree ontstaat geen tweede container.
 2. Los: `cd backend && .venv/bin/uvicorn app.main:app --reload --port 8200` en `cd frontend && npm run dev`.
 3. API-documentatie: http://localhost:8200/docs.
-4. De Vite-proxy stuurt `/api` (ook WebSockets) door naar de backend. Een andere backend kies je met `VITE_PROXY_TARGET`.
-5. Inloggen: met `APP_PASSWORD` in `backend/.env` vraagt de app om dat wachtwoord; laat je het leeg (met `DEBUG=true`), dan staat inloggen uit. Zie [Inloggen en sessies](onderdelen/inloggen.md).
+4. De Vite-proxy stuurt `/api` (ook WebSockets) door; een andere backend kies je met `VITE_PROXY_TARGET`.
+5. Inloggen: met `APP_PASSWORD` in `backend/.env` vraagt de app om dat wachtwoord; laat je het leeg (met `DEBUG=true`), dan staat inloggen uit (zonder cookie ben je beheerder). Zie [Inloggen en sessies](onderdelen/inloggen.md).
 
 ## Types genereren
 

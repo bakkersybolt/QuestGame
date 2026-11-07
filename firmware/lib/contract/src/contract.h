@@ -19,6 +19,12 @@ constexpr const char* KIND_CMD = "cmd";
 constexpr const char* KIND_LIVE = "live";
 constexpr const char* KIND_COMPONENTS = "components";
 constexpr const char* KIND_DIAG = "diag";
+constexpr const char* KIND_MODE = "mode";  // backend -> device, retained: the device gets it after every connect
+
+// State of the communicator for its head and voice, in the order of modes; without a stored value: unlinked
+constexpr const char* MODE_UNLINKED = "unlinked";      // not linked to a player: head blinks red
+constexpr const char* MODE_LOW_ENERGY = "low_energy";  // linked, low energy: head calm grey
+constexpr const char* MODE_CONNECTED = "connected";    // linked with enough energy (later): head soft white
 
 constexpr const char* STATE_ONLINE = "online";
 constexpr const char* STATE_OFFLINE = "offline";
@@ -92,12 +98,19 @@ constexpr int DIAG_SECONDS_DEFAULT = 120;
 constexpr const char* DIAG_COMPONENT_GPS = "gps";
 constexpr const char* DIAG_COMPONENT_MICROPHONE = "microphone";
 
+// Fixed sentences (phrases), in the order of the contract; the WAV file is /phrases/<key>.wav on LittleFS
+constexpr const char* PHRASE_NOT_CONNECTED_LOG_IN = "not_connected_log_in";
+constexpr const char* PHRASE_CONNECTED_LOW_ENERGY = "connected_low_energy";
+
+constexpr const char* CMD_PLAY_PHRASE = "play_phrase";
+
 // Error codes in an ack
 constexpr const char* ERROR_UNKNOWN_COMMAND = "unknown_command";
 constexpr const char* ERROR_INVALID_ARGS = "invalid_args";
 constexpr const char* ERROR_UNSUPPORTED_VERSION = "unsupported_version";
 constexpr const char* ERROR_BUSY = "busy";  // e.g. live while an OTA update runs
 constexpr const char* ERROR_SENSOR_UNAVAILABLE = "sensor_unavailable";  // the part of a test command did not start
+constexpr const char* ERROR_NOT_FOUND = "not_found";  // play_phrase: the WAV file is not on the device
 
 // Reason of the previous start, in info.reset_reason (optional field)
 constexpr const char* RESET_POWER_ON = "power_on";

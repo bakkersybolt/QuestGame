@@ -25,6 +25,13 @@ constexpr int SPEAKER_RATE = 16000;
 constexpr float TONE_HZ = 660.0f;
 constexpr int16_t TONE_AMPLITUDE = 2000;  // ~-24 dBFS: soft (the amplifier runs on the battery voltage)
 constexpr int MAX_TONE_S = 3;             // hard limit, also when a command asks for more
+constexpr unsigned long BEEP_MS = 150;
+constexpr float BEEP_HZ = 880.0f;
+// Speaker DMA: 8 x 512 stereo frames = 256 ms at 16 kHz, so the voice keeps playing while loop() is busy
+constexpr int SPEAKER_DMA_BUFS = 8;
+constexpr int SPEAKER_DMA_LEN = 512;
+// The microphone probe blocks ~0.6 s: not while the speaker plays (the voice would stutter)
+constexpr unsigned long SPEAKER_QUIET_MS = 1000;
 
 bool micOk = false, speakerOk = false;
 bool micSwapped = false;
@@ -39,7 +46,9 @@ int16_t minSample = INT16_MAX, maxSample = INT16_MIN;
 int silentWindows = 0;
 
 unsigned long toneUntil = 0;
+float toneHz = TONE_HZ;
 float phase = 0;
+unsigned long lastSpeakerWrite = 0;
 
 // Diagnosis (diag message): the active wiring, the last full window and counters of the I2S driver
 int micClk = -1, micData = -1;
@@ -211,8 +220,8 @@ bool startSpeaker() {
     config.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
     config.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
     config.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-    config.dma_buf_count = 4;
-    config.dma_buf_len = 256;
+    config.dma_buf_count = SPEAKER_DMA_BUFS;
+    config.dma_buf_len = SPEAKER_DMA_LEN;
     config.tx_desc_auto_clear = true;  // zeros (silence) when no new samples come
     if (i2s_driver_install(SPEAKER_PORT, &config, 0, nullptr) != ESP_OK) {
         return false;
@@ -289,7 +298,8 @@ void readMic() {
 
 void writeTone() {
     int16_t buf[128 * 2];  // stereo frames: the MAX98357 plays (L+R)/2
-    const float step = 2.0f * static_cast<float>(M_PI) * TONE_HZ / SPEAKER_RATE;
+    const float step = 2.0f * static_cast<float>(M_PI) * toneHz / SPEAKER_RATE;
+    lastSpeakerWrite = millis();
     for (;;) {
         for (size_t i = 0; i < 128; i++) {
             int16_t v = static_cast<int16_t>(TONE_AMPLITUDE * sinf(phase));
@@ -304,6 +314,14 @@ void writeTone() {
             break;  // DMA buffers full: continue in the next loop (the phase jump of a partial block is inaudible)
         }
     }
+}
+
+void startTone(float hz, unsigned long ms) {
+    toneHz = hz;
+    phase = 0;
+    toneUntil = millis() + ms;
+    if (toneUntil == 0) toneUntil = 1;
+    writeTone();
 }
 
 }  // namespace
@@ -327,7 +345,7 @@ void maintain() {
             components::set(Id::Microphone, State::Error, "viel stil; zoekt opnieuw");
             lastMicTry = millis() - MIC_RETRY_MS + 2000;  // probe again in 2 s
         }
-    } else if (millis() - lastMicTry >= MIC_RETRY_MS) {
+    } else if (millis() - lastMicTry >= MIC_RETRY_MS && !speakerActive()) {
         lastMicTry = millis();
         micOk = startMic();
     }
@@ -335,7 +353,7 @@ void maintain() {
         if (static_cast<long>(millis() - toneUntil) >= 0) {
             toneUntil = 0;
             i2s_zero_dma_buffer(SPEAKER_PORT);
-            LOGC_INFO(contract::COMPONENT_SPEAKER, "Testtoon klaar");
+            if (toneHz == TONE_HZ) LOGC_INFO(contract::COMPONENT_SPEAKER, "Testtoon klaar");
         } else {
             writeTone();
         }
@@ -348,12 +366,39 @@ bool playTestTone(int seconds) {
     }
     if (seconds < 1) seconds = 1;
     if (seconds > MAX_TONE_S) seconds = MAX_TONE_S;
-    phase = 0;
-    toneUntil = millis() + static_cast<unsigned long>(seconds) * 1000UL;
-    if (toneUntil == 0) toneUntil = 1;
+    startTone(TONE_HZ, static_cast<unsigned long>(seconds) * 1000UL);
     LOGC_INFO(contract::COMPONENT_SPEAKER, "Testtoon %d s", seconds);
-    writeTone();
     return true;
+}
+
+bool speakerReady() {
+    return speakerOk;
+}
+
+bool beep() {
+    if (!speakerOk) {
+        return false;
+    }
+    startTone(BEEP_HZ, BEEP_MS);
+    return true;
+}
+
+bool toneActive() {
+    return toneUntil != 0;
+}
+
+bool speakerActive() {
+    return toneUntil != 0 || millis() - lastSpeakerWrite < SPEAKER_QUIET_MS;
+}
+
+size_t writeSpeaker(const int16_t* frames, size_t count) {
+    if (!speakerOk || count == 0) {
+        return 0;
+    }
+    size_t written = 0;
+    i2s_write(SPEAKER_PORT, frames, count * 2 * sizeof(int16_t), &written, 0);  // timeout 0: never waits
+    lastSpeakerWrite = millis();
+    return written / (2 * sizeof(int16_t));
 }
 
 size_t measurements(contract::Measurement* out, size_t max) {

@@ -1,13 +1,13 @@
 ---
 onderwerp: Configuratie
 categorie: configuratie
-trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, nominatim, overpass, middelpunt]
+trefwoorden: [configuratie, ota, OTA_PASSWORD, OTA_HOST, rollback, instellingen, omgevingsvariabelen, env, .env, settings, geheim, poort, cors, database, wachtwoord, APP_PASSWORD, TEST_DATABASE_URL, littlefs, FIRMWARE_VERSION, nominatim, overpass, middelpunt]
 code:
   - backend/app/core/config.py
   - .env
   - firmware/platformio.ini
   - frontend/.env
-bijgewerkt: sprint-4
+bijgewerkt: sprint-5
 ---
 
 # Configuratie
@@ -43,6 +43,7 @@ Elke instelling uit `backend/app/core/config.py` staat hieronder; `backend/tests
 | `PLAYFIELD_MAX_TARGETS` | nee | `20` | Hoeveel doelen een voorstel hooguit bevat | nee |
 | `EXTERNAL_FIXTURES_DIR` | nee | leeg | Alleen voor tests en alleen met `DEBUG` aan: PDOK, Nominatim en Overpass worden beantwoord uit JSON-bestanden in deze map (e2e) | nee |
 | `OSM_USER_AGENT` | nee | `QuestGame/0.1 (+https://aaronbakker.nl)` | `User-Agent` naar Nominatim en Overpass | nee |
+| `TEST_DATABASE_URL` | nee | leeg | Alleen voor `tests/test_migrations.py`: een lege Postgres-database met "test" in de naam (wordt leeggemaakt). Uit de omgeving of uit `backend/.env`; zonder deze waarde slaan de Postgres-migratietests over | ja (wachtwoord) |
 
 ## Poorten (`.env` in de projectroot)
 
@@ -70,6 +71,7 @@ Gelezen door Docker Compose, `dev.sh`, `appcreator dev` en Vite. Zie [Lokaal ont
 | `REMOTE_LOG_LEVEL` | Laagste logniveau via MQTT: 0 debug … 3 error |
 | `FIRMWARE_VERSION` | Versie die de controller in `info` meldt; verhoog hem bij elke nieuwe versie |
 | `[env:ota]` | Als `dev`, maar uploadt via wifi (espota); leest `OTA_HOST` en `OTA_PASSWORD` met `scripts/ota_env.py` |
+| `board_build.filesystem` | `littlefs`: de datapartitie (`spiffs` in `partitions_16MB.csv`) bevat LittleFS met de bestanden uit `firmware/data/` (de zinnen van de stem), te uploaden met `pio run -t uploadfs` |
 | `BOOT_GUARD_SELFTEST_FAIL` | Alleen om te testen: `1` keurt een nieuwe versie nooit goed, zodat de rollback volgt. Niet in `platformio.ini` zetten, maar per build: `PLATFORMIO_BUILD_FLAGS="-D BOOT_GUARD_SELFTEST_FAIL=1" pio run -e ota -t upload` |
 
 Wifi, broker en account staan niet hier maar in de flash van het apparaat (zie [Firmware](onderdelen/firmware.md)).

@@ -64,6 +64,10 @@
   --element-ice-foreground: var(--brand-on-element-ice);
   --element-nature: var(--brand-element-nature);
   --element-nature-foreground: var(--brand-on-element-nature);
+  --element-water: var(--brand-element-water);
+  --element-water-foreground: var(--brand-on-element-water);
+  --element-wind: var(--brand-element-wind);
+  --element-wind-foreground: var(--brand-on-element-wind);
 }
 
 @theme inline {
@@ -101,6 +105,10 @@
   --color-element-ice-foreground: var(--element-ice-foreground);
   --color-element-nature: var(--element-nature);
   --color-element-nature-foreground: var(--element-nature-foreground);
+  --color-element-water: var(--element-water);
+  --color-element-water-foreground: var(--element-water-foreground);
+  --color-element-wind: var(--element-wind);
+  --color-element-wind-foreground: var(--element-wind-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -40,6 +40,15 @@ describe('api 401 handling', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  it('leaves a 401 of the player login (wrong code) to #10', async () => {
+    const handler = vi.fn()
+    setUnauthorizedHandler(handler)
+    answerWith(401)
+    const body = { device_id: 'comm-1', code: '0000' }
+    await expect(api.post('/auth/player-login', body)).rejects.toBeInstanceOf(AxiosError)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
   it('does not react to other errors', async () => {
     const handler = vi.fn()
     setUnauthorizedHandler(handler)

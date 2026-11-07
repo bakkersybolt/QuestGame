@@ -1,7 +1,11 @@
 """Set up an ESP32 over USB: wifi, broker address and its own broker account, stored in its flash (NVS).
 
     backend/.venv/bin/python tools/provision_device.py --name "Kas links"     # new device
+    backend/.venv/bin/python tools/provision_device.py --name "Kas links" --code 3751  # with login code
     backend/.venv/bin/python tools/provision_device.py --device-id kas-links  # again (new password)
+
+--code sets the 4-digit code the player logs in with (PUT /devices/<id>/login-code) after the device is
+set up; without it, choose the code later on #9 Apparaten.
 
 Needs: the firmware on the ESP32 (`appcreator flash`) and the backend running (`appcreator dev`).
 The broker address is this laptop in the local network (mqtt://<ip>:<MQTT_PORT>); in development the firmware
@@ -15,6 +19,7 @@ While this runs, `appcreator dev` stops reading the USB port.
 import argparse
 import getpass
 import json
+import re
 import sys
 import time
 
@@ -22,6 +27,7 @@ from devtools import (
     OTA_PASSWORD_MAX_LEN,
     ApiError,
     MonitorPaused,
+    api_request,
     api_url,
     device_credentials,
     find_serial_port,
@@ -32,6 +38,36 @@ from devtools import (
 
 BAUD = 115200
 TIMEOUT_S = 15
+
+CHOOSE_CODE = "Kies een code op #9 Apparaten"
+
+
+def login_code(value: str) -> str:
+    """argparse type for --code: exactly 4 digits."""
+    if not re.fullmatch(r"[0-9]{4}", value):
+        raise argparse.ArgumentTypeError("precies 4 cijfers, bijv. 3751")
+    return value
+
+
+def check_code_free(api: str, code: str, device_id: str | None) -> None:
+    """ApiError when another device already has this code, before anything is set up."""
+    for device in api_request("GET", "/devices", api):
+        if device.get("login_code") == code and device.get("device_id") != device_id:
+            raise ApiError(f"Code {code} is al in gebruik bij '{device['device_id']}'; kies een andere")
+
+
+def set_login_code(api: str, device_id: str, code: str | None) -> int:
+    """Sets the code after setting up (or reports how to choose one); returns the exit code."""
+    if code is None:
+        print(f"  Nog geen code om mee in te loggen: {CHOOSE_CODE} (of gebruik --code).")
+        return 0
+    try:
+        api_request("PUT", f"/devices/{device_id}/login-code", api, json={"login_code": code})
+    except ApiError as error:
+        print(f"✗ Code niet gezet: {error}. {CHOOSE_CODE}.", file=sys.stderr)
+        return 1
+    print(f"✓ Code {code} gezet: de speler logt in via /c/{device_id}.")
+    return 0
 
 
 def read_reply(port, key: str, timeout: float) -> dict | None:
@@ -82,9 +118,18 @@ def main() -> int:
         "--broker-uri", help="broker voor het apparaat (standaard: mqtt://<deze laptop>:<MQTT_PORT>)"
     )
     parser.add_argument("--api", default=api_url(), help="adres van de backend-API")
+    parser.add_argument(
+        "--code", type=login_code, help="code van 4 cijfers om mee in te loggen (anders later kiezen op #9)"
+    )
     args = parser.parse_args()
     if not args.name and not args.device_id:
         parser.error("geef --name (nieuw apparaat) of --device-id (bestaand apparaat)")
+    if args.code:
+        try:
+            check_code_free(args.api, args.code, args.device_id)
+        except ApiError as error:
+            print(f"✗ {error}", file=sys.stderr)
+            return 1
 
     ota = ota_password()
     if len(ota) > OTA_PASSWORD_MAX_LEN:
@@ -146,7 +191,7 @@ def main() -> int:
             "voor `pio run -e ota -t upload`."
         )
     print("  Kijk in `appcreator dev` of het online komt, of open Apparaten in de app.")
-    return 0
+    return set_login_code(args.api, creds["device_id"], args.code)
 
 
 if __name__ == "__main__":

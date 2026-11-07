@@ -10,8 +10,18 @@ declare module 'vue-router' {
     nav?: string
     /** Where the link goes: `player` in the header bar, `admin` in the gear menu "Beheer". */
     navGroup?: 'player' | 'admin'
-    /** Reachable without logging in (only the login screen); every other screen needs the session. */
+    /** Reachable without logging in (#1, #10 and `/start`); every other screen needs the session. */
     public?: boolean
+    /**
+     * A screen the player may open (#10, #2, #11, `/start`); the admin may open it too. Without a session the
+     * guard sends to `/start` instead of `/inloggen`.
+     */
+    player?: boolean
+    /**
+     * `player`: a screen of the player with its own top bar (mockups): no app header bar, unless the admin
+     * looks at it.
+     */
+    layout?: 'player'
   }
 }
 
@@ -44,9 +54,27 @@ const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    name: 'home',
-    component: () => import('@/views/AdventureView.vue'),
-    meta: { help: 'aan-de-slag/welkom', nav: 'Avontuur', navGroup: 'player' },
+    name: 'console',
+    component: () => import('@/views/player/ConsoleView.vue'),
+    meta: { help: 'speler/controlescherm', nav: 'Controlescherm', navGroup: 'player', player: true, layout: 'player' },
+  },
+  {
+    path: '/c/:deviceId',
+    name: 'player-connect',
+    component: () => import('@/views/player/ConnectView.vue'),
+    meta: { help: 'speler/verbinden', public: true, player: true, layout: 'player' },
+  },
+  {
+    path: '/start',
+    name: 'player-start',
+    component: () => import('@/views/player/StartView.vue'),
+    meta: { help: 'speler/verbinden', public: true, player: true, layout: 'player' },
+  },
+  {
+    path: '/kaart',
+    name: 'player-map',
+    component: () => import('@/views/player/PlayerMapView.vue'),
+    meta: { help: 'speler/kaart', player: true, layout: 'player' },
   },
   {
     path: '/inloggen',
@@ -83,6 +111,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'device',
     component: () => import('@/views/devices/DeviceDetailView.vue'),
     meta: { help: 'apparaten/apparaat' },
+  },
+  {
+    path: '/instellingen',
+    name: 'settings',
+    component: () => import('@/views/SettingsView.vue'),
+    meta: { help: 'beheer/instellingen', nav: 'Instellingen', navGroup: 'admin' },
   },
   ...devRoutes,
 ]

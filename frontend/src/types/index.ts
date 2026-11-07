@@ -6,3 +6,4 @@
 export * from './auth'
 export * from './device'
 export * from './playArea'
+export * from './player'

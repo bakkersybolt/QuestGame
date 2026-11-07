@@ -7,6 +7,8 @@
 
 Creates the device through the API (or gives an existing one a new password), connects to the broker with
 its own account and then sends status, info, telemetry and logs, and answers commands with an ack.
+The head follows `mode` (start: unlinked); on a change, and once at the start, it logs "🔊 <text>" like the
+voice of the firmware. `play_phrase` logs the text too (a phrase without WAV answers `not_found`).
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
 `test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), and `diag`
 (a diag message per second about the GPS or the microphone, with NMEA sentences without position).
@@ -46,6 +48,12 @@ COMPONENTS: dict[str, dict[str, str]] = {
     "button": {"state": "unchecked", "detail": "druk een keer op de knop"},
 }
 assert list(COMPONENTS) == list(contract.COMPONENT_IDS)
+
+# Like firmware/src/head.h: the phrase spoken when the head changes to this mode (connected: none yet)
+MODE_PHRASES: dict[str, str] = {
+    contract.MODE_UNLINKED: contract.PHRASE_NOT_CONNECTED_LOG_IN,
+    contract.MODE_LOW_ENERGY: contract.PHRASE_CONNECTED_LOW_ENERGY,
+}
 
 
 def payload(**fields: object) -> str:
@@ -136,12 +144,27 @@ class Simulator:
         self.steps = 0
         self.live: asyncio.Task[None] | None = None
         self.diag: dict[str, asyncio.Task[None]] = {}
+        # Like the firmware: the head starts in unlinked (nothing in NVS) and speaks once at power-on
+        self.mode: str = contract.MODE_UNLINKED
+        self.spoke_at_start = False
+        # The WAVs "on LittleFS": every phrase of the contract (remove one to test not_found)
+        self.phrases: dict[str, str] = dict(contract.PHRASES)
+        self.last_phrase_id: str | None = None
 
     def topic(self, kind: str) -> str:
         return contract.topic(self.device_id, kind)
 
     def uptime_ms(self) -> int:
         return int((time.monotonic() - self.started) * 1000)
+
+    async def speak(self, client: aiomqtt.Client, phrase: str) -> bool:
+        """Like voice::play in the firmware: logs the text, or a beep for a missing WAV."""
+        text = self.phrases.get(phrase)
+        if text is None:
+            await self.log(client, "warn", f"Stem: /phrases/{phrase}.wav ontbreekt, piep", "speaker")
+            return False
+        await self.log(client, "info", f"🔊 {text}", "speaker")
+        return True
 
     async def log(self, client: aiomqtt.Client, level: str, msg: str, component: str | None = None) -> None:
         print(f"[{level}] {f'({component}) ' if component else ''}{msg}")
@@ -158,7 +181,14 @@ class Simulator:
             self.topic(contract.KIND_COMPONENTS), payload(components=COMPONENTS), 1, retain=True
         )
         await client.subscribe(self.topic(contract.KIND_CMD), qos=contract.CMD_QOS)
+        await client.subscribe(self.topic(contract.KIND_MODE), qos=contract.MODE_QOS)
         await self.log(client, "info", f"Simulator '{self.device_id}' verbonden")
+        if not self.spoke_at_start:
+            # The firmware speaks at power-on (also without wifi); the simulator at its first connection
+            self.spoke_at_start = True
+            phrase = MODE_PHRASES.get(self.mode)
+            if phrase:
+                await self.speak(client, phrase)
         telemetry = asyncio.create_task(self.telemetry_loop(client))
         try:
             await self.command_loop(client)  # ends with MqttError when the connection drops
@@ -252,7 +282,29 @@ class Simulator:
 
     async def command_loop(self, client: aiomqtt.Client) -> None:
         async for message in client.messages:
-            await self.handle_command(client, bytes(message.payload))
+            raw = bytes(message.payload) if isinstance(message.payload, bytes | bytearray) else b""
+            if message.topic.value == self.topic(contract.KIND_MODE):
+                await self.handle_mode(client, raw)
+            else:
+                await self.handle_command(client, raw)
+
+    async def handle_mode(self, client: aiomqtt.Client, raw: bytes) -> None:
+        """Like the firmware: the voice speaks only when the mode changes (not for the same one again)."""
+        if not raw:
+            return  # an empty retained message clears the topic: nothing to do
+        try:
+            message = contract.Mode.model_validate_json(raw)
+        except ValueError:
+            await self.log(client, "warn", "Ongeldige mode genegeerd")
+            return
+        if message.mode == self.mode:
+            await self.log(client, "info", f"mode={message.mode} (ongewijzigd, geen stem)")
+            return
+        before, self.mode = self.mode, message.mode
+        await self.log(client, "info", f"mode={message.mode} (was {before})")
+        phrase = MODE_PHRASES.get(message.mode)
+        if phrase:
+            await self.speak(client, phrase)
 
     async def handle_command(self, client: aiomqtt.Client, raw: bytes) -> None:
         try:
@@ -289,6 +341,11 @@ class Simulator:
                     await self.log(client, "info", text, "gps")
                 elif command.name == contract.CMD_DIAG:
                     diag_args = args
+                # Like the firmware: the same play_phrase id again only gets its ack
+                elif command.name == contract.CMD_PLAY_PHRASE and command.id != self.last_phrase_id:
+                    self.last_phrase_id = command.id
+                    if not await self.speak(client, args.phrase):
+                        ok, error = False, contract.ERROR_NOT_FOUND
         if not ok:
             await self.log(client, "warn", f"Commando '{command.name}' geweigerd: {error}")
         # The ack goes out at once (a ping is only this ack); live starts right after it

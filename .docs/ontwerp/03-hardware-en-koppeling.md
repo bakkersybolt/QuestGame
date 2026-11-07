@@ -78,7 +78,7 @@ Elke regel heeft een tijdstempel. De controller haalt de tijd thuis op via NTP; 
 
 | Commando | Argumenten (grenzen) | Wat het apparaat doet | Bevestiging |
 | :--- | :--- | :--- | :--- |
-| `play_phrase` | `phrase`: een sleutel uit de lijst zinnen in het contract (bijv. `not_connected_log_in`, `connected_low_energy`) | Speelt de zin af | ack direct; `not_found` als het bestand ontbreekt |
+| `play_phrase` | `phrase`: een sleutel uit de lijst zinnen in het contract (bijv. `not_connected_log_in`, `connected_low_energy`) | Speelt de zin af | ack direct; `invalid_args` voor een onbekende sleutel, `not_found` als het bestand ontbreekt |
 | `signal` | `pattern`: `contact` (later meer); `color`: een wachterkleur | Eenmalig lichtpatroon in de kop, bijv. een paar keer lavendel flitsen bij het eerste contact | ack direct |
 | `record_raw` | `seconds`: 10–60, standaard 30 | Kalibratiemodus: neemt ruwe IMU-data op en stuurt die direct door, om de drempels voor rennen af te stellen | ack direct, data na afloop |
 

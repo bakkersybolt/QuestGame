@@ -8,7 +8,7 @@ code:
   - frontend/src/views/help/
   - frontend/src/components/help/HelpButton.vue
   - frontend/src/router/routes.ts
-bijgewerkt: start
+bijgewerkt: sprint-5
 ---
 
 # Hulp in de app
@@ -38,6 +38,7 @@ Hulpartikelen zijn Markdown-bestanden in de frontend, getoond op `/help` en via 
 ## Beheer en valkuilen
 
 - `npm run test` faalt als een route `meta.help` mist, een artikel ongeldige frontmatter heeft, langer is dan 250 woorden of een interne link breekt. De ontwikkelschermen (pad begint met `/_`, of `meta.devOnly`) en een route met de naam `not-found` tellen niet mee.
+- De speler ziet geen hulp: de guard laat hem alleen `meta.player`-schermen open, en die hebben voor hem geen app-bovenbalk en dus geen **?**-knop. De artikelen in `speler/` zijn voor de ouder die meekijkt.
 - Een nieuwe categorie komt in `categories.json` én krijgt een eigen map.
 - De schermtests gebruiken de vaste artikelen uit `test/fixtures/help.ts`, zodat een tekstwijziging in een echt artikel ze niet breekt.
 

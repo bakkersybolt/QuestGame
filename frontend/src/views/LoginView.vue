@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** #1 Inloggen: the one app password. Afterwards back to the screen in `?redirect=`, or to Avontuur. */
+/** #1 Inloggen: the one app password. Afterwards back to the screen in `?redirect=`, or to #2 Controlescherm. */
 import { toTypedSchema } from '@vee-validate/zod'
 import { KeyRound } from '@lucide/vue'
 import { useForm } from 'vee-validate'
@@ -40,7 +40,7 @@ const onSubmit = submit(async (values) => {
   busy.value = true
   try {
     await auth.login(values.password)
-    await router.replace(redirectTarget() ?? { name: 'home' })
+    await router.replace(redirectTarget() ?? { name: 'console' })
   } finally {
     busy.value = false
   }

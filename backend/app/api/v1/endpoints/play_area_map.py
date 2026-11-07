@@ -7,7 +7,8 @@ build plan.
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import Response
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentSession, DbSession
+from app.core.security import Role
 from app.schemas.play_area import MapRefreshResult
 from app.schemas.playfield import Playfield
 from app.services import play_area_map
@@ -15,6 +16,8 @@ from app.services.http import ExternalServiceError, HttpClient
 from app.services.play_area import NoBoundaryError
 
 router = APIRouter()
+# Also for the player (#11 Kaart): registered with require_auth instead of require_admin
+player_router = APIRouter()
 
 # Texts (error code table, sprint 2 build plan); the frontend shows its own texts from PLAY_AREA_MESSAGES
 NO_BOUNDARY = "Teken eerst je speelveld"
@@ -45,7 +48,7 @@ async def refresh_map(db: DbSession, http: HttpClient) -> MapRefreshResult:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, OVERPASS_FAILED) from exc
 
 
-@router.get(
+@player_router.get(
     "/map.svg",
     response_class=Response,
     summary="De game-map als SVG",
@@ -54,10 +57,12 @@ async def refresh_map(db: DbSession, http: HttpClient) -> MapRefreshResult:
         409: {"description": NO_BOUNDARY},
     },
 )
-async def get_map_svg(db: DbSession) -> Response:
-    """The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets)."""
+async def get_map_svg(db: DbSession, session: CurrentSession) -> Response:
+    """The sketch map (OSM layer + yard, mask outside the polygon, circle, numbered targets). For a player the
+    `aria-label` has no address ("Kaart van je erf")."""
+    for_player = session is not None and session.role is Role.PLAYER
     try:
-        svg = await play_area_map.map_svg(db)
+        svg = await play_area_map.map_svg(db, for_player=for_player)
     except NoBoundaryError as exc:
         raise _no_boundary() from exc
     return Response(svg, media_type="image/svg+xml")

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.session import async_session_maker
-from app.iot import dynsec
+from app.iot import contract, dynsec
 from app.iot.broker import Broker, BrokerUnavailable, DynsecError
 from app.iot.handlers import handle_device_message, prune_telemetry
 from app.iot.hub import Hub
@@ -29,6 +29,52 @@ class DynsecClient(Protocol):
     async def dynsec(
         self, commands: dynsec.Commands, ignore_errors: bool = False
     ) -> list[dict[str, Any]]: ...
+
+
+class Publisher(Protocol):
+    async def publish(
+        self, topic: str, payload: dict[str, Any], qos: int = 1, retain: bool = False
+    ) -> None: ...
+
+
+async def publish_mode(broker: Publisher, device: Device) -> bool:
+    """Publishes `devices.mode` retained on `devices/<id>/mode`, so the device gets it after every connect.
+
+    Call it after every change of `device.mode` (after the commit). The database is the source of truth:
+    without a broker this logs a warning and returns False; the next connect publishes every mode again
+    (`publish_all_modes`).
+    """
+    message = contract.Mode.model_validate({"v": contract.VERSION, "mode": device.mode})
+    try:
+        await broker.publish(
+            contract.topic(device.device_id, contract.KIND_MODE),
+            message.model_dump(),
+            qos=contract.MODE_QOS,
+            retain=contract.MODE_RETAIN,
+        )
+    except BrokerUnavailable as error:
+        logger.warning("Mode van '%s' niet gepubliceerd: %s", device.device_id, error)
+        return False
+    return True
+
+
+async def publish_all_modes(session: AsyncSession, broker: Publisher) -> int:
+    """Publishes the mode of every device again (after each connect); returns how many went out."""
+    devices = (await session.scalars(select(Device).order_by(Device.device_id))).all()
+    published = 0
+    for device in devices:
+        if not await publish_mode(broker, device):
+            break
+        published += 1
+    return published
+
+
+async def sync_backend_role(broker: DynsecClient) -> None:
+    """Gives the backend role the ACLs of the current contract (e.g. publishing `mode`); safe to repeat."""
+    try:
+        await broker.dynsec(dynsec.backend_role(), ignore_errors=True)
+    except (BrokerUnavailable, DynsecError) as error:
+        logger.warning("Rechten van de backend niet bijgewerkt: %s", error)
 
 
 async def sync_device_roles(session: AsyncSession, broker: DynsecClient) -> int:
@@ -90,10 +136,14 @@ class IotService:
         await record_message(self.journal, self.hub, "out", topic, payload)
 
     async def _on_connected(self) -> None:
+        await sync_backend_role(self.broker)
         async with async_session_maker() as session:
             synced = await sync_device_roles(session, self.broker)
-        if synced:
-            logger.info("Rechten van %s apparaten bijgewerkt naar het contract", synced)
+            if synced:
+                logger.info("Rechten van %s apparaten bijgewerkt naar het contract", synced)
+            published = await publish_all_modes(session, self.broker)
+        if published:
+            logger.info("Mode van %s apparaten opnieuw gepubliceerd", published)
 
     async def _prune_loop(self) -> None:
         while True:

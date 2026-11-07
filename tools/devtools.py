@@ -72,6 +72,21 @@ def mqtt_port() -> int:
     return int(read_env().get("MQTT_PORT", "1883"))
 
 
+def mqtt_admin() -> dict[str, str]:
+    """The broker's admin account like the backend reads it (MQTT_ADMIN_USER/PASSWORD, MQTT_HOST, MQTT_TLS):
+    the root .env, then backend/.env, then the environment. Never print the password."""
+    keys = ("MQTT_HOST", "MQTT_PORT", "MQTT_TLS", "MQTT_ADMIN_USER", "MQTT_ADMIN_PASSWORD")
+    values = {**_parse_env(ROOT / ".env"), **_parse_env(ROOT / "backend" / ".env")}
+    values |= {key: os.environ[key] for key in keys if key in os.environ}
+    return {
+        "host": values.get("MQTT_HOST") or "localhost",
+        "port": values.get("MQTT_PORT") or "1883",
+        "tls": values.get("MQTT_TLS", "false"),
+        "username": values.get("MQTT_ADMIN_USER") or "admin",
+        "password": values.get("MQTT_ADMIN_PASSWORD", ""),
+    }
+
+
 def lan_ip() -> str:
     """The address of this laptop in the local network (what an ESP32 on the same wifi can reach)."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -121,7 +136,9 @@ def _session(api: str) -> httpx.Client:
     return http
 
 
-def _request(method: str, path: str, api: str, **kwargs: Any) -> dict[str, Any]:
+def api_request(method: str, path: str, api: str, **kwargs: Any) -> dict[str, Any]:
+    """A call to the backend API, logged in with APP_PASSWORD; waits for the broker on a 503 and raises
+    ApiError on any other error. Used by the simulator helpers and `provision_device.py`."""
     http = _session(api)
     deadline = time.monotonic() + BROKER_WAIT_S
     waiting = False
@@ -146,16 +163,16 @@ def device_credentials(api: str, name: str | None, device_id: str | None) -> dic
     """Credentials for a device: a new password for an existing device_id, otherwise a new device."""
     if device_id:
         try:
-            _request("GET", f"/devices/{device_id}", api)
+            api_request("GET", f"/devices/{device_id}", api)
         except ApiError:
-            created = _request(
+            created = api_request(
                 "POST", "/devices", api, json={"name": name or device_id, "device_id": device_id}
             )
             return created["credentials"]
-        return _request("POST", f"/devices/{device_id}/credentials", api)
+        return api_request("POST", f"/devices/{device_id}/credentials", api)
     if not name:
         raise ApiError("Geef --name (nieuw apparaat) of --device-id (bestaand apparaat)")
-    return _request("POST", "/devices", api, json={"name": name})["credentials"]
+    return api_request("POST", "/devices", api, json={"name": name})["credentials"]
 
 
 def find_serial_port() -> str:

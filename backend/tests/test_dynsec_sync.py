@@ -24,12 +24,17 @@ def test_device_acls_cover_every_kind_of_the_contract():
     assert _published_topics(commands) == {f"devices/kas/{kind}" for kind in contract.DEVICE_KINDS}
     assert "devices/kas/live" in _published_topics(commands)
     subscribe = [c for c in commands if c["acltype"] == "subscribeLiteral"]
-    assert [c["topic"] for c in subscribe] == ["devices/kas/cmd"]
+    assert [c["topic"] for c in subscribe] == ["devices/kas/cmd", "devices/kas/mode"]
 
 
 def test_create_device_uses_the_same_acls():
     created = dynsec.create_device("kas", "geheim")
     assert [c for c in created if c["command"] == "addRoleACL"] == dynsec.device_acls("kas")
+
+
+def test_backend_role_may_send_commands_and_publish_the_mode():
+    commands = dynsec.backend_role()
+    assert _published_topics(commands[1:]) == {"devices/+/cmd", "devices/+/mode"}
 
 
 async def test_sync_tops_up_every_existing_device(db, iot):

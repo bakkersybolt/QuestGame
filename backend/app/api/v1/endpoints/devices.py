@@ -5,16 +5,17 @@ import secrets
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import WS_UNAUTHORIZED, DbSession, websocket_authenticated
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, Iot, websocket_admin
 from app.core.config import settings
 from app.iot import contract, dynsec
 from app.iot.broker import BrokerUnavailable, DynsecError
 from app.iot.handlers import utcnow
-from app.iot.service import IotService, get_iot
+from app.iot.service import IotService, publish_mode
 from app.models.device import Command, Device, Telemetry
 from app.schemas.device import (
     CommandCreate,
@@ -23,15 +24,17 @@ from app.schemas.device import (
     DeviceCreated,
     DeviceCredentials,
     DeviceRead,
+    LoginCodeUpdate,
     MessageRead,
     TelemetryRead,
 )
+from app.services import onboarding
+from app.services.console_events import notify_console
 
 router = APIRouter()
 # The contract for the frontend (which commands exist and their arguments), under /api/v1/contract
 contract_router = APIRouter()
 
-Iot = Annotated[IotService, Depends(get_iot)]
 
 BROKER_DOWN = "De MQTT-broker is niet bereikbaar. Draait hij? (docker compose up -d mosquitto)"
 
@@ -81,11 +84,13 @@ async def get_contract():
 async def stream(websocket: WebSocket, iot: Iot) -> None:
     """Live events of all devices: telemetry, status, info, log and ack (see contract/messages.json).
 
-    Without a valid session cookie: accepted and closed at once with 4401 (the browser sees that code).
+    Without a valid session cookie: accepted and closed at once with 4401 (the browser sees that code); a
+    player gets 4403 (admin only).
     """
     await websocket.accept()
-    if not websocket_authenticated(websocket):
-        await websocket.close(code=WS_UNAUTHORIZED, reason="Log opnieuw in")
+    refused = websocket_admin(websocket)
+    if refused is not None:
+        await websocket.close(code=refused, reason=LOGIN_AGAIN if refused == WS_UNAUTHORIZED else ADMIN_ONLY)
         return
     async with iot.hub.subscribe() as queue:
         try:
@@ -105,7 +110,8 @@ async def list_devices(db: DbSession):
     "", response_model=DeviceCreated, status_code=status.HTTP_201_CREATED, summary="Apparaat aanmaken"
 )
 async def create_device(payload: DeviceCreate, db: DbSession, iot: Iot):
-    """Creates the device and its broker account. The password is in the answer, only this once."""
+    """Creates the device and its broker account, and publishes its mode (`unlinked`, retained). The password
+    is in the answer, only this once."""
     device_id = payload.device_id
     if device_id is None:
         base = _slug(payload.name)
@@ -124,6 +130,8 @@ async def create_device(payload: DeviceCreate, db: DbSession, iot: Iot):
     db.add(device)
     await db.commit()
     await db.refresh(device)
+    # A new device starts `unlinked`; this also replaces a retained mode of an earlier device with this id
+    await publish_mode(iot.broker, device)
     return DeviceCreated(
         **DeviceRead.model_validate(device).model_dump(),
         credentials=_credentials(device_id, password),
@@ -145,6 +153,57 @@ async def delete_device(device_id: str, db: DbSession, iot: Iot):
     await db.delete(device)
     await db.commit()
     iot.journal.clear(device_id)
+
+
+CODE_IN_USE = "Deze code is al in gebruik"
+
+
+@router.put(
+    "/{device_id}/login-code",
+    response_model=DeviceRead,
+    summary="De code van 4 cijfers kiezen, wijzigen of wissen",
+    responses={
+        404: {"description": "Apparaat niet gevonden"},
+        409: {"description": f"{CODE_IN_USE} (bij een ander apparaat)"},
+        422: {"description": "Niet precies 4 cijfers"},
+    },
+)
+async def set_login_code(device_id: str, payload: LoginCodeUpdate, db: DbSession) -> Device:
+    """`{"login_code": "3751"}` sets the code (unique over devices); `null` clears it. The link with the
+    player stays: a new code only matters for the next login."""
+    device = await _get_device(db, device_id)
+    code = payload.login_code
+    if code is not None and await db.scalar(
+        select(Device.id).where(Device.login_code == code, Device.id != device.id)
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, CODE_IN_USE)
+    device.login_code = code
+    try:
+        await db.commit()
+    except IntegrityError as error:  # another request took the code in the meantime
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, CODE_IN_USE) from error
+    await db.refresh(device)
+    return device
+
+
+@router.post(
+    "/{device_id}/unlink",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Koppeling met de speler losmaken",
+    responses={404: {"description": "Apparaat niet gevonden"}},
+)
+async def unlink_device(device_id: str, db: DbSession, iot: Iot) -> None:
+    """Unlinks the communicator; its mode becomes `unlinked` (retained). Not linked: 204 as well.
+
+    The data of the player (guardians, energy, ...) stay; to start over use POST /player/reset-onboarding.
+    """
+    device = await _get_device(db, device_id)
+    player_id = device.player_id
+    if await onboarding.unlink_device(db, device):
+        await publish_mode(iot.broker, device)
+    if player_id is not None:
+        await notify_console(player_id)
 
 
 @router.post("/{device_id}/credentials", response_model=DeviceCredentials, summary="Nieuw wachtwoord")

@@ -135,6 +135,32 @@ size_t buildDiag(char* buf, size_t size, const char* component, uint32_t uptimeM
     return finish(doc, buf, size);
 }
 
+bool isMode(const char* value) {
+    return strcmp(value, MODE_UNLINKED) == 0 || strcmp(value, MODE_LOW_ENERGY) == 0 ||
+           strcmp(value, MODE_CONNECTED) == 0;
+}
+
+bool isPhrase(const char* key) {
+    return strcmp(key, PHRASE_NOT_CONNECTED_LOG_IN) == 0 || strcmp(key, PHRASE_CONNECTED_LOW_ENERGY) == 0;
+}
+
+ParseResult parseMode(const char* json, size_t len, char* out, size_t size) {
+    copyString(out, size, "");
+    JsonDocument doc;
+    if (deserializeJson(doc, json, len)) {
+        return ParseResult::InvalidJson;
+    }
+    if ((doc["v"] | 0) != VERSION) {
+        return ParseResult::UnsupportedVersion;
+    }
+    const char* mode = doc["mode"] | "";
+    if (!isMode(mode)) {
+        return ParseResult::InvalidArgs;
+    }
+    copyString(out, size, mode);
+    return ParseResult::Ok;
+}
+
 bool isDiagComponent(const char* id) {
     return strcmp(id, DIAG_COMPONENT_GPS) == 0 || strcmp(id, DIAG_COMPONENT_MICROPHONE) == 0;
 }
@@ -216,6 +242,14 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
         }
         copyString(out.diagComponent, sizeof(out.diagComponent), component);
         out.diagSeconds = seconds;
+        return ParseResult::Ok;
+    }
+    if (strcmp(out.name, CMD_PLAY_PHRASE) == 0) {
+        const char* phrase = args["phrase"] | "";
+        if (!isPhrase(phrase)) {
+            return ParseResult::InvalidArgs;
+        }
+        copyString(out.phrase, sizeof(out.phrase), phrase);
         return ParseResult::Ok;
     }
     return ParseResult::UnknownCommand;

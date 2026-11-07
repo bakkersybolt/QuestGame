@@ -18,9 +18,9 @@ function linksOf(group: 'player' | 'admin'): NavLink[] {
     .map((route) => ({ name: String(route.name), label: route.meta?.nav ?? '', path: route.path }))
 }
 
-/** The player screens in the header bar ("Avontuur"). */
+/** The player screens in the header bar ("Controlescherm"). */
 export const playerLinks: NavLink[] = linksOf('player')
-/** The admin screens in the gear menu "Beheer" (Speelveld, Apparaten, Help). */
+/** The admin screens in the gear menu "Beheer" (Speelveld, Help, Apparaten, Instellingen). */
 export const adminLinks: NavLink[] = linksOf('admin')
 
 /** Shared by the header bar, the gear menu and the phone menu. */

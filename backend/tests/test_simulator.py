@@ -30,6 +30,9 @@ class FakeClient:
     async def publish(self, topic: str, payload: bytes, qos: int = 0, retain: bool = False) -> None:
         self.published.append((topic, payload, qos, retain))
 
+    async def subscribe(self, topic: str, qos: int = 0) -> None:
+        return None
+
 
 async def test_clear_retained_publishes_empty_retained_status_info_and_components(monkeypatch):
     FakeClient.instances.clear()
@@ -102,3 +105,68 @@ async def test_simulator_starts_and_stops_diag():
     assert simulator.diag == {}
     logs = [json.loads(p) for t, p, *_ in client.published if t.endswith("/log")]
     assert any(log.get("component") == "gps" and "gestopt" in log["msg"] for log in logs)
+
+
+def logs(client: FakeClient) -> list[str]:
+    return [json.loads(p)["msg"] for t, p, *_ in client.published if t == "devices/sim-x/log"]
+
+
+async def test_simulator_speaks_only_when_the_mode_changes():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    assert simulator.mode == "unlinked"  # like the firmware without a stored mode
+    await simulator.handle_mode(client, b'{"v":1,"mode":"unlinked"}')  # retained, same value
+    await simulator.handle_mode(client, b'{"v":1,"mode":"low_energy"}')
+    await simulator.handle_mode(client, b'{"v":1,"mode":"low_energy"}')  # again after a reconnect
+    await simulator.handle_mode(client, b'{"v":1,"mode":"sleeping"}')
+    await simulator.handle_mode(client, b"")  # a cleared retained topic
+    await simulator.handle_mode(client, b'{"v":1,"mode":"unlinked"}')  # reset onboarding
+    await simulator.handle_mode(client, b'{"v":1,"mode":"connected"}')  # no phrase yet
+    assert logs(client) == [
+        "mode=unlinked (ongewijzigd, geen stem)",
+        "mode=low_energy (was unlinked)",
+        "🔊 Verbonden. Energie laag.",
+        "mode=low_energy (ongewijzigd, geen stem)",
+        "Ongeldige mode genegeerd",
+        "mode=unlinked (was low_energy)",
+        "🔊 Niet verbonden. Log in.",
+        "mode=connected (was unlinked)",
+    ]
+    assert simulator.mode == "connected"
+
+
+async def test_simulator_speaks_once_at_the_start():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+
+    async def no_commands(_client: object) -> None:
+        return None
+
+    simulator.command_loop = no_commands  # type: ignore[method-assign]  # run() returns right away
+    await simulator.run(client)  # type: ignore[arg-type]  # FakeClient stands in for aiomqtt.Client
+    await simulator.run(client)  # type: ignore[arg-type]  # a reconnect: no voice again
+    assert [m for m in logs(client) if m.startswith("🔊")] == ["🔊 Niet verbonden. Log in."]
+
+
+async def test_simulator_plays_phrases_like_the_firmware():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    del simulator.phrases["not_connected_log_in"]  # as if its WAV were not on the device
+    cases = (
+        ("a", "connected_low_energy", True, None),
+        ("a", "connected_low_energy", True, None),  # the same command again: only the ack
+        ("b", "not_connected_log_in", False, contract.ERROR_NOT_FOUND),
+        ("c", "hallo", False, contract.ERROR_INVALID_ARGS),
+    )
+    for command_id, phrase, ok, error in cases:
+        raw = json.dumps(
+            {"v": 1, "id": command_id, "name": "play_phrase", "args": {"phrase": phrase}}
+        ).encode()
+        await simulator.handle_command(client, raw)
+        ack = json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+        assert (ack["ok"], ack.get("error")) == (ok, error), phrase
+    spoken = [m for m in logs(client) if m.startswith("🔊") or "piep" in m]
+    assert spoken == [
+        "🔊 Verbonden. Energie laag.",
+        "Stem: /phrases/not_connected_log_in.wav ontbreekt, piep",
+    ]

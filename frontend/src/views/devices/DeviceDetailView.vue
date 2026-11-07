@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Apparaat: one device in two tabs. Overzicht: what the controller is now, its parts (Onderdelen), its latest
+ * Apparaat: one device in tabs. Overzicht: what the controller is now, its link with the player (Koppeling), its
+ * parts (Onderdelen), its latest
  * measurement, logs, commands and broker account. Live: live measurements and ping (`LivePanel`). Debug: the raw
  * MQTT messages per part (`DebugPanel`). The active tab is in the query (`?tab=live`, `?tab=debug`).
  */
@@ -14,6 +15,7 @@ import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
 import DebugPanel from '@/components/devices/DebugPanel.vue'
 import DeviceComponentsCard from '@/components/devices/DeviceComponentsCard.vue'
 import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
+import DeviceLinkCard, { type DeviceLink } from '@/components/devices/DeviceLinkCard.vue'
 import DeviceStatusBadge from '@/components/devices/DeviceStatusBadge.vue'
 import LivePanel from '@/components/devices/LivePanel.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -229,6 +231,11 @@ async function remove(): Promise<void> {
   }
 }
 
+/** A new code, an unlink: keep the rest of the device (live data keeps coming in). */
+function applyLink(link: DeviceLink): void {
+  if (device.value) Object.assign(device.value, link)
+}
+
 function formatValue(value: unknown): string {
   return typeof value === 'number' ? value.toLocaleString('nl-NL') : String(value)
 }
@@ -281,6 +288,8 @@ onMounted(load)
 
         <TabsContent value="overview" class="flex flex-col gap-6" data-testid="tab-content-overview">
           <DeviceInfoCard :device="device" />
+
+          <DeviceLinkCard :device="device" @updated="applyLink" />
 
           <DeviceComponentsCard
             :components="device.components"

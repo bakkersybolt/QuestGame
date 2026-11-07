@@ -5,9 +5,10 @@
   - **Cookie (besluit sprint 1):** naam `questgame_session`, waarde `<verloopmoment-unix>.<hmac-sha256-hex>`. De sleutel is `sha256("questgame-session:" + APP_PASSWORD)`, dus er is geen extra geheim nodig en een ander wachtwoord logt iedereen uit. Vlaggen: `httpOnly`, `SameSite=Lax`, `path=/`, `Max-Age` 30 dagen, `Secure` als `DEBUG` uit staat. Wachtwoord en handtekening worden vergeleken met `hmac.compare_digest`.
   - **Rem:** hooguit 10 mislukte pogingen per minuut, voor alle clients samen (in het geheugen). Daarna geeft elke poging 429, ook die met het goede wachtwoord, tot de oudste fout een minuut oud is. Een rem per IP werkt niet goed achter Traefik, en er is maar één gebruiker.
 - **Waarom:** de app draait live op <https://aaronbakker.nl>. Zonder beveiliging kan iedereen hoofdstukken laten genereren (kosten van de Claude API), het speelveld zien (in feite het huisadres) en de controller bedienen.
-- **Inloggen als speler:** de QR-code op de communicator opent `/c/<device_id>`. `POST /auth/player-login` met `device_id` en `code` vergelijkt de code met `devices.login_code` (`hmac.compare_digest`) en zet een cookie van 30 dagen met de rol `player` en de `player_id`. Is de communicator nog niet gekoppeld, dan koppelt de backend hem nu (stroom D, stap 3): `devices.player_id`, `players.onboarded_at` en `buddy_element`, vier `guardians`, negen `meters`, de eerste opdracht (`source` `onboarding`) en het bericht "Energie laag!"; daarna `mode` = `low_energy` (retained) en `play_phrase` `connected_low_energy`. Rem: hooguit 10 foute pogingen per minuut **per communicator**, daarna 429.
+- **Inloggen als speler:** de QR-code op de communicator opent `/c/<device_id>`. `POST /auth/player-login` met `device_id` en `code` vergelijkt de code met `devices.login_code` (`hmac.compare_digest`) en zet een cookie van 30 dagen met de rol `player` en de `player_id`. Is de communicator nog niet gekoppeld, dan koppelt de backend hem nu (stroom D, stap 3): `devices.player_id`, `players.onboarded_at` en `buddy_element`, vier `guardians`, negen `meters`, de eerste opdracht (`source` `onboarding`) en het bericht "Energie laag!"; daarna `mode` = `low_energy` (retained). Een tweede inlog met dezelfde code geeft alleen een nieuw cookie en publiceert niets. Antwoord: 204 zonder body. Rem: hooguit 10 foute pogingen per minuut **per communicator**, daarna 429.
+  - **Wie spreekt wanneer (sprint 5):** de communicator speelt de zin zelf af bij een wisseling van `mode` (ook zonder wifi): `unlinked` → "Niet verbonden. Log in." (ook bij elke opstart in `unlinked`), `low_energy` → "Verbonden. Energie laag.". Dezelfde waarde opnieuw (bijv. na herverbinden) geeft geen stem. De backend stuurt bij koppelen en reset **geen** `play_phrase`; dat zou dubbel spreken. `play_phrase` is er voor beheer, tests en later.
   - **Cookie:** dezelfde vorm als hierboven, uitgebreid met de rol: `<verloopmoment>.<rol>.<player_id of 0>.<hmac>`. Een cookie van vóór deze wijziging geldt als beheerder tot het verloopt.
-- **Rechten:** de beheerder mag alles. De speler mag alleen de endpoints onder "Speler: controlescherm en kaart" en `/auth/*`; de rest geeft 403 "Dit mag alleen de beheerder". Vroeger mochten beheerder en speler met hetzelfde wachtwoord alles. Alle endpoints onder `/api/v1` vragen het cookie, behalve `/health` en `/auth/*`; zonder geldig cookie volgt 401 "Log opnieuw in". Dat geldt ook voor de WebSocket `/devices/stream`: die accepteert de verbinding eerst en sluit dan met code `4401`, want een weigering vóór het accepteren komt in de browser aan als 1006. De frontend verbindt daarna niet opnieuw en gaat naar het inlogscherm.
+- **Rechten:** de beheerder mag alles. De speler mag alleen de endpoints onder "Speler: controlescherm en kaart" en `/auth/*`; de rest geeft 403 "Dit mag alleen de beheerder". Vroeger mochten beheerder en speler met hetzelfde wachtwoord alles. Alle endpoints onder `/api/v1` vragen het cookie, behalve `/health` en `/auth/*`; zonder geldig cookie volgt 401 "Log opnieuw in". Dat geldt ook voor de WebSockets `/devices/stream` en `/console/stream`: die accepteren de verbinding eerst en sluiten dan met code `4401`, want een weigering vóór het accepteren komt in de browser aan als 1006. De frontend verbindt daarna niet opnieuw en gaat naar het inlogscherm (of `/start` voor een spelerscherm). Een speler op `/devices/stream` krijgt sluitcode `4403`. Een spelercookie van een speler die niet meer bestaat geldt als niet ingelogd (401).
 - **Lokaal:** is `APP_PASSWORD` leeg en staat `DEBUG` aan, dan staat de beveiliging uit. Is `APP_PASSWORD` leeg terwijl `DEBUG` uit staat, dan start de backend niet.
 - **Controller:** gebruikt MQTT met een eigen broker-account en merkt niets van het wachtwoord.
 
@@ -62,17 +63,17 @@ Rol: speler en beheerder. Altijd de speler uit het cookie (de beheerder: de ene 
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
-| GET | /console | Alles voor het controlescherm: `comm_energy`, de wachters (element, status, naam als `revealed_at` gevuld), de meters (stand en, als ze werken, de laatste waarde uit de telemetrie), de open opdracht, de laatste 20 berichten, en de communicator (online, laatste contact) |
-| POST | /messages/{id}/read | Een bericht als gelezen markeren |
-| GET | /player-map | De plekken (naam, soort, afstand en richting vanaf de basis; geen adres of coördinaten) en de kleur van het laatste beeld uit Overzij (afgeleid van de energie). De kaart zelf is `GET /play-area/map.svg`, die de speler ook mag ophalen |
-| WS | /console/stream | Live: `console` (energie, wachters, meters, opdracht), `message` (nieuw bericht), `device` (online/offline) |
+| GET | /console | 409 "Nog geen communicator gekoppeld" zolang er niemand gekoppeld is. Alles voor het controlescherm: `comm_energy`, de wachters (element, status, naam als `revealed_at` gevuld), de meters (stand en, als ze werken, de laatste waarde uit de telemetrie), de open opdracht, de laatste 20 berichten, en de communicator (online, laatste contact) |
+| POST | /messages/{id}/read | Een bericht als gelezen markeren; 204 zonder body, 404 als het bericht niet bestaat of van een ander is |
+| GET | /player-map | De plekken (naam, soort, afstand en richting vanaf de basis; geen adres of coördinaten) en de kleur van het laatste beeld uit Overzij (afgeleid van de energie). 409 zonder veelhoek. De kaart zelf is `GET /play-area/map.svg`, die de speler ook mag ophalen; voor de speler zonder adres (`aria-label` "Kaart van je erf") |
+| WS | /console/stream | Alleen een seintje `{"type": "console"}`: direct na het openen, na koppelen, ontkoppelen en reset, na het lezen van een bericht, en bij online/offline of nieuwe telemetrie van de gekoppelde communicator. De frontend haalt dan `GET /console` opnieuw op (één bron van waarheid) |
 
 ## Speler en verhaal (stroom B, na de onboarding)
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
 | GET | /player | De ene speler (de backend maakt hem aan als hij ontbreekt), met energie en maatje |
-| POST | /player/reset-onboarding | Beheer en tests: speler en communicator terug naar de start (koppeling los, `mode` `unlinked`, wachters, meters, berichten en opdrachten weg, energie 5). Voor het steeds opnieuw testen van stroom D, ook in E2E-tests |
+| POST | /player/reset-onboarding | Alleen de beheerder (403 voor de speler). Beheer en tests: speler en communicator terug naar de start (koppeling los, `mode` `unlinked`, wachters, meters, berichten en opdrachten weg, energie 5, `onboarded_at` en `buddy_element` leeg; de code blijft). 204 zonder body. Voor het steeds opnieuw testen van stroom D, ook in E2E-tests |
 | PUT | /player | Naam en leeftijd wijzigen |
 | GET | /chapters | Alle hoofdstukken, met de quest en de status |
 | GET | /chapters/{id} | Eén hoofdstuk met de quest en de pogingen (rondjes) |
@@ -93,8 +94,10 @@ De logstukken zelf komen binnen via MQTT, niet via de REST-API.
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
-| PUT | /devices/{device_id}/login-code | De code van 4 cijfers kiezen of wijzigen (precies 4 cijfers, uniek); het scherm toont hem daarna |
-| POST | /devices/{device_id}/unlink | De koppeling met de speler losmaken; `mode` wordt `unlinked` |
+| PUT | /devices/{device_id}/login-code | De code van 4 cijfers kiezen of wijzigen (precies 4 cijfers, uniek; 409 "Deze code is al in gebruik"); `null` wist de code. De koppeling blijft; het antwoord is het apparaat |
+| POST | /devices/{device_id}/unlink | De koppeling met de speler losmaken; `mode` wordt `unlinked` (alleen gepubliceerd bij een wisseling). 204, ook als hij niet gekoppeld was. De gegevens van de speler blijven; opnieuw beginnen is `POST /player/reset-onboarding` |
+
+`GET /devices/{id}` geeft ook `login_code`, `player_id` en `mode`. Het commando `play_phrase` (via `POST /devices/{id}/commands`) antwoordt `invalid_args` voor een sleutel die niet in de lijst zinnen van het contract staat, en `not_found` voor een geldige zin waarvan het WAV-bestand op de communicator ontbreekt (met een korte piep).
 
 ## Kalibratie
 
@@ -116,6 +119,12 @@ Speelvelden of spelers aanmaken en verwijderen: er is er telkens één.
 | Status | Wanneer | Tekst voor de gebruiker |
 | :--- | :--- | :--- |
 | 401 | Geen of verlopen cookie, of een fout wachtwoord | "Wachtwoord onjuist" / "Log opnieuw in" |
+| 401 | Een foute spelercode (of het apparaat heeft nog geen code) | Geen tekst: de vakjes schudden en worden leeg |
+| 403 | Een speler op een beheer-endpoint | "Dit mag alleen de beheerder" |
+| 404 | Inloggen als speler met een onbekende communicator | "Deze communicator kennen we niet. Vraag het aan wie je communicator bewaart." |
+| 409 | Het controlescherm zonder gekoppelde communicator | "Nog geen communicator gekoppeld" |
+| 409 | De spelerkaart zonder veelhoek | "De kaart is nog niet klaar." |
+| 409 | Een code kiezen die een ander apparaat al heeft | "Deze code is al in gebruik" |
 | 404 | Hoofdstuk, quest, plek, erf-onderdeel, luchtfoto of rondje bestaat niet | "Niet gevonden" |
 | 409 | Voorstel maken, de kaart opvragen of een doel, onderdeel of luchtfoto toevoegen zonder veelhoek | "Teken eerst je speelveld" |
 | 409 | Een luchtfoto scannen die nog niet is uitgelijnd | "Leg de luchtfoto eerst op de goede plek" |
@@ -127,6 +136,7 @@ Speelvelden of spelers aanmaken en verwijderen: er is er telkens één.
 | 413 | Een luchtfoto groter dan 15 MB | "De foto is te groot (hooguit 15 MB)" |
 | 415 | Een upload die geen jpg, png of webp is | "Dit bestand is geen foto" |
 | 429 | De inlogrem is bereikt | "Te veel pogingen, wacht een minuut" |
+| 429 | De rem per communicator bij inloggen als speler | "Wacht even en probeer het opnieuw" |
 | 502 | Claude geeft na de nieuwe pogingen geen bruikbaar antwoord | "Het verhaal kon niet worden gemaakt, probeer het later opnieuw" |
 | 502 | Overpass faalt of is te traag (60 s, ook de reserveserver) | "De kaart kon niet worden opgehaald, probeer het later opnieuw" |
 | 502 | PDOK en Nominatim falen of zijn te traag (10 s) | "Het adres kon niet worden gezocht, probeer het later opnieuw" |

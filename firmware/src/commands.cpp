@@ -1,5 +1,6 @@
 #include "commands.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "audio.h"
@@ -12,10 +13,13 @@
 #include "ota_link.h"
 #include "remote_log.h"
 #include "status_led.h"
+#include "voice.h"
 
 namespace commands {
 
 namespace {
+char lastPhraseId[sizeof(contract::Command::id)] = "";
+
 void ack(const char* id, bool ok, const char* error) {
     char payload[160];
     if (id[0] && contract::buildAck(payload, sizeof(payload), id, ok, error)) {
@@ -51,6 +55,15 @@ void handle(const char* json, size_t len) {
         gps_test::start(cmd.testMinutes);
     } else if (strcmp(cmd.name, contract::CMD_DIAG) == 0) {
         diag::start(cmd.diagComponent, cmd.diagSeconds);
+    } else if (strcmp(cmd.name, contract::CMD_PLAY_PHRASE) == 0) {
+        // The same command again (QoS 1 may deliver twice): only the ack, the phrase is not spoken again
+        if (cmd.id[0] == '\0' || strcmp(cmd.id, lastPhraseId) != 0) {
+            snprintf(lastPhraseId, sizeof(lastPhraseId), "%s", cmd.id);
+            if (!voice::play(cmd.phrase)) {
+                ack(cmd.id, false, contract::ERROR_NOT_FOUND);  // voice logged it and beeped
+                return;
+            }
+        }
     } else if (strcmp(cmd.name, contract::CMD_TEST_SPEAKER) == 0) {
         if (!audio::playTestTone(cmd.testSeconds)) {
             LOG_WARN("Commando test_speaker geweigerd: de speaker is niet gestart");

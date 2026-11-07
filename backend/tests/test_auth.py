@@ -111,17 +111,25 @@ async def test_forged_cookie_is_refused(anon_client, token):
 
 
 async def test_me_logged_in(client):
-    assert (await client.get(f"{AUTH}/me")).json() == {"authenticated": True, "auth_enabled": True}
+    assert (await client.get(f"{AUTH}/me")).json() == {
+        "authenticated": True,
+        "auth_enabled": True,
+        "role": "admin",
+    }
 
 
 async def test_me_without_cookie(anon_client):
     response = await anon_client.get(f"{AUTH}/me")
     assert response.status_code == 200
-    assert response.json() == {"authenticated": False, "auth_enabled": True}
+    assert response.json() == {"authenticated": False, "auth_enabled": True, "role": None}
 
 
 async def test_me_with_login_off(open_client):
-    assert (await open_client.get(f"{AUTH}/me")).json() == {"authenticated": True, "auth_enabled": False}
+    assert (await open_client.get(f"{AUTH}/me")).json() == {
+        "authenticated": True,
+        "auth_enabled": False,
+        "role": "admin",
+    }
 
 
 async def test_login_with_login_off_sets_no_cookie(open_client):

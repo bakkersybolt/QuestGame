@@ -1,9 +1,10 @@
 #pragma once
 
 #include "gps_ring.h"
+#include "head.h"
 
-// The SK6812 ring of 8 leds on GPIO 18 (RMT), powered from the battery voltage. Off unless a test or a later
-// game state turns it on. Brightness is capped at 20 % here (aansluitschema.md §5: max ~50 %, normally 20 %).
+// The SK6812 ring of 8 leds on GPIO 18 (RMT), powered from the battery voltage. Shows the head (head.cpp,
+// the colour of the mode) unless a test runs. Brightness is capped at 20 % here (aansluitschema.md §5: max ~50 %, normally 20 %).
 // It cannot check itself: test it with `test_led_ring`.
 namespace led_ring {
 
@@ -16,5 +17,10 @@ void runTest(int seconds);
 void beginGpsTest();
 void showGps(const gps_ring::Color* leds);  // gps_ring::LEDS colours
 void endGpsTest();
+
+/** True while a ring test or the satellite test owns the ring. */
+bool busy();
+/** Paints the head (head::LEDS colours); false (nothing painted) while busy(). */
+bool paintHead(const head::Rgb* leds);
 
 }  // namespace led_ring

@@ -52,7 +52,8 @@ def test_topics():
 
 @pytest.mark.parametrize("kind", sorted(SPEC["messages"]))
 def test_message_fields(kind):
-    model = contract.Command if kind == "cmd" else contract.DEVICE_MESSAGES[kind]
+    backend_to_device = {contract.KIND_CMD: contract.Command, contract.KIND_MODE: contract.Mode}
+    model = backend_to_device.get(kind) or contract.DEVICE_MESSAGES[kind]
     assert set(model.model_fields) == set(SPEC["messages"][kind]), f"velden van {kind}"
 
 
@@ -177,3 +178,29 @@ def test_log_component_is_optional():
     assert contract.Log.model_validate({"v": 1, "level": "info", "msg": "x"}).component is None
     log = contract.Log.model_validate({"v": 1, "level": "info", "msg": "x", "component": "gps"})
     assert log.component == "gps"
+
+
+def test_mode_topic_and_values():
+    spec = SPEC["topics"]["mode"]
+    assert spec["direction"] == "backend_to_device"
+    assert (spec["qos"], spec["retain"]) == (contract.MODE_QOS, contract.MODE_RETAIN) == (1, True)
+    assert list(contract.MODES) == list(SPEC["modes"])
+    assert [v for k, v in FW.items() if k.startswith("MODE_")] == list(SPEC["modes"]), "firmware MODE_*"
+    assert contract.Mode.model_json_schema()["properties"]["mode"]["enum"] == list(contract.MODES)
+    assert max(len(mode) for mode in contract.MODES) <= 16  # devices.mode is String(16)
+    assert contract.Mode.model_validate({"v": 1, "mode": "low_energy"}).mode == "low_energy"
+    with pytest.raises(ValidationError):
+        contract.Mode.model_validate({"v": 1, "mode": "sleeping"})
+
+
+def test_phrases_and_play_phrase():
+    assert SPEC["phrases"] == contract.PHRASES
+    firmware_phrases = [v for k, v in FW.items() if k.startswith("PHRASE_")]
+    assert firmware_phrases == list(SPEC["phrases"]), "firmware PHRASE_*"
+    assert SPEC["commands"]["play_phrase"]["args"]["phrase"]["enum"] == list(contract.PHRASES)
+    schema = contract.PlayPhraseArgs.model_json_schema()["properties"]["phrase"]
+    assert schema["enum"] == list(contract.PHRASES)
+    with pytest.raises(ValidationError):
+        contract.PlayPhraseArgs.model_validate({"phrase": "hello"})
+    with pytest.raises(ValidationError):
+        contract.PlayPhraseArgs.model_validate({})

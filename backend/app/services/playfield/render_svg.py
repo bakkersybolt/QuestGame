@@ -38,6 +38,8 @@ class MapView:
     boundary: list[XY]
     label: str
     targets: list[MapTarget] = field(default_factory=list)
+    # The text for screen readers; None = "Game-map rond <label>" (the label is the address for the admin)
+    aria_label: str | None = None
 
 
 def fmt(v: float) -> str:
@@ -117,7 +119,8 @@ def render_svg(layers: MapLayers, view: MapView) -> str:
     radius, warn = view.radius_m, view.warning_radius_m
     s: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{fmt(-h)} {fmt(-h)} {fmt(2 * h)} {fmt(2 * h)}" '
-        f'role="img" aria-label="Game-map rond {escape(view.label)}" style="font-family:{FONT_STACK}">',
+        f'role="img" aria-label="{escape(view.aria_label or f"Game-map rond {view.label}")}" '
+        f'style="font-family:{FONT_STACK}">',
         DEFS,
         f'<rect x="{fmt(-h)}" y="{fmt(-h)}" width="{fmt(2 * h)}" height="{fmt(2 * h)}" fill="#dfe8bf"/>',
         '<g filter="url(#schets)">',

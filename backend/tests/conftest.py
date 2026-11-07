@@ -17,7 +17,13 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app import models  # noqa: E402, F401 - registers the tables
 from app.core.config import settings  # noqa: E402
-from app.core.security import login_throttle  # noqa: E402
+from app.core.security import (  # noqa: E402
+    SESSION_COOKIE,
+    Role,
+    login_throttle,
+    make_session_token,
+    player_login_throttle,
+)
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.iot import contract  # noqa: E402
@@ -28,6 +34,7 @@ from app.iot.service import get_iot  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.geocoding import nominatim_limiter  # noqa: E402
 from app.services.http import get_http_client  # noqa: E402
+from app.services.player_setup import ensure_player  # noqa: E402
 
 
 class FakeBroker:
@@ -37,6 +44,8 @@ class FakeBroker:
         self.connected = True
         self.dynsec_calls: list[list[dict[str, Any]]] = []
         self.commands: list[tuple[str, contract.Command]] = []
+        # Every publish (e.g. the retained mode): (topic, payload, qos, retain)
+        self.published: list[tuple[str, dict[str, Any], int, bool]] = []
 
     async def dynsec(
         self, commands: list[dict[str, Any]], ignore_errors: bool = False
@@ -50,6 +59,21 @@ class FakeBroker:
         if not self.connected:
             raise BrokerUnavailable("test: broker weg")
         self.commands.append((device_id, command))
+
+    async def publish(self, topic: str, payload: dict[str, Any], qos: int = 1, retain: bool = False) -> None:
+        if not self.connected:
+            raise BrokerUnavailable("test: broker weg")
+        self.published.append((topic, payload, qos, retain))
+
+    def modes(self) -> list[tuple[str, str]]:
+        """The published modes as (device_id, mode), in order; all of them must be retained with QoS 1."""
+        result = []
+        for topic, payload, qos, retain in self.published:
+            parsed = contract.parse_topic(topic)
+            if parsed and parsed[1] == contract.KIND_MODE:
+                assert (qos, retain) == (contract.MODE_QOS, contract.MODE_RETAIN), topic
+                result.append((parsed[0], payload["mode"]))
+        return result
 
 
 class FakeIot:
@@ -128,12 +152,14 @@ TEST_PASSWORD = "test-wachtwoord"
 
 @pytest.fixture(autouse=True)
 def auth_on(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    """Login is on in every test (a test password), with a fresh login brake."""
+    """Login is on in every test (a test password), with fresh login brakes (admin and per communicator)."""
     monkeypatch.setattr(settings, "APP_PASSWORD", TEST_PASSWORD)
     monkeypatch.setattr(settings, "DEBUG", True)
     login_throttle.reset()
+    player_login_throttle.reset()
     yield TEST_PASSWORD
     login_throttle.reset()
+    player_login_throttle.reset()
 
 
 @asynccontextmanager
@@ -174,4 +200,20 @@ async def open_client(session_maker, iot, monkeypatch: pytest.MonkeyPatch) -> As
     """Login off: no APP_PASSWORD with DEBUG on (local development)."""
     monkeypatch.setattr(settings, "APP_PASSWORD", "")
     async with _http(session_maker, iot) as http:
+        yield http
+
+
+def player_cookie(player_id: int, password: str = TEST_PASSWORD) -> str:
+    """The value of a player session cookie, as POST /auth/player-login sets it."""
+    return make_session_token(password, Role.PLAYER, player_id)
+
+
+@pytest.fixture
+async def player_client(session_maker, iot) -> AsyncIterator[AsyncClient]:
+    """Login on, with the cookie of the one player (created like at startup); `player_client.player_id`."""
+    async with session_maker() as session:
+        player = await ensure_player(session)
+    async with _http(session_maker, iot) as http:
+        http.cookies.set(SESSION_COOKIE, player_cookie(player.id))
+        http.player_id = player.id  # type: ignore[attr-defined]  # handy for the tests, not part of httpx
         yield http

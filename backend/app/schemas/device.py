@@ -4,6 +4,7 @@ from typing import Annotated, Any
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field
 
 from app.iot.contract import DEVICE_ID_PATTERN
+from app.models.device import DeviceMode
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -44,6 +45,10 @@ class DeviceRead(BaseModel):
     # newer firmware has connected. A state or part this backend does not know is passed on as is.
     components: dict[str, ComponentRead] | None = None
     components_at: UtcDatetime | None = None
+    # Onboarding (sprint 5): the 4-digit code, the linked player and the mode of the head
+    login_code: str | None = Field(None, description="De code van 4 cijfers; null = nog geen code gekozen")
+    player_id: int | None = Field(None, description="De gekoppelde speler; null = niet gekoppeld")
+    mode: DeviceMode = DeviceMode.UNLINKED
     created_at: UtcDatetime
 
 
@@ -108,3 +113,11 @@ class MessageRead(BaseModel):
     parsed: Any = Field(None, description="De JSON van de payload; null als het geen JSON is")
     valid: bool = Field(description="Klopt het bericht met het contract?")
     error: str | None = Field(None, description="Waarom het contract het bericht afkeurt")
+
+
+class LoginCodeUpdate(BaseModel):
+    """PUT /devices/{device_id}/login-code: the 4-digit code; null clears it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    login_code: str | None = Field(pattern=r"^[0-9]{4}$", description="Precies 4 cijfers, of null")

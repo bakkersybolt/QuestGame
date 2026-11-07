@@ -2,14 +2,17 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import { api } from '@/services/api'
-import type { AuthStatus } from '@/types'
+import type { AuthStatus, PlayerLoginRequest, Role } from '@/types'
 
 /**
- * Login with the one app password. The session itself is an httpOnly cookie the browser sends along; this
- * store only knows whether the backend accepts it (`GET /auth/me`) and whether login is on at all.
+ * Login as admin (the app password) or as player (the code of a communicator). The session itself is an
+ * httpOnly cookie the browser sends along; this store only knows whether the backend accepts it
+ * (`GET /auth/me`), with which role, and whether login is on at all.
  */
 export const useAuthStore = defineStore('auth', () => {
   const authenticated = ref(false)
+  /** `admin` or `player`; null when not logged in. With login off and no player cookie: `admin`. */
+  const role = ref<Role | null>(null)
   /** False when the backend has no `APP_PASSWORD` (development): no login screen, no logout. */
   const authEnabled = ref(true)
   /** True once `/auth/me` answered; until then the guard lets navigation through. */
@@ -19,6 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
   function apply(status: AuthStatus): void {
     authenticated.value = status.authenticated
     authEnabled.value = status.auth_enabled
+    role.value = status.role ?? null
     checked.value = true
   }
 
@@ -42,18 +46,45 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(password: string): Promise<void> {
     await api.post('/auth/login', { password })
     authenticated.value = true
+    role.value = 'admin'
     checked.value = true
   }
 
+  /**
+   * Logs in as the player with the code of the communicator (#10). Rejects with the API error (404 unknown
+   * communicator, 401 wrong code, 429 too many attempts); the screen shows it (error code table, sprint 5).
+   */
+  async function playerLogin(deviceId: string, code: string): Promise<void> {
+    const body: PlayerLoginRequest = { device_id: deviceId, code }
+    await api.post('/auth/player-login', body)
+    authenticated.value = true
+    role.value = 'player'
+    checked.value = true
+  }
+
+  /** Clears the cookie. With login off you are the admin again afterwards. */
   async function logout(): Promise<void> {
     await api.post('/auth/logout')
-    authenticated.value = false
+    authenticated.value = !authEnabled.value
+    role.value = authEnabled.value ? null : 'admin'
   }
 
-  /** The cookie is no longer accepted (a 401, or the device stream closed with 4401). */
+  /** The cookie is no longer accepted (a 401, or a stream closed with 4401). */
   function markLoggedOut(): void {
     authenticated.value = false
+    role.value = null
   }
 
-  return { authenticated, authEnabled, checked, check, login, logout, markLoggedOut, apply }
+  return {
+    authenticated,
+    role,
+    authEnabled,
+    checked,
+    check,
+    login,
+    playerLogin,
+    logout,
+    markLoggedOut,
+    apply,
+  }
 })

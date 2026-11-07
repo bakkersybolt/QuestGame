@@ -113,7 +113,12 @@ def load_layers(play_area: PlayArea) -> MapLayers:
     return layers
 
 
-async def map_svg(session: AsyncSession) -> str:
+# The player never sees the address (#11 Kaart): this neutral text replaces "Game-map rond <adres>"
+PLAYER_MAP_LABEL = "Kaart van je erf"
+
+
+async def map_svg(session: AsyncSession, *, for_player: bool = False) -> str:
+    """The SVG map; `for_player` leaves the address out of the `aria-label`."""
     play_area = await get_play_area(session)
     boundary = _boundary(play_area)
     read = build_play_area_read(play_area)
@@ -129,6 +134,7 @@ async def map_svg(session: AsyncSession) -> str:
         boundary=[projection.to_xy(lat, lon) for lon, lat in boundary["coordinates"][0]],
         label=read.address or read.name,
         targets=targets,
+        aria_label=PLAYER_MAP_LABEL if for_player else None,
     )
     return render_svg(load_layers(play_area), view)
 
