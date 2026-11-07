@@ -135,8 +135,9 @@ export function satellitesFromNmea(lines: unknown): Satellite[] {
     if (typeof line !== 'string' || !/^\$..GSV,/.test(line)) continue
     const fields = line.split('*')[0]!.split(',')
     const system = SYSTEMS[line.slice(1, 3)] ?? line.slice(1, 3)
-    // $xxGSV,total,number,in view, then per satellite: id, elevation, azimuth, signal
-    for (let f = 4; f < fields.length; f += 4) {
+    // $xxGSV,total,number,in view, then per satellite: id, elevation, azimuth, signal. NMEA 4.1 (the L76K) adds
+    // one signal id at the end: only full groups of four are satellites
+    for (let f = 4; f + 3 < fields.length; f += 4) {
       if (!fields[f]) continue
       satellites.push({
         system,

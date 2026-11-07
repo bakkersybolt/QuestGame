@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <driver/gpio.h>
 #include <driver/i2s.h>
+#include <soc/gpio_periph.h>
+#include <soc/io_mux_reg.h>
 #include <math.h>
 
 #include "components.h"
@@ -136,7 +138,9 @@ bool probeMic(int clk, int data, Channel& left, Channel& right, int& clkToggles,
         }
     }
     // Read the pins themselves while the clock runs: tells "no clock" apart from "microphone does not answer"
-    gpio_set_direction(static_cast<gpio_num_t>(clk), GPIO_MODE_INPUT_OUTPUT);  // keeps the I2S signal on the pin
+    // Only turn on the input of the pad: gpio_set_direction() would connect the pin to the plain GPIO output and
+    // so cut off the I2S clock, which made every probe report "klok 0"
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[clk]);
     clkToggles = countToggles(clk);
     dataToggles = countToggles(data);
     i2s_driver_uninstall(MIC_PORT);

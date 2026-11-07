@@ -21,6 +21,15 @@ describe('satellitesFromNmea', () => {
     expect(satellites[satellites.length - 1]).toMatchObject({ id: '15', snr: null })
   })
 
+  it('skips the signal id that NMEA 4.1 adds at the end (L76K)', () => {
+    // Real sentences of the dev board on 2026-11-07
+    const satellites = satellitesFromNmea([
+      '$GPGSV,3,3,12,21,52,186,25,22,20,159,30,27,06,021,26,30,73,087,38,0*61',
+      '$BDGSV,2,2,06,39,07,040,19,42,45,130,36,0*73',
+    ])
+    expect(satellites.map((s) => s.id)).toEqual(['30', '42', '22', '27', '21', '39'])
+  })
+
   it('ignores anything that is not a list of sentences', () => {
     expect(satellitesFromNmea(undefined)).toEqual([])
     expect(satellitesFromNmea(['kapot', 3])).toEqual([])
