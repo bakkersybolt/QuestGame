@@ -6,7 +6,8 @@ import { blockExternal } from './support/mocks'
 
 /**
  * The player screens (#10, #2, #11, `/start`) against the fixtures, with every API call mocked in the browser
- * (Playwright `route`): the e2e backend runs, but these tests never reach it. The flow with the real backend and the
+ * (Playwright `route`): the e2e backend runs, but these tests never reach it. Without backend and broker:
+ * `E2E_FRONTEND_ONLY=1 npx playwright test` (see `playwright.config.ts`). The flow with the real backend and the
  * simulator is `onboarding.spec.ts` (sprint 5, phase 3).
  *
  * `SCREENSHOT_DIR=<map> npm run test:e2e -- player-screens` also saves a screenshot per screen (1180 × 820) to
