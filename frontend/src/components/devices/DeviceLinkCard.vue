@@ -25,7 +25,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { useApiError, type ApiErrorMessages } from '@/composables/useApiError'
@@ -155,119 +154,120 @@ const disabled = computed(() => busy.value !== null || form.isSubmitting.value)
 </script>
 
 <template>
-  <Card data-testid="device-link">
-    <CardHeader>
-      <CardTitle>Koppeling</CardTitle>
-      <CardDescription>Met de code van 4 cijfers verbindt een kind deze communicator met het spel.</CardDescription>
-    </CardHeader>
-    <CardContent class="flex flex-col gap-5">
-      <dl class="grid gap-3 sm:grid-cols-3">
-        <div class="bg-muted/50 flex flex-col gap-1 rounded-lg p-3">
-          <dt class="text-muted-foreground text-sm">Code</dt>
-          <dd v-if="device.login_code" class="font-mono text-2xl font-semibold tracking-widest" data-testid="link-code">
-            {{ device.login_code }}
-          </dd>
-          <dd v-else class="text-warning text-sm font-semibold" data-testid="link-no-code">
-            Kies een code; zet hem onder de schroefdop
-          </dd>
-        </div>
-        <div class="bg-muted/50 flex flex-col gap-1 rounded-lg p-3">
-          <dt class="text-muted-foreground text-sm">Gekoppeld aan</dt>
-          <dd class="text-lg font-semibold" data-testid="link-player">{{ playerName ?? 'Nog niemand' }}</dd>
-        </div>
-        <div class="bg-muted/50 flex flex-col gap-1 rounded-lg p-3">
-          <dt class="text-muted-foreground text-sm">Kop</dt>
-          <dd class="flex items-center gap-2 text-lg font-semibold" data-testid="link-mode">
-            <span :class="cn('size-3 shrink-0 rounded-full', mode.dot)" aria-hidden="true" />
-            {{ mode.text }}
-          </dd>
-        </div>
-      </dl>
+  <!-- Same block style as the other cards on Overzicht (DeviceInfoCard, DeviceComponentsCard). -->
+  <section class="bg-card flex flex-col gap-4 rounded-xl border p-4" data-testid="device-link">
+    <div class="flex flex-col gap-1">
+      <h2 class="text-lg font-semibold">Koppeling</h2>
+      <p class="text-muted-foreground text-sm">
+        Met de code van 4 cijfers verbindt een kind deze communicator met het spel.
+      </p>
+    </div>
+    <dl class="grid gap-3 sm:grid-cols-3">
+      <div class="bg-muted/50 flex flex-col gap-1 rounded-lg p-3">
+        <dt class="text-muted-foreground text-sm">Code</dt>
+        <dd v-if="device.login_code" class="font-mono text-2xl font-semibold tracking-widest" data-testid="link-code">
+          {{ device.login_code }}
+        </dd>
+        <dd v-else class="text-warning text-sm font-semibold" data-testid="link-no-code">
+          Kies een code; zet hem onder de schroefdop
+        </dd>
+      </div>
+      <div class="bg-muted/50 flex flex-col gap-1 rounded-lg p-3">
+        <dt class="text-muted-foreground text-sm">Gekoppeld aan</dt>
+        <dd class="text-lg font-semibold" data-testid="link-player">{{ playerName ?? 'Nog niemand' }}</dd>
+      </div>
+      <div class="bg-muted/50 flex flex-col gap-1 rounded-lg p-3">
+        <dt class="text-muted-foreground text-sm">Kop</dt>
+        <dd class="flex items-center gap-2 text-lg font-semibold" data-testid="link-mode">
+          <span :class="cn('size-3 shrink-0 rounded-full', mode.dot)" aria-hidden="true" />
+          {{ mode.text }}
+        </dd>
+      </div>
+    </dl>
 
-      <form class="flex flex-col gap-3" novalidate data-testid="link-code-form" @submit.prevent="onSubmit">
-        <FormField v-slot="{ componentField }" name="login_code">
-          <FormItem>
-            <FormLabel>{{ device.login_code ? 'Code wijzigen' : 'Code kiezen' }}</FormLabel>
-            <div class="flex flex-wrap items-start gap-2">
-              <FormControl>
-                <Input
-                  v-bind="componentField"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  maxlength="4"
-                  placeholder="0000"
-                  class="w-28 font-mono tracking-widest"
-                  data-testid="link-code-input"
-                  :disabled="disabled"
-                />
-              </FormControl>
-              <Button type="submit" data-testid="link-code-save" :disabled="disabled">
-                <Save aria-hidden="true" />
-                <span v-text="form.isSubmitting.value ? 'Opslaan…' : 'Opslaan'" />
-              </Button>
-              <Button
-                v-if="device.login_code"
-                type="button"
-                variant="ghost"
-                data-testid="link-code-clear"
+    <form class="flex flex-col gap-3" novalidate data-testid="link-code-form" @submit.prevent="onSubmit">
+      <FormField v-slot="{ componentField }" name="login_code">
+        <FormItem>
+          <FormLabel>{{ device.login_code ? 'Code wijzigen' : 'Code kiezen' }}</FormLabel>
+          <div class="flex flex-wrap items-start gap-2">
+            <FormControl>
+              <Input
+                v-bind="componentField"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="4"
+                placeholder="0000"
+                class="w-28 font-mono tracking-widest"
+                data-testid="link-code-input"
                 :disabled="disabled"
-                @click="clearCode"
-              >
-                <X aria-hidden="true" />
-                Code wissen
-              </Button>
-            </div>
-            <FormMessage />
-          </FormItem>
-        </FormField>
-        <FormAlert v-if="formError" data-testid="link-code-error"><span v-text="formError" /></FormAlert>
-      </form>
+              />
+            </FormControl>
+            <Button type="submit" data-testid="link-code-save" :disabled="disabled">
+              <Save aria-hidden="true" />
+              <span v-text="form.isSubmitting.value ? 'Opslaan…' : 'Opslaan'" />
+            </Button>
+            <Button
+              v-if="device.login_code"
+              type="button"
+              variant="ghost"
+              data-testid="link-code-clear"
+              :disabled="disabled"
+              @click="clearCode"
+            >
+              <X aria-hidden="true" />
+              Code wissen
+            </Button>
+          </div>
+          <FormMessage />
+        </FormItem>
+      </FormField>
+      <FormAlert v-if="formError" data-testid="link-code-error"><span v-text="formError" /></FormAlert>
+    </form>
 
-      <div class="flex flex-col gap-2">
-        <p class="text-sm font-semibold">Spelerlink (de QR-code)</p>
-        <div class="flex flex-wrap items-center gap-2">
-          <code class="bg-muted/50 min-w-0 rounded-md px-2 py-1 font-mono text-sm break-all" data-testid="link-url">
-            {{ playerUrl }}
-          </code>
-          <Button v-if="canCopy" variant="outline" size="sm" data-testid="link-url-copy" @click="copyLink">
-            <Copy aria-hidden="true" />
-            Kopiëren
-          </Button>
-          <Button as-child variant="outline" size="sm">
-            <a :href="playerPath" target="_blank" rel="noopener" data-testid="link-url-open">
-              <ExternalLink aria-hidden="true" />
-              Openen
-            </a>
-          </Button>
-        </div>
+    <div class="flex flex-col gap-2">
+      <p class="text-sm font-semibold">Spelerlink (de QR-code)</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <code class="bg-muted/50 min-w-0 rounded-md px-2 py-1 font-mono text-sm break-all" data-testid="link-url">
+          {{ playerUrl }}
+        </code>
+        <Button v-if="canCopy" variant="outline" size="sm" data-testid="link-url-copy" @click="copyLink">
+          <Copy aria-hidden="true" />
+          Kopiëren
+        </Button>
+        <Button as-child variant="outline" size="sm">
+          <a :href="playerPath" target="_blank" rel="noopener" data-testid="link-url-open">
+            <ExternalLink aria-hidden="true" />
+            Openen
+          </a>
+        </Button>
       </div>
+    </div>
 
-      <div v-if="linked" class="flex flex-col gap-2">
-        <div>
-          <Button variant="destructive" data-testid="link-unlink" :disabled="disabled" @click="confirmUnlink = true">
-            <Link2Off aria-hidden="true" />
-            <span v-text="busy === 'unlink' ? 'Bezig…' : 'Ontkoppelen'" />
-          </Button>
-        </div>
-        <p class="text-muted-foreground text-sm">
-          De voortgang van de speler blijft bewaard. Met de code kan het kind opnieuw verbinden.
-        </p>
+    <div v-if="linked" class="flex flex-col gap-2">
+      <div>
+        <Button variant="destructive" data-testid="link-unlink" :disabled="disabled" @click="confirmUnlink = true">
+          <Link2Off aria-hidden="true" />
+          <span v-text="busy === 'unlink' ? 'Bezig…' : 'Ontkoppelen'" />
+        </Button>
       </div>
+      <p class="text-muted-foreground text-sm">
+        De voortgang van de speler blijft bewaard. Met de code kan het kind opnieuw verbinden.
+      </p>
+    </div>
 
-      <AlertDialog v-model:open="confirmUnlink">
-        <AlertDialogContent data-testid="unlink-dialog">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{{ device.name }} ontkoppelen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              De kop wordt rood en de communicator zegt "Niet verbonden. Log in.". De code blijft staan.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="unlink-cancel">Annuleren</AlertDialogCancel>
-            <AlertDialogAction data-testid="unlink-confirm" @click="unlink">Ontkoppelen</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </CardContent>
-  </Card>
+    <AlertDialog v-model:open="confirmUnlink">
+      <AlertDialogContent data-testid="unlink-dialog">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ device.name }} ontkoppelen?</AlertDialogTitle>
+          <AlertDialogDescription>
+            De kop wordt rood en de communicator zegt "Niet verbonden. Log in.". De code blijft staan.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel data-testid="unlink-cancel">Annuleren</AlertDialogCancel>
+          <AlertDialogAction data-testid="unlink-confirm" @click="unlink">Ontkoppelen</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </section>
 </template>
