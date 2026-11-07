@@ -23,12 +23,13 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `wifi_link` | Wifi, opnieuw verbinden met oplopende pauze |
 | `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
-| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
+| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
 | `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |
 | `time_sync` | Klok via NTP (`pool.ntp.org`, Nederlandse tijd) |
 | `ota_link` | Bijwerken via wifi (ArduinoOTA) en de enige plek die mDNS start |
 | `boot_guard` | Rollback na een mislukte update; opstartreden (een reset via USB wordt `unknown`, de resetknop `power_on`) |
-| `remote_log` | Logs naar USB en naar `devices/<id>/log` |
+| `remote_log` | Logs naar USB en naar `devices/<id>/log`; `LOGC_INFO(contract::COMPONENT_GPS, …)` geeft de regel een onderdeel mee |
+| `diag` | Diagnose per onderdeel (`diag`, GPS en microfoon, hooguit 600 s): elke seconde een bericht op `diag`. Voor de GPS leest `sensors` dan ook de NMEA-zinnen, niet-blokkerend, en stuurt ze alleen na `lib/nmea` |
 | `status_led` | Led: snel = niet ingesteld, langzaam = verbinden, korte puls = verbonden, dubbel = bijwerken |
 | `pins.h` | Pinnen en I2C-adressen, overgenomen uit `.docs/hardware/design-docs/aansluitschema.md` |
 | `components` | Status per onderdeel; retained op `components` na elke verbinding en na een verandering (hooguit 1× per s) |
@@ -39,6 +40,7 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `gps_test` | Satelliettest voor buiten (`test_gps`, 1–60 min, ook zonder wifi): led 1 rood, een groene led per satelliet (hooguit 7, 40 % helderheid), knippert rood zonder GPS; stopt na de tijd of met de duimknop. Geen camera-controle tijdens de test (de klok stoort de GPS). Uitslag in `detail` van `gps`; patroon en tekst in `lib/gps_test` (native getest) |
 | `storage` | microSD (SPI): alleen of er een kaart is; zonder kaart elke 30 s opnieuw |
 | `lib/contract`, `lib/provisioning`, `lib/inputs`, `lib/gps_test` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
+| `lib/nmea` | Haalt breedte, lengte, hoogte, snelheid en koers uit de NMEA-zinnen en gooit onbekende zinnen weg (privacy); native getest in `test/test_nmea` |
 
 ## Bouwen en flashen
 

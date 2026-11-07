@@ -40,6 +40,8 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd>
 | `components` (retained) | `components` en `components_at` van het apparaat vervangen door het laatste bericht, doorsturen als event `{type: "components", components}` |
 | `test_led_ring` (`seconds` 1–10), `test_speaker` (`seconds` 1–3) | doorsturen; start de speaker niet, dan `sensor_unavailable` |
 | `test_gps` (`minutes` 0–60, standaard 15, `0` stopt) | doorsturen; de uitslag komt later in `components` (`detail` van `gps`) |
+| `diag` (`component` `gps` of `microphone`, `seconds` 0–600, standaard 120, `0` stopt) | doorsturen; het apparaat stuurt elke seconde een bericht op `diag` |
+| `diag` (topic, QoS 0) | alleen doorsturen als event `{type: "diag", component, uptime_ms, data}` en in het berichtenlogboek; geen database |
 
 De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 

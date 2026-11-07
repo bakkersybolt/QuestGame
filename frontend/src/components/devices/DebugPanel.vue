@@ -8,10 +8,12 @@ import { ArrowDownLeft, ArrowUpRight, Copy, Download, Lightbulb, Pause, Play, Sa
 import { computed, onMounted, ref, shallowRef, triggerRef } from 'vue'
 import { toast } from 'vue-sonner'
 
+import DiagCard from '@/components/devices/DiagCard.vue'
 import Sparkline from '@/components/devices/Sparkline.vue'
 import { Button } from '@/components/ui/button'
 import { apiErrorMessage } from '@/composables/useApiError'
 import { PARTS, summarize, tagMessages, type TestCommand } from '@/lib/deviceParts'
+import { diagSamples, hasDiag } from '@/lib/diag'
 import { listMessages, listTelemetry } from '@/services/devices'
 import { COMPONENT_IDS, type ComponentId, type Components, type DeviceEvent, type RawMessage } from '@/types/device'
 
@@ -22,7 +24,10 @@ const props = defineProps<{
   busy: boolean
 }>()
 
-const emit = defineEmits<{ test: [command: TestCommand] }>()
+const emit = defineEmits<{
+  test: [command: TestCommand]
+  command: [name: string, args: Record<string, unknown>]
+}>()
 
 const MAX_MESSAGES = 2000
 const MAX_HISTORY = 120
@@ -57,6 +62,7 @@ const KIND_CLASS: Record<string, string> = {
   components: 'bg-success/10 text-success',
   status: 'bg-muted text-muted-foreground',
   info: 'bg-muted text-muted-foreground',
+  diag: 'bg-primary/10 text-primary-ink',
 }
 const TEST_ICON = { test_led_ring: Lightbulb, test_speaker: Volume2, test_gps: Satellite } as const
 const STATE_DOT: Record<string, string> = {
@@ -168,6 +174,11 @@ const visible = computed(() => {
   }
   return result
 })
+
+/** Diag messages of the selected part (GPS, microphone), oldest first. */
+const samples = computed(() =>
+  selected.value !== 'all' && hasDiag(selected.value) ? diagSamples(messages.value, selected.value) : [],
+)
 
 const rejectedCount = computed(() => messages.value.filter((m) => !m.valid).length)
 
@@ -311,6 +322,15 @@ defineExpose({ handleEvent })
           {{ part.test }}
         </Button>
       </section>
+
+      <DiagCard
+        v-if="selected !== 'all' && hasDiag(selected)"
+        :part="selected"
+        :samples="samples"
+        :online="online"
+        :busy="busy"
+        @command="(name, args) => emit('command', name, args)"
+      />
 
       <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
