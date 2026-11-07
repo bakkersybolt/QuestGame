@@ -29,4 +29,5 @@ Een rondje is een periode dat de speler met de communicator buiten was. De commu
 
 - Een rondje verschijnt pas als de communicator weer verbinding heeft. De lijst werkt zichzelf bij.
 - **Stukken komen binnen**: het logboek komt nog binnen. **Wordt berekend**: alles is binnen, het resultaat volgt zo.
-- Nog niets te zien? Ga eerst naar buiten met de communicator.
+- Nog niets te zien? Ga eerst naar buiten met de communicator. Een heel kort rondje (minder dan 2 minuten buiten) telt niet mee.
+- Op een telefoon zie je minder kolommen; klik op een rondje voor alles.

@@ -16,7 +16,7 @@ Hier zie je één rondje: hoe lang de speler buiten was, de stappen, de energie 
 1. Open **Rondjes** en klik op een rondje.
 2. Bij **Opdracht** staat per eis wat gevraagd was, wat de communicator mat en of het gehaald is.
 3. De **Tijdlijn** toont per minuut hoeveel seconden de speler stilstond, liep of rende. De lijn eronder is de buiten-score: vanaf 0,50 telt de minuut als buiten.
-4. Bij **Renstukken** staat elk renstuk met het begin (vanaf de start van het rondje) en de duur. Bij een renopdracht zie je of het lang genoeg was.
+4. Bij **Renstukken** staat elk renstuk met het begin (vanaf de start van het rondje) en de duur. Bij een renopdracht staat erbij of het **telt mee** of **te kort** was.
 5. Met **Opnieuw berekenen** rekent de app het rondje opnieuw uit, bijvoorbeeld na een verbetering van de herkenning.
 
 ## Goed om te weten
