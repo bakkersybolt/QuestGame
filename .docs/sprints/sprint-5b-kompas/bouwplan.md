@@ -250,6 +250,71 @@ communicator schuin houdt.
   bestaat al voor het hulpartikel.
 - **Navigatie:** geen nieuw scherm; de kaart komt op #9, tab Overzicht (track B plaatst hem).
 
+## Stand na fase 1 (Fundament) – klaar
+
+### Besluiten
+
+- **Foutcodetabel (herzien in fase 1):** `useApiError` toont de backend-`detail` nooit. Wat de gebruiker ziet:
+  - PUT `/devices/{id}/compass` 404 → frontendtekst via `messages` ("Dit apparaat bestaat niet meer.").
+  - POST `/player/test-quest` 404 → `messages {404: 'Deze plek bestaat niet meer.'}`; 409 → `messages {409: 'Er is
+    geen communicator gekoppeld.'}`; 422 `radius_m` → veldfout via `useFormFeedback` (veld heet `radius_m`, anders
+    `fieldMap`).
+  - 403 overal → de generieke tekst.
+- **Resolutie** (`services/compass.py`): `north` blijft `north`, ook ontkoppeld (op de ring wint `unlinked`); `quest`
+  zonder speler, zonder open `go_to_place`, of met een `dismissed` plek → `off`. `enabled=false` telt niet mee.
+- **Contract:** extra `compass_radius_m {min:5,max:30}`. Er is geen generator: `contract.py` en `firmware/lib/contract/`
+  worden met de hand bijgewerkt (skill `device-koppeling`).
+
+### Datamodel
+
+- Migratie `0007_compass`: `devices.compass_mode` String(8), not null, server_default `quest`. Enum `CompassMode` in
+  `backend/app/models/device.py`. `QuestStatus.CANCELLED`, `QuestSource.TEST` in `models/quest.py`.
+
+### Backend
+
+- `backend/app/iot/contract.py`: `KIND_COMPASS`, `COMPASS_QOS`/`COMPASS_RETAIN`, `COMPASS_*`, model `Compass`,
+  `CalibrateCompassArgs`. `dynsec.py`: apparaat leest `devices/<id>/compass`, backend publiceert `devices/+/compass`.
+- `quest_catalog.py`: `QuestType.GO_TO_PLACE`, `GoToPlaceParams`, `GO_TO_PLACE_REWARD`, `GO_TO_PLACE_INSTRUCTION`,
+  `go_to_place_instruction(name)`.
+- `backend/app/services/compass.py`: `build_compass_state(db, device)`, `resolve_compass_message(db, device) -> dict`
+  (gecontroleerd tegen `contract.Compass`), `device_read(db, device) -> DeviceRead`. **Gebruik altijd `device_read`**:
+  `DeviceRead.model_validate(device)` werkt niet meer (`compass` is geen kolom). De WebSocket stuurt geen `DeviceRead`.
+- `player.py`: constanten `PLACE_GONE` en `NO_DEVICE` klaar voor track A.
+- `backend/tests/factories.py`: `make_linked_player_with_place(db) -> (player, device, place)` (plek "Schuur",
+  `SHED_LAT_E6`/`SHED_LON_E6`), `make_go_to_place_quest(db, player, place, radius_m=10, source=TEST)`.
+- Tests: `test_compass.py` (9), `test_contract_compass.py` (stubs → 501), `test_roles.py`, `test_contract.py`,
+  `test_dynsec_sync.py`, `test_migrations.py`, `test_player_setup.py`, `test_device_schemas.py`.
+
+### API
+
+- Stubs (501, alleen beheerder): `PUT /devices/{device_id}/compass`, `POST /player/test-quest` (201),
+  `DELETE /player/test-quest` (204). `DeviceRead.compass: CompassState` op alle device-routes.
+
+### Firmware
+
+- `firmware/lib/contract/`: `KIND_COMPASS`, `COMPASS_MODE_*`, `COMPASS_RADIUS_M_MIN/MAX`, `MEASURE_TARGET_*`,
+  `CMD_CALIBRATE_COMPASS`; `CompassMessage`, `isCompassMode`, `parseCompass`, `buildCompass` (voor NVS),
+  `Command.calibrateSeconds`. **Let op track C:** `commands.cpp` heeft nog geen tak voor `calibrate_compass` en ackt nu
+  `ok=true` zonder iets te doen.
+
+### Frontend
+
+- `components/ui/select/` (via `frontend/scripts/shadcn-add.sh select`). `schema.d.ts` gegenereerd.
+- `src/types/device.ts`: `Device.compass` (verplicht), `CompassMode`, `CompassTarget`, `CompassState`,
+  `CompassUpdate`; `src/types/player.ts`: `TestQuestCreate`, `TestQuestRead`.
+- `src/test/fixtures/compass.ts`: `compassOff`, `compassNorth`, `compassQuestNoTarget`, `compassQuestTarget`;
+  `deviceCompassOff/North/Quest/Unlinked`; `testQuestCreate`, `testQuestRead` (plek 4 "de grote eik" uit `places`);
+  `testQuestPlaceGone` (404), `testQuestNoDevice` (409); `telemetryWithTarget`, `telemetryHeadingOnly`,
+  `makeTargetTelemetryEvent(distance)`. `makeDevice` geeft standaard `compass: {mode:'quest', target:null}`.
+
+### Docs
+
+- Stub `docs/onderdelen/kompas.md`, regel in `docs/README.md`.
+
+### Nog open
+
+- Geen. Controles groen op `4bb438b`: pytest 817, ruff, lint, build, vitest 558, `pio run -e dev`, native 48/48.
+
 ## Fase 2 – Kompas bouwen (parallel)
 
 **Doel**: backend, frontend en firmware bouwen tegelijk tegen het contract en de stubs uit fase 1.
