@@ -445,3 +445,49 @@ Commits `335292e`…`a95e8e2` op `sprint/5-onboarding`. Laatste volledige `pytes
 
 ### Nog open
 - De hoofd-`backend/.env` heeft geen `TEST_DATABASE_URL`: de pre-commit-hook slaat daar de Postgres-migratietests over.
+
+## Stand na fase 2 (Tracks) – klaar
+
+Vijf tracks parallel, gemerged in `ad59552` (A), `7ca5c1b` (B), D, C en `c0c452c` (E). Na alle merges: pytest 745 groen
+(4 skipped), ruff schoon, lint/build OK, `npm run test` 555 groen, `pio run -e dev/prod/ota` OK, `pio test -e native` 46 groen.
+
+### Backend
+- **A:** `services/onboarding.py` (`link_device(db, device, player, now=None)` met rij-lock, `reset_onboarding`,
+  `unlink_device -> bool`, `season_element`, `mode_for_energy`); `services/player.py` (`player_login` met
+  `UnknownCommunicator`/`TooManyCodes`/`WrongCode`, `load_player`, `replace_name_and_age`). Endpoints `POST /auth/player-login`
+  (204 + spelercookie), `GET`/`PUT /player`, `POST /player/reset-onboarding`, `PUT /devices/{id}/login-code`,
+  `POST /devices/{id}/unlink` (publiceert `mode` alleen bij wisseling; `notify_console` voor de oude speler).
+  `tools/provision_device.py --code` (controleert vooraf of de code vrij is). Een spelercookie van een verdwenen speler → 401.
+- **B:** `services/console.py` (`build_console_read`, `RANK`, `GUARDIAN_NAMES` Firo/Wian/Ysa/Nera, `GUARDIAN_COLORS`,
+  `mark_message_read`, `MessageNotFoundError`); `services/console_events.py` (wachtrij per speler, `notify_console`);
+  `services/player_map.py` (`build_player_map`, `NoBoundaryError`). WS `/console/stream` stuurt direct na openen een
+  eerste `{"type":"console"}` en abonneert zelf op `iot.hub` voor `status`/`telemetry` van de gekoppelde communicator.
+  `POST /messages/{id}/read` roept ook `notify_console` aan.
+
+### Frontend
+- **C:** `stores/console.ts`, `composables/useConsoleStream.ts`, `components/player/*` (`CommunicatorFigure`,
+  `GuardianAvatar`, `MeterDial`, `EnergyGauge`, `ConsoleLamps`, `ConsoleMessages`, `ConsoleWaiting`, `QuestAlert`,
+  `PlayerTopBar`, `consoleDisplay.ts` met `garbleMessage`). Views #10, #2 (`data-state`, `data-socket-status`), #11, `/start`.
+  `frontend/e2e/player-screens.spec.ts` (alles gemockt; draait nu alleen met een eigen config zonder backend).
+  Help `speler/*` op `published`.
+- **D:** `stores/player.ts`, `views/SettingsView.vue` (#8), `components/devices/DeviceLinkCard.vue` (blok Koppeling op #9,
+  met spelerlink `/c/<id>`, "Code wissen", modes rood/grijs/wit). Help `beheer/instellingen`, `apparaten/koppeling` (draft).
+
+### Firmware en tools
+- **E:** `head.{h,cpp}` (kop volgt `mode`, NVS via `config_store::loadMode/saveMode`), `voice.{h,cpp}` (LittleFS, WAV in
+  stukjes, volume 40 %), `lib/wav`, `audio` (grotere DMA-buffer, `beep`, `writeSpeaker`), `led_ring` (`busy`, `paintHead`),
+  `commands.cpp` (`play_phrase` echt, dedup op commando-id). `tools/make_phrases.py` (engine `say`, ringmodulatie 70 Hz),
+  WAV's in `firmware/data/phrases/`. Simulator volgt `mode` en logt "🔊 <tekst>". Onbekende zin → `invalid_args`
+  (contract-enum), geldige zin zonder WAV → `not_found`.
+- Dev-bord `firebeetle` heeft de firmware en LittleFS van track E en staat op `unlinked`. `FIRMWARE_VERSION` staat nog op 0.4.2.
+
+### Nog open (voor fase 3)
+1. `firmware/platformio.ini`: `FIRMWARE_VERSION` naar 0.5.0.
+2. Tokens `--element-water` en `--element-wind` ontbreken (track C gebruikt een terugval).
+3. `map.svg` bevat het adres in de `aria-label`; voor de speler zonder adres serveren.
+4. `player-screens.spec.ts` heeft een Playwright-project zonder backend nodig.
+5. Opruimen: `setLoginCode`/`unlinkDevice` naar `services/devices.ts`; één vertaling van het maatje (`SettingsView`
+   `BUDDY_NAMES` en track C); alias `Iot` naar `deps.py`; `devtools._request` publiek maken voor `provision_device.py`.
+6. `05-api-en-toegang.md`: "Wie spreekt wanneer", `invalid_args` voor onbekende zin, 4403, 204-antwoorden.
+7. Palet van de spelerschermen: de mockups gebruiken "Runen van Overzij" (bruin-goud), de tokens "nacht-rood-goud" →
+   open vraag voor de gebruiker.
