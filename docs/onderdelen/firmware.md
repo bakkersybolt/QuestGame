@@ -24,7 +24,7 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden; leest het retained topic `mode` en geeft het in de hoofdlus aan een callback (`main.cpp` geeft het aan `head` en `voice`) |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
 | `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`, `play_phrase`) en een ack sturen; `live` tijdens een update krijgt de fout `busy`; `play_phrase` zonder WAV `not_found`, hetzelfde commando-id nog eens alleen de ack |
-| `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |
+| `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA. Hooguit `LIVE_MAX_ITEMS` (20) metingen in `LIVE_PAYLOAD_SIZE` (768) bytes (`lib/contract/messages.h`, native getest); past iets niet, dan één waarschuwing in de log |
 | `time_sync` | Klok via NTP (`pool.ntp.org`, Nederlandse tijd) |
 | `ota_link` | Bijwerken via wifi (ArduinoOTA) en de enige plek die mDNS start |
 | `boot_guard` | Rollback na een mislukte update; opstartreden (een reset via USB wordt `unknown`, de resetknop `power_on`) |
@@ -33,7 +33,7 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `status_led` | Led: snel = niet ingesteld, langzaam = verbinden, korte puls = verbonden, dubbel = bijwerken |
 | `pins.h` | Pinnen en I2C-adressen, overgenomen uit `.docs/hardware/design-docs/aansluitschema.md` |
 | `components` | Status per onderdeel; retained op `components` na elke verbinding en na een verandering (hooguit 1× per s) |
-| `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw |
+| `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw. Versnelling, gyroscoop en kompas elke 25 ms (~40 Hz) naar `compass` (de leestijd staat ~50 s na het opstarten één keer in de log: "Beweging: …") |
 | `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10; staat uit tot `KEYPAD_ENABLED=1` in `platformio.ini`); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
 | `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`: probeert bij het starten beide draadvolgordes en beide kanalen, en elke 30 s opnieuw zolang hij stil is; speaker (I2S1) met testtoon (hooguit 3 s, zacht), piep en `writeSpeaker` voor de stem (DMA-buffer ± 256 ms); geen nieuwe microfoonproef terwijl de speaker speelt |
 | `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; toont de kop, behalve tijdens een test (`test_led_ring`, `test_gps`) |
