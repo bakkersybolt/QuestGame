@@ -1,7 +1,7 @@
 ---
 onderwerp: Koppeling met de hardware
 categorie: onderdeel
-trefwoorden: [hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
+trefwoorden: [debug, hardware, esp32, mqtt, mosquitto, broker, apparaat, topic, contract, commando, telemetrie, live, ping, acl, wachtwoord, simulator, provisioning, websocket, onderdelen, components, sensor]
 code:
   - contract/messages.json
   - backend/app/iot/
@@ -43,6 +43,8 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd>
 
 De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 
+Elk bericht komt ook ruw in een logboek voor de tab **Debug**: zie [Berichtenlogboek](debug-logboek.md).
+
 Na elke (her)verbinding met de broker vult de backend de rol van elk bestaand apparaat aan met de rechten voor alle topics uit het contract (`sync_device_roles` in `app/iot/service.py`). Zo mag een apparaat dat vóór een nieuw topic is aangemaakt, er ook op publiceren.
 
 ## Lokaal en in productie
@@ -67,4 +69,5 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 ## Zie ook
 
 - [Firmware](firmware.md)
+- [Berichtenlogboek](debug-logboek.md)
 - [Configuratie](../configuratie.md)

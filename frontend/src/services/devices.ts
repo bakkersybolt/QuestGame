@@ -1,5 +1,13 @@
 import { api } from '@/services/api'
-import type { Contract, Device, DeviceCommand, DeviceCreated, DeviceCredentials, TelemetryPoint } from '@/types/device'
+import type {
+  Contract,
+  Device,
+  DeviceCommand,
+  DeviceCreated,
+  DeviceCredentials,
+  RawMessage,
+  TelemetryPoint,
+} from '@/types/device'
 
 /** Calls of `/api/v1/devices` and `/api/v1/contract` (see `backend/app/api/v1/endpoints/devices.py`). */
 
@@ -25,6 +33,11 @@ export async function rotateCredentials(deviceId: string): Promise<DeviceCredent
 
 export async function listTelemetry(deviceId: string, limit = 20): Promise<TelemetryPoint[]> {
   return (await api.get<TelemetryPoint[]>(`/devices/${deviceId}/telemetry`, { params: { limit } })).data
+}
+
+/** The last raw MQTT messages to and from the device, newest first (in memory in the backend). */
+export async function listMessages(deviceId: string, limit = 500): Promise<RawMessage[]> {
+  return (await api.get<RawMessage[]>(`/devices/${deviceId}/messages`, { params: { limit } })).data
 }
 
 export async function listCommands(deviceId: string): Promise<DeviceCommand[]> {

@@ -17,6 +17,7 @@ from app.iot import dynsec
 from app.iot.broker import Broker, BrokerUnavailable, DynsecError
 from app.iot.handlers import handle_device_message, prune_telemetry
 from app.iot.hub import Hub
+from app.iot.journal import Direction, MessageJournal
 from app.models.device import Device
 
 logger = logging.getLogger(__name__)
@@ -51,10 +52,19 @@ async def sync_device_roles(session: AsyncSession, broker: DynsecClient) -> int:
     return synced
 
 
+async def record_message(
+    journal: MessageJournal, hub: Hub, direction: Direction, topic: str, payload: bytes
+) -> None:
+    """Keeps the raw message in the journal and passes it on live as a `raw` event (Debug tab)."""
+    entry = journal.record(direction, topic, payload)
+    await hub.publish({"type": "raw", **entry.model_dump(mode="json")})
+
+
 class IotService:
     def __init__(self) -> None:
         self.hub = Hub()
-        self.broker = Broker(settings, self._on_message, self._on_connected)
+        self.journal = MessageJournal()
+        self.broker = Broker(settings, self._on_message, self._on_connected, self._on_sent)
         self._tasks: list[asyncio.Task[None]] = []
 
     async def start(self) -> None:
@@ -72,8 +82,12 @@ class IotService:
         self._tasks = []
 
     async def _on_message(self, topic: str, payload: bytes) -> None:
+        await record_message(self.journal, self.hub, "in", topic, payload)
         async with async_session_maker() as session:
             await handle_device_message(session, self.hub, topic, payload)
+
+    async def _on_sent(self, topic: str, payload: bytes) -> None:
+        await record_message(self.journal, self.hub, "out", topic, payload)
 
     async def _on_connected(self) -> None:
         async with async_session_maker() as session:

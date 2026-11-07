@@ -3,7 +3,7 @@
  * (`backend/app/schemas/device.py`, `backend/app/iot/handlers.py`) and `info_payload`/`live_payload` in
  * `backend/tests/factories.py`: a FireBeetle that started normally and streams heap, PSRAM, RSSI and chip temperature.
  */
-import type { Components, Device, DeviceCommand, InfoEvent, LiveEvent } from '@/types'
+import type { Components, Device, DeviceCommand, InfoEvent, LiveEvent, RawMessage } from '@/types'
 
 /** A time in a REST response (Pydantic writes UTC with `Z`). */
 export const AT = '2026-10-29T12:00:00Z'
@@ -83,6 +83,32 @@ export function makeInfoEvent(overrides: Partial<Omit<InfoEvent, 'type'>> = {}):
     board: 'firebeetle2-esp32s3',
     ip: '192.168.1.42',
     reset_reason: 'power_on',
+    ...overrides,
+  }
+}
+
+let rawSeq = 0
+
+/** A raw message as the journal of the backend gives it (`GET /devices/{id}/messages`, event `raw`). */
+export function makeRaw(
+  kind: string,
+  parsed: Record<string, unknown>,
+  overrides: Partial<RawMessage> = {},
+): RawMessage {
+  rawSeq += 1
+  const raw = JSON.stringify(parsed)
+  return {
+    seq: rawSeq,
+    at: AT,
+    device_id: 'firebeetle',
+    direction: kind === 'cmd' ? 'out' : 'in',
+    topic: `devices/firebeetle/${kind}`,
+    kind,
+    size: raw.length,
+    raw,
+    parsed: { v: 1, ...parsed },
+    valid: true,
+    error: null,
     ...overrides,
   }
 }

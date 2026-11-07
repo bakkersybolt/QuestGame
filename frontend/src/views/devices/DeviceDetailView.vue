@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Apparaat: one device in two tabs. Overzicht: what the controller is now, its parts (Onderdelen), its latest
- * measurement, logs, commands and broker account. Live: live measurements and ping (`LivePanel`). The active tab is in the query (`?tab=live`).
+ * measurement, logs, commands and broker account. Live: live measurements and ping (`LivePanel`). Debug: the raw
+ * MQTT messages per part (`DebugPanel`). The active tab is in the query (`?tab=live`, `?tab=debug`).
  */
 import { ArrowLeft, Info, KeyRound, Send, Trash2 } from '@lucide/vue'
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
@@ -10,6 +11,7 @@ import { toast } from 'vue-sonner'
 
 import FormAlert from '@/components/common/FormAlert.vue'
 import CredentialsPanel from '@/components/devices/CredentialsPanel.vue'
+import DebugPanel from '@/components/devices/DebugPanel.vue'
 import DeviceComponentsCard from '@/components/devices/DeviceComponentsCard.vue'
 import DeviceInfoCard from '@/components/devices/DeviceInfoCard.vue'
 import DeviceStatusBadge from '@/components/devices/DeviceStatusBadge.vue'
@@ -60,16 +62,17 @@ const router = useRouter()
 const { showError } = useApiError()
 const deviceId = computed(() => String(route.params.deviceId))
 
-type Tab = 'overview' | 'live'
+type Tab = 'overview' | 'live' | 'debug'
 /** Tab from the query; a push per change, so back and forward in the browser switch tabs. */
 const tab = computed<Tab>({
-  get: () => (route.query.tab === 'live' ? 'live' : 'overview'),
+  get: () => (route.query.tab === 'live' || route.query.tab === 'debug' ? route.query.tab : 'overview'),
   set: (value) => {
     if (value === tab.value) return
-    void router.push({ query: { ...route.query, tab: value === 'live' ? 'live' : undefined } })
+    void router.push({ query: { ...route.query, tab: value === 'overview' ? undefined : value } })
   },
 })
 const livePanel = useTemplateRef<InstanceType<typeof LivePanel>>('livePanel')
+const debugPanel = useTemplateRef<InstanceType<typeof DebugPanel>>('debugPanel')
 /** Commands of the Live tab: their acks show there, not as a toast. */
 const LIVE_COMMANDS = new Set(['live', 'ping'])
 
@@ -136,6 +139,7 @@ function onEvent(event: DeviceEvent): void {
   const d = device.value
   if (!d) return
   livePanel.value?.handleEvent(event)
+  debugPanel.value?.handleEvent(event)
   switch (event.type) {
     case 'telemetry':
       latest.value = { received_at: event.at, uptime_ms: event.uptime_ms, data: event.data }
@@ -269,6 +273,7 @@ onMounted(load)
         <TabsList>
           <TabsTrigger value="overview" data-testid="tab-overview">Overzicht</TabsTrigger>
           <TabsTrigger value="live" data-testid="tab-live">Live</TabsTrigger>
+          <TabsTrigger value="debug" data-testid="tab-debug">Debug</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" class="flex flex-col gap-6" data-testid="tab-content-overview">
@@ -400,6 +405,17 @@ onMounted(load)
 
         <TabsContent value="live" data-testid="tab-content-live">
           <LivePanel ref="livePanel" :device-id="device.device_id" :online="device.online" :active="tab === 'live'" />
+        </TabsContent>
+
+        <TabsContent value="debug" data-testid="tab-content-debug">
+          <DebugPanel
+            ref="debugPanel"
+            :device-id="device.device_id"
+            :components="device.components"
+            :online="device.online"
+            :busy="busy !== null"
+            @test="send"
+          />
         </TabsContent>
       </Tabs>
     </template>

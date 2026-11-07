@@ -92,3 +92,19 @@ class CommandRead(BaseModel):
         if self.acked_at is None:
             return None
         return round((self.acked_at - self.created_at).total_seconds() * 1000)
+
+
+class MessageRead(BaseModel):
+    """One raw MQTT message from the journal (in memory, the last 2000 per device)."""
+
+    seq: int
+    at: datetime
+    device_id: str
+    direction: str = Field(description="in = van het apparaat, out = naar het apparaat")
+    topic: str
+    kind: str | None
+    size: int = Field(description="Lengte van de payload in bytes")
+    raw: str = Field(description="De payload als tekst, ingekort tot 4096 tekens")
+    parsed: Any = Field(None, description="De JSON van de payload; null als het geen JSON is")
+    valid: bool = Field(description="Klopt het bericht met het contract?")
+    error: str | None = Field(None, description="Waarom het contract het bericht afkeurt")
