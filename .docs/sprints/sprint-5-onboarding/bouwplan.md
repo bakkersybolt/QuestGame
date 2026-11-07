@@ -492,3 +492,21 @@ Vijf tracks parallel, gemerged in `ad59552` (A), `7ca5c1b` (B), D, C en `c0c452c
 6. `05-api-en-toegang.md`: "Wie spreekt wanneer", `invalid_args` voor onbekende zin, 4403, 204-antwoorden.
 7. Palet van de spelerschermen: de mockups gebruiken "Runen van Overzij" (bruin-goud), de tokens "nacht-rood-goud" →
    open vraag voor de gebruiker.
+
+## Stand na fase 3 (Integratie) – klaar
+
+Commits `bb68f2b`…`f00a7c1`. Op `f00a7c1`: pytest 747 groen (4 skipped), ruff schoon, lint/build OK, `npm run test`
+3× 555 groen, e2e 3× 19/19, `pio run -e dev/prod/ota` OK, native 46 groen.
+
+- **Firmware 0.5.0** via OTA op het dev-bord `firebeetle`; staat op `unlinked`, nog zonder `login_code` in de database van de gebruiker.
+- **Tokens** `--element-water` en `--element-wind` (licht/donker), regel erbij in `.claude/rules/design-rules.md` (akkoord gebruiker nodig).
+- **Backend:** speler krijgt `map.svg` met `aria-label="Kaart van je erf"`; alias `Iot` in `deps.py`; `devtools.api_request`;
+  een nieuw apparaat publiceert meteen `unlinked`; `/console/stream` vangt een verdwenen browser netjes af.
+- **Frontend:** `services/devices.ts` met `setLoginCode`/`unlinkDevice`; één vertaling van het maatje.
+- **E2E:** `frontend/e2e/onboarding.spec.ts` in Playwright-project `flows` (na `chrome`; los: `--project=flows --no-deps`);
+  `E2E_FRONTEND_ONLY=1` draait alleen Vite en `player-screens.spec.ts`.
+- **Ontwerp:** `05-api-en-toegang.md` en `03-hardware…` bijgewerkt; foutcodetabel hierboven bijgewerkt (404-teksten, 4403).
+- **Todo's:** opgelost `retained-mode-wissen-bij-verwijderen` (anders opgelost: nieuw apparaat publiceert `unlinked`).
+  Open: `.todos/frontend/e2e/eigen-broker-voor-e2e.md`.
+- **Open vragen:** nieuw `.docs/open-vragen/palet-spelerschermen.md` (aanbevolen: hele app naar "Runen van Overzij").
+- **Nog open:** stop 2 (hardware-test door de gebruiker); `prettier --check e2e/` meldt een oude fout in `e2e/support/map.ts`.
