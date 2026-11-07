@@ -20,11 +20,32 @@ Flashen via USB doet de gebruiker met `appcreator flash` in de projectroot (bij 
 
 OTA: `appcreator flash --env ota` (of `pio run -e ota -t upload`) stuurt de build via ArduinoOTA naar `OTA_HOST`; `scripts/ota_env.py` leest `OTA_HOST` en `OTA_PASSWORD` uit de `.env` in de projectroot. `boot_guard` keurt een nieuwe firmware pas goed na een MQTT-verbinding en rolt anders na 120 s wifi terug.
 
-Compileer na elke wijziging met **beide** omgevingen en draai de native tests. Agents mogen nieuwe firmware via OTA naar het **dev-bord** sturen met `appcreator flash --env ota` (host uit `OTA_HOST` in de `.env` in de projectroot), maar alleen na een geslaagde `pio run -e dev`, `pio run -e prod` en `pio test -e native`. Controleer daarna zelf dat de nieuwe versie draait en verbonden is: `firmware`, `online` en `reset_reason` van het apparaat (API `GET /api/v1/devices/<id>` of de tabel `devices`). Nooit via USB flashen, nooit `-t erase`, nooit naar een ander apparaat dan `OTA_HOST`, nooit een testbuild met `BOOT_GUARD_SELFTEST_FAIL` zonder dat de gebruiker erom vraagt. Meld elke upload aan de gebruiker (versie en wat er veranderde). Werkt OTA niet (geen `OTA_HOST`/`OTA_PASSWORD`, bord onbereikbaar), vraag dan de gebruiker om te flashen. De eindtest op de hardware, met een checklist, blijft bij de gebruiker. Voeg bibliotheken toe onder `lib_deps` in `[esp32]`; heeft `lib/` ze ook nodig, dan ook onder `[env:native]`.
+Compileer na elke wijziging met **beide** omgevingen en draai de native tests. Agents mogen nieuwe firmware via OTA naar het **dev-bord** sturen met `appcreator flash --env ota` (host uit `OTA_HOST` in de `.env` in de projectroot), maar alleen na een geslaagde `pio run -e dev`, `pio run -e prod` en `pio test -e native`. Controleer daarna zelf dat de nieuwe versie draait en verbonden is: `firmware`, `online` en `reset_reason` van het apparaat (API `GET /api/v1/devices/<id>` of de tabel `devices`). Raakt de wijziging een onderdeel (sensor, microfoon, GPS, led-ring, …), lees dan ook de echte waarden af: zie "Controleren op het dev-bord". Nooit via USB flashen, nooit `-t erase`, nooit naar een ander apparaat dan `OTA_HOST`, nooit een testbuild met `BOOT_GUARD_SELFTEST_FAIL` zonder dat de gebruiker erom vraagt. Meld elke upload aan de gebruiker (versie en wat er veranderde). Werkt OTA niet (geen `OTA_HOST`/`OTA_PASSWORD`, bord onbereikbaar), vraag dan de gebruiker om te flashen. De eindtest op de hardware, met een checklist, blijft bij de gebruiker. Voeg bibliotheken toe onder `lib_deps` in `[esp32]`; heeft `lib/` ze ook nodig, dan ook onder `[env:native]`.
 
 ### Platformversie
 
 `platformio.ini` zet het platform vast op een versie (`espressif32 @ 7.1.3`, Arduino-framework 2.x). Werk die alleen bewust bij en compileer daarna alles opnieuw. Het officiële platform van PlatformIO levert het Arduino-framework 2.x; versie 3.x zit in de community-fork *pioarduino* (`platform = https://github.com/pioarduino/platform-espressif32/releases/download/<versie>/platform-espressif32.zip`). Daar veranderen API's (o.a. de configuratie van esp-mqtt, die `firmware/src/mqtt_link.cpp` al voor beide ondersteunt). Overstappen is een besluit voor de gebruiker; leg het voor.
+
+## Controleren op het dev-bord
+
+Tests op de laptop vangen geen meetfouten in code die met hardware praat: een proef die de klok van de microfoon afsneed, slaagde voor elke test en meldde op het bord altijd "klok 0". Lees daarom na elke OTA-upload die een onderdeel raakt de echte waarden af, voordat je iets over de hardware concludeert of de gebruiker iets laat controleren.
+
+1. **Versie omhoog.** Verhoog `FIRMWARE_VERSION` in `platformio.ini`, zodat je ziet dat de nieuwe build draait. Wacht tot `GET /api/v1/devices/<id>` die versie geeft met `"online": true`.
+2. **Backend met jouw contract.** De backend die je aanspreekt moet het contract van jouw branch kennen. Start in je worktree een eigen backend op een poort uit 8201–8209. Bij het verbinden geeft die alle apparaten de rechten voor nieuwe topics.
+3. **Diagnose aanzetten.** `POST /api/v1/devices/<id>/commands` met `{"name": "diag", "args": {"component": "<gps|microphone>", "seconds": 20}}`. Een onderdeel zonder diag lees je af via `live` (10 s) of de telemetrie.
+4. **Aflezen** na ~10 s, uit het berichtenlogboek: `GET /api/v1/devices/<id>/messages?kind=diag&limit=5`, en `?kind=log` voor de logregels (met `component`). Controleer:
+   - geen berichten met `"valid": false`;
+   - geen oplopende fouttellers (`read_errors`, `i2s_errors`);
+   - waarden binnen het verwachte bereik (tabel hieronder).
+5. **Vastleggen.** Zet wat je verwachtte en wat je zag in je antwoord of faseverslag, met de belangrijkste waarden.
+6. **Geen diag voor dit onderdeel?** Voeg de waarden die je nodig hebt eerst toe aan `diag` (skill `device-koppeling`), in plaats van te gissen uit logregels.
+
+| Onderdeel | Werkt | Wijst op een probleem |
+| :--- | :--- | :--- |
+| GPS | `i2c_answers` 1, `module_id` 32, `read_errors` 0, `utc` loopt door | `utc` staat stil (module levert niets), `nmea_bytes` 0. Binnen 0 satellieten is normaal |
+| Microfoon | `running` 1, `level_dbfs` tussen −70 en −30, `min` ≠ `max` | Een proef met klokwisselingen > 1000 maar data 0: de microfoon krijgt een klok maar antwoordt niet (voeding, aarde, draad) |
+
+`diag` stopt vanzelf; houd `seconds` laag. Stop na afloop je eigen backend.
 
 ## Modules
 
