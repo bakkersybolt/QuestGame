@@ -1,10 +1,10 @@
 ---
 onderwerp: Firmware
 categorie: onderdeel
-trefwoorden: [firmware, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden, sensor, onderdelen, pinnen, i2c, i2s, keypad, led-ring, speaker, microfoon, sd]
+trefwoorden: [firmware, kop, stem, mode, esp32, esp32-s3, firebeetle, platformio, flashen, usb, nvs, mdns, led, ota, rollback, live, ntp, partitie, opstartreden, sensor, onderdelen, pinnen, i2c, i2s, keypad, led-ring, speaker, microfoon, sd]
 code:
   - firmware/
-bijgewerkt: onderdelen-overzicht
+bijgewerkt: sprint-5-kop-en-stem
 ---
 
 # Firmware
@@ -21,9 +21,9 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `serial_console` | Instellen via USB (`tools/provision_device.py`), `hello` en fabrieksinstellingen |
 | `ble_provisioning` | Instellen via BLE; staat uit tot het ontwerp erom vraagt |
 | `wifi_link` | Wifi, opnieuw verbinden met oplopende pauze |
-| `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden; leest het retained topic `mode` en geeft het in de hoofdlus aan een callback (`main.cpp` logt `mode=<waarde>`) |
+| `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden; leest het retained topic `mode` en geeft het in de hoofdlus aan een callback (`main.cpp` geeft het aan `head` en `voice`) |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
-| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
+| `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`, `play_phrase`) en een ack sturen; `live` tijdens een update krijgt de fout `busy`; `play_phrase` zonder WAV `not_found`, hetzelfde commando-id nog eens alleen de ack |
 | `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |
 | `time_sync` | Klok via NTP (`pool.ntp.org`, Nederlandse tijd) |
 | `ota_link` | Bijwerken via wifi (ArduinoOTA) en de enige plek die mDNS start |
@@ -35,11 +35,14 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `components` | Status per onderdeel; retained op `components` na elke verbinding en na een verandering (hooguit 1× per s) |
 | `sensors` | I2C bus A (1/2): IMU met stappenteller, kompas, SHT41, GPS (alleen satellieten), camera-controle; bus B (43/44): MAX17048. Zoekt ontbrekende onderdelen elke 10 s opnieuw |
 | `inputs` | Duimknop (GPIO 3) en keypad (ladder op ADC 10; staat uit tot `KEYPAD_ENABLED=1` in `platformio.ini`); een druk gaat direct als telemetrie mee (hooguit 4× per s) |
-| `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`: probeert bij het starten beide draadvolgordes en beide kanalen, en elke 30 s opnieuw zolang hij stil is; speaker (I2S1) met testtoon, hooguit 3 s en zacht |
-| `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; uit behalve tijdens een test |
+| `audio` | Microfoon (PDM, I2S0) als geluidsniveau `mic_db`: probeert bij het starten beide draadvolgordes en beide kanalen, en elke 30 s opnieuw zolang hij stil is; speaker (I2S1) met testtoon (hooguit 3 s, zacht), piep en `writeSpeaker` voor de stem (DMA-buffer ± 256 ms); geen nieuwe microfoonproef terwijl de speaker speelt |
+| `led_ring` | SK6812-ring (GPIO 18), hooguit 20 % helderheid; toont de kop, behalve tijdens een test (`test_led_ring`, `test_gps`) |
+| `head` | De kop volgt `mode`: `unlinked` knippert rood (1,1 s), `low_energy` rustig grijs met afwisselend bleek goud, `connected` zacht wit. Bewaard in NVS (sleutel `mode`), zonder waarde `unlinked`. Patroon en "welke zin bij welke wisseling" in `head.h` (native getest) |
+| `voice` | Speelt `/phrases/<sleutel>.wav` uit LittleFS in stukjes af; bij opstart in `unlinked` en bij een echte wisseling van `mode`. Zie [Stem](stem.md) |
 | `gps_test` | Satelliettest voor buiten (`test_gps`, 1–60 min, ook zonder wifi): led 1 rood, een groene led per satelliet (hooguit 7, 40 % helderheid), knippert rood zonder GPS; stopt na de tijd of met de duimknop. Geen camera-controle tijdens de test (de klok stoort de GPS). Uitslag in `detail` van `gps`; patroon en tekst in `lib/gps_test` (native getest) |
 | `storage` | microSD (SPI): alleen of er een kaart is; zonder kaart elke 30 s opnieuw |
 | `lib/contract`, `lib/provisioning`, `lib/inputs`, `lib/gps_test` | Berichten, instellen en het keypad lezen, zonder Arduino-code (native getest) |
+| `lib/wav` | Controleert de WAV-header (mono 16 kHz 16 bit) en maakt stereo met volume; native getest in `test/test_wav` |
 | `lib/nmea` | Haalt breedte, lengte, hoogte, snelheid en koers uit de NMEA-zinnen en gooit onbekende zinnen weg (privacy); native getest in `test/test_nmea` |
 
 ## Bouwen en flashen
@@ -49,6 +52,7 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | Compileren | `cd firmware && pio run` (standaard `dev`; `-e prod` voor productie) |
 | Flashen via USB | `appcreator flash` in de projectroot (`--env prod`, `--port /dev/cu.usbmodem…`) |
 | Bijwerken via wifi | `cd firmware && pio run -e ota -t upload` of `appcreator flash --env ota` |
+| Zinnen (WAV's) via wifi | `cd firmware && pio run -e ota -t uploadfs` (via USB: `-e dev`); wist alleen LittleFS |
 | Tests op de laptop | `cd firmware && pio test -e native` |
 | Instellen | `backend/.venv/bin/python tools/provision_device.py --name "<naam>"` |
 
@@ -74,3 +78,4 @@ Elk onderdeel meldt `ok`, `missing`, `error`, `unchecked` of `disabled` (uitgeze
 ## Zie ook
 
 - [Koppeling met de hardware](koppeling.md)
+- [Stem van de communicator](stem.md)
