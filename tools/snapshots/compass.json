@@ -1,0 +1,157 @@
+{
+  "description": "Sprint 5b, kaart Kompas: GET /devices/{id}, PUT /devices/{id}/compass, POST en DELETE /player/test-quest, met foutgevallen. Vergelijk met frontend/src/test/fixtures/compass.ts. Setup: speelveld met een eigen plek, een apparaat (broker nodig), een code en de speler die inlogt (koppelt). Teardown ruimt het op; de veelhoek blijft staan.",
+  "vars": {
+    "device": "snapshot-compass",
+    "code": "4826",
+    "missing_place_id": 999999
+  },
+  "setup": [
+    {
+      "name": "play-area",
+      "method": "PUT",
+      "path": "play-area",
+      "body": {
+        "boundary": {
+          "type": "Polygon",
+          "coordinates": [[[5.863, 52.9846], [5.864, 52.9846], [5.864, 52.9854], [5.863, 52.9854], [5.863, 52.9846]]]
+        }
+      },
+      "expect": 200
+    },
+    {
+      "name": "place",
+      "method": "POST",
+      "path": "play-area/places",
+      "body": { "name": "Snapshot-vijver", "lat": 52.985, "lon": 5.8636, "kind": "water" },
+      "expect": 201,
+      "save": { "place_id": "id" }
+    },
+    { "name": "remove-old-device", "method": "DELETE", "path": "devices/{device}", "expect": [204, 404] },
+    {
+      "name": "device",
+      "method": "POST",
+      "path": "devices",
+      "body": { "name": "Snapshot-kompas", "device_id": "{device}" },
+      "expect": 201
+    },
+    {
+      "name": "login-code",
+      "method": "PUT",
+      "path": "devices/{device}/login-code",
+      "body": { "login_code": "{code}" },
+      "expect": 200
+    },
+    {
+      "name": "player-login",
+      "method": "POST",
+      "path": "auth/player-login",
+      "role": "player",
+      "body": { "device_id": "{device}", "code": "{code}" },
+      "expect": 204
+    }
+  ],
+  "requests": [
+    {
+      "name": "compass-north",
+      "method": "PUT",
+      "path": "devices/{device}/compass",
+      "body": { "mode": "north" },
+      "expect": 200,
+      "fixture": "deviceCompassNorth"
+    },
+    {
+      "name": "compass-off",
+      "method": "PUT",
+      "path": "devices/{device}/compass",
+      "body": { "mode": "off" },
+      "expect": 200,
+      "fixture": "deviceCompassOff"
+    },
+    {
+      "name": "compass-quest",
+      "method": "PUT",
+      "path": "devices/{device}/compass",
+      "body": { "mode": "quest" },
+      "expect": 200,
+      "fixture": "deviceCompassQuest"
+    },
+    {
+      "name": "test-quest",
+      "method": "POST",
+      "path": "player/test-quest",
+      "body": { "place_id": "{place_id}", "radius_m": 10 },
+      "expect": 201,
+      "fixture": "testQuestRead"
+    },
+    {
+      "name": "device-with-target",
+      "method": "GET",
+      "path": "devices/{device}",
+      "expect": 200,
+      "fixture": "deviceCompassQuest"
+    },
+    {
+      "name": "test-quest-place-gone",
+      "method": "POST",
+      "path": "player/test-quest",
+      "body": { "place_id": "{missing_place_id}", "radius_m": 10 },
+      "expect": 404,
+      "fixture": "testQuestPlaceGone"
+    },
+    {
+      "name": "test-quest-radius-too-big",
+      "method": "POST",
+      "path": "player/test-quest",
+      "body": { "place_id": "{place_id}", "radius_m": 31 },
+      "expect": 422
+    },
+    {
+      "name": "test-quest-as-player",
+      "method": "POST",
+      "path": "player/test-quest",
+      "role": "player",
+      "body": { "place_id": "{place_id}" },
+      "expect": 403
+    },
+    {
+      "name": "compass-invalid-mode",
+      "method": "PUT",
+      "path": "devices/{device}/compass",
+      "body": { "mode": "target" },
+      "expect": 422
+    },
+    {
+      "name": "compass-as-player",
+      "method": "PUT",
+      "path": "devices/{device}/compass",
+      "role": "player",
+      "body": { "mode": "off" },
+      "expect": 403
+    },
+    { "name": "compass-unknown-device", "method": "PUT", "path": "devices/no-such-device/compass", "body": { "mode": "off" }, "expect": 404 },
+    { "name": "stop-test-quest", "method": "DELETE", "path": "player/test-quest", "expect": 204 },
+    { "name": "stop-test-quest-again", "method": "DELETE", "path": "player/test-quest", "expect": 204 },
+    { "name": "unlink", "method": "POST", "path": "devices/{device}/unlink", "expect": 204 },
+    {
+      "name": "device-unlinked",
+      "method": "GET",
+      "path": "devices/{device}",
+      "expect": 200,
+      "fixture": "deviceCompassUnlinked"
+    },
+    {
+      "name": "test-quest-no-device",
+      "method": "POST",
+      "path": "player/test-quest",
+      "body": { "place_id": "{place_id}", "radius_m": 10 },
+      "expect": 409,
+      "fixture": "testQuestNoDevice"
+    }
+  ],
+  "teardown": [
+    { "name": "stop-test-quest", "method": "DELETE", "path": "player/test-quest" },
+    { "name": "reset-onboarding", "method": "POST", "path": "player/reset-onboarding" },
+    { "name": "remove-device", "method": "DELETE", "path": "devices/{device}" },
+    { "name": "remove-place", "method": "DELETE", "path": "play-area/places/{place_id}" }
+  ]
+}

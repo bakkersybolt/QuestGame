@@ -1,7 +1,7 @@
 ---
 onderwerp: Testen
 categorie: testen
-trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest, e2e, playwright, simulator, broker, flows, E2E_FRONTEND_ONLY, player_client, rollen, make_phrases, compass, compass_axes, test_compass]
+trefwoorden: [testen, tests, pytest, vitest, lint, ruff, controles, documentatiecontrole, pre-commit, mock_http, offline, fixtures, client, anon_client, open_client, design-guard, flowtest, e2e, playwright, simulator, broker, flows, E2E_FRONTEND_ONLY, player_client, rollen, make_phrases, compass, compass_axes, test_compass, api_snapshot, fixturecontrole, integratiefase]
 code:
   - backend/tests/
   - frontend/src/**/__tests__/
@@ -26,7 +26,8 @@ Hoe je tests schrijft staat in de skill `test-engineer`. Hier: wat er is en hoe 
 | Contract firmware ↔ backend | `cd backend && .venv/bin/pytest tests/test_contract.py` |
 | Firmware compileren | `cd firmware && pio run -e dev && pio run -e prod` |
 | Firmware-logica op de laptop | `cd firmware && pio test -e native` (o.a. `test_compass`: koers, kantelen, filter, uitlijnen, ringpatronen) |
-| Tools | `backend/.venv/bin/ruff check tools && backend/.venv/bin/ruff format --check tools`; de simulator, `provision_device.py`, `make_phrases.py` (met een nep-engine), `watch_device.py` en `compass_axes.py` worden getest in `backend/tests/test_simulator.py`, `test_provision_device.py`, `test_make_phrases.py`, `test_watch_device.py` en `test_compass_axes.py` |
+| Fixtures tegen de echte API | `backend/.venv/bin/python tools/api_snapshot.py tools/snapshots/<scenario>.json --base-url <testbackend>/api/v1 --compare frontend/src/test/fixtures/<bestand>.ts`: in de integratiefase van een sprint. Draait een scenario tegen een testbackend (eigen database, broker aan) en meldt per fixture welke sleutels of types afwijken; exitcode 1 bij een verschil. Zie `tools/README.md` |
+| Tools | `backend/.venv/bin/ruff check tools && backend/.venv/bin/ruff format --check tools`; de simulator, `provision_device.py`, `make_phrases.py` (met een nep-engine), `watch_device.py`, `compass_axes.py` en `api_snapshot.py` worden getest in `backend/tests/test_simulator.py`, `test_provision_device.py`, `test_make_phrases.py`, `test_watch_device.py`, `test_compass_axes.py` en `test_api_snapshot.py` (scenario in-process, nep-broker) |
 
 ## Backend-fixtures
 
