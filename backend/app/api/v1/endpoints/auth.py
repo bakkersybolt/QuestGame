@@ -3,19 +3,24 @@ the session cookie with its role."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 
-from app.api.deps import not_built, session_from_cookie
+from app.api.deps import DbSession, session_from_cookie
 from app.core.config import settings
 from app.core.security import (
     SESSION_COOKIE,
     SESSION_MAX_AGE_S,
+    Role,
     check_password,
     login_throttle,
     make_session_token,
 )
+from app.iot.service import IotService, get_iot, publish_mode
 from app.schemas.auth import AuthStatus, LoginRequest
 from app.schemas.player import PlayerLoginRequest
+from app.services.console_events import notify_console
+from app.services.player import TooManyCodes, UnknownCommunicator, WrongCode
+from app.services.player import player_login as check_player_login
 
 router = APIRouter()
 
@@ -30,6 +35,18 @@ TOO_MANY_CODES = "Wacht even en probeer het opnieuw"
 def _secure() -> bool:
     """`Secure` everywhere except in development over plain http."""
     return not settings.DEBUG
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=SESSION_MAX_AGE_S,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_secure(),
+    )
 
 
 @router.post(
@@ -50,15 +67,7 @@ async def login(payload: LoginRequest, response: Response) -> None:
     if not check_password(payload.password, settings.APP_PASSWORD):
         login_throttle.record_failure()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_PASSWORD)
-    response.set_cookie(
-        SESSION_COOKIE,
-        make_session_token(settings.APP_PASSWORD),
-        max_age=SESSION_MAX_AGE_S,
-        path="/",
-        httponly=True,
-        samesite="lax",
-        secure=_secure(),
-    )
+    _set_session_cookie(response, make_session_token(settings.APP_PASSWORD))
 
 
 @router.post(
@@ -70,13 +79,32 @@ async def login(payload: LoginRequest, response: Response) -> None:
         404: {"description": UNKNOWN_COMMUNICATOR},
         422: {"description": "De code is niet precies 4 cijfers"},
         429: {"description": f"{TOO_MANY_CODES} (10 foute codes per minuut per communicator)"},
-        501: {"description": "Nog niet gebouwd (sprint 5, track A)"},
     },
 )
-async def player_login(payload: PlayerLoginRequest, response: Response) -> None:
+async def player_login(
+    payload: PlayerLoginRequest,
+    response: Response,
+    db: DbSession,
+    iot: Annotated[IotService, Depends(get_iot)],
+) -> None:
     """Checks the code of the communicator and sets a player cookie (30 days). The first successful login
-    links the communicator to the player (stroom D, step 3); a second login only gives a new cookie."""
-    raise not_built()
+    links the communicator to the player (stroom D, step 3); a second login only gives a new cookie.
+
+    Also with login off (local development): the cookie makes you the player, logging out the admin again.
+    """
+    try:
+        login = await check_player_login(db, payload.device_id, payload.code)
+    except UnknownCommunicator as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, UNKNOWN_COMMUNICATOR) from error
+    except TooManyCodes as error:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY_CODES) from error
+    except WrongCode as error:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_CODE) from error
+    if login.linked:
+        # The communicator speaks itself when its mode changes: no play_phrase from here
+        await publish_mode(iot.broker, login.device)
+        await notify_console(login.player.id)
+    _set_session_cookie(response, make_session_token(settings.APP_PASSWORD, Role.PLAYER, login.player.id))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Uitloggen")

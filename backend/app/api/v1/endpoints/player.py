@@ -1,43 +1,65 @@
 """The one player (`/player`): name and age, and starting the onboarding over (admin and tests, also e2e).
 
-Stubs from the sprint 5 foundation (501); track A builds them. Who may: the player and the admin (`PlayerId`).
+Who may: the player and the admin (`PlayerId`).
 """
 
-from fastapi import APIRouter, status
+from typing import Annotated
 
-from app.api.deps import DbSession, PlayerId, not_built
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.api.deps import LOGIN_AGAIN, DbSession, PlayerId
+from app.iot.service import IotService, get_iot, publish_mode
+from app.models.player import Player
 from app.schemas.player import PlayerRead, PlayerUpdate
+from app.services import onboarding
+from app.services.console_events import notify_console
+from app.services.player import load_player, replace_name_and_age
 
 router = APIRouter()
 
-NOT_BUILT_A = {501: {"description": "Nog niet gebouwd (sprint 5, track A)"}}
 INVALID_PLAYER = "Naam leeg of langer dan 50 tekens, of leeftijd buiten 6-14"
+GONE = {401: {"description": f"{LOGIN_AGAIN} (geen cookie, of de speler van het cookie bestaat niet meer)"}}
+
+Iot = Annotated[IotService, Depends(get_iot)]
 
 
-@router.get("", response_model=PlayerRead, summary="De speler", responses=NOT_BUILT_A)
-async def get_player(player_id: PlayerId, db: DbSession) -> PlayerRead:
+async def _player(db: DbSession, player_id: int) -> Player:
+    """The player of the cookie; a cookie of a player that no longer exists is no login (401)."""
+    player = await load_player(db, player_id)
+    if player is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, LOGIN_AGAIN)
+    return player
+
+
+@router.get("", response_model=PlayerRead, summary="De speler", responses=GONE)
+async def get_player(player_id: PlayerId, db: DbSession) -> Player:
     """The player of the cookie (the admin: the one player), with energy and buddy."""
-    raise not_built()
+    return await _player(db, player_id)
 
 
 @router.put(
     "",
     response_model=PlayerRead,
     summary="Naam en leeftijd wijzigen",
-    responses={422: {"description": INVALID_PLAYER}, **NOT_BUILT_A},
+    responses={422: {"description": INVALID_PLAYER}, **GONE},
 )
-async def update_player(payload: PlayerUpdate, player_id: PlayerId, db: DbSession) -> PlayerRead:
+async def update_player(payload: PlayerUpdate, player_id: PlayerId, db: DbSession) -> Player:
     """Replaces name and age (age may be null)."""
-    raise not_built()
+    player = await replace_name_and_age(db, await _player(db, player_id), payload)
+    await notify_console(player.id)
+    return player
 
 
 @router.post(
     "/reset-onboarding",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Onboarding opnieuw starten",
-    responses=NOT_BUILT_A,
+    responses=GONE,
 )
-async def reset_onboarding(player_id: PlayerId, db: DbSession) -> None:
+async def reset_onboarding(player_id: PlayerId, db: DbSession, iot: Iot) -> None:
     """Back to the start: guardians, meters, messages and quests gone, energy 5, not onboarded; the
     communicator is unlinked and its mode becomes `unlinked` (retained). The code stays."""
-    raise not_built()
+    player = await _player(db, player_id)
+    for device in await onboarding.reset_onboarding(db, player):
+        await publish_mode(iot.broker, device)
+    await notify_console(player.id)

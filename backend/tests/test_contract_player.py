@@ -1,9 +1,10 @@
-"""Contract of /api/v1/player (owner: track A): who may, validation, the OpenAPI contract. The foundation
-expects 501; track A replaces the 501 tests with the success cases (200, 200, 204)."""
+"""Contract of /api/v1/player (owner: track A): who may, the success cases, validation, the OpenAPI contract.
+What the reset does is in test_onboarding.py."""
 
 import pytest
 
 from app.main import app
+from tests.conftest import player_cookie
 
 API = "/api/v1/player"
 
@@ -15,14 +16,30 @@ ENDPOINTS = [
 IDS = [f"{method} {path.removeprefix(API) or '/'}" for method, path, _ in ENDPOINTS]
 
 
-@pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS, ids=IDS)
-async def test_stub_answers_501_for_the_player(player_client, method, path, body):
-    assert (await player_client.request(method, path, json=body)).status_code == 501
+WITH_STATUS = [(*endpoint, status) for endpoint, status in zip(ENDPOINTS, [200, 200, 204], strict=True)]
+PLAYER_FIELDS = {"id", "name", "age", "comm_energy", "buddy_element", "onboarded_at"}
+
+
+@pytest.mark.parametrize(("method", "path", "body", "expected"), WITH_STATUS, ids=IDS)
+async def test_the_player_may(player_client, method, path, body, expected):
+    response = await player_client.request(method, path, json=body)
+    assert response.status_code == expected, response.text
+    if expected == 200:
+        assert set(response.json()) == PLAYER_FIELDS
+        assert response.json()["id"] == player_client.player_id
+
+
+@pytest.mark.parametrize(("method", "path", "body", "expected"), WITH_STATUS, ids=IDS)
+async def test_the_admin_may(client, method, path, body, expected):
+    assert (await client.request(method, path, json=body)).status_code == expected
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS, ids=IDS)
-async def test_stub_answers_501_for_the_admin(client, method, path, body):
-    assert (await client.request(method, path, json=body)).status_code == 501
+async def test_cookie_of_a_player_that_is_gone_is_401(anon_client, method, path, body):
+    anon_client.cookies.set("questgame_session", player_cookie(999))
+    response = await anon_client.request(method, path, json=body)
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Log opnieuw in"
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ENDPOINTS, ids=IDS)
@@ -52,3 +69,4 @@ def test_openapi_documents_the_error_codes():
     paths = app.openapi()["paths"]
     assert "422" in paths[API]["put"]["responses"]
     assert "204" in paths[f"{API}/reset-onboarding"]["post"]["responses"]
+    assert "501" not in paths[API]["get"]["responses"]

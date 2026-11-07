@@ -8,13 +8,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, not_built, websocket_admin
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, websocket_admin
 from app.core.config import settings
 from app.iot import contract, dynsec
 from app.iot.broker import BrokerUnavailable, DynsecError
 from app.iot.handlers import utcnow
-from app.iot.service import IotService, get_iot
+from app.iot.service import IotService, get_iot, publish_mode
 from app.models.device import Command, Device, Telemetry
 from app.schemas.device import (
     CommandCreate,
@@ -27,6 +28,8 @@ from app.schemas.device import (
     MessageRead,
     TelemetryRead,
 )
+from app.services import onboarding
+from app.services.console_events import notify_console
 
 router = APIRouter()
 # The contract for the frontend (which commands exist and their arguments), under /api/v1/contract
@@ -151,7 +154,6 @@ async def delete_device(device_id: str, db: DbSession, iot: Iot):
 
 
 CODE_IN_USE = "Deze code is al in gebruik"
-NOT_BUILT_A = {501: {"description": "Nog niet gebouwd (sprint 5, track A)"}}
 
 
 @router.put(
@@ -162,23 +164,44 @@ NOT_BUILT_A = {501: {"description": "Nog niet gebouwd (sprint 5, track A)"}}
         404: {"description": "Apparaat niet gevonden"},
         409: {"description": f"{CODE_IN_USE} (bij een ander apparaat)"},
         422: {"description": "Niet precies 4 cijfers"},
-        **NOT_BUILT_A,
     },
 )
-async def set_login_code(device_id: str, payload: LoginCodeUpdate, db: DbSession) -> DeviceRead:
-    """`{"login_code": "3751"}` sets the code (unique over devices); `null` clears it."""
-    raise not_built()
+async def set_login_code(device_id: str, payload: LoginCodeUpdate, db: DbSession) -> Device:
+    """`{"login_code": "3751"}` sets the code (unique over devices); `null` clears it. The link with the
+    player stays: a new code only matters for the next login."""
+    device = await _get_device(db, device_id)
+    code = payload.login_code
+    if code is not None and await db.scalar(
+        select(Device.id).where(Device.login_code == code, Device.id != device.id)
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, CODE_IN_USE)
+    device.login_code = code
+    try:
+        await db.commit()
+    except IntegrityError as error:  # another request took the code in the meantime
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, CODE_IN_USE) from error
+    await db.refresh(device)
+    return device
 
 
 @router.post(
     "/{device_id}/unlink",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Koppeling met de speler losmaken",
-    responses={404: {"description": "Apparaat niet gevonden"}, **NOT_BUILT_A},
+    responses={404: {"description": "Apparaat niet gevonden"}},
 )
 async def unlink_device(device_id: str, db: DbSession, iot: Iot) -> None:
-    """Unlinks the communicator; its mode becomes `unlinked` (retained). Not linked: 204 as well."""
-    raise not_built()
+    """Unlinks the communicator; its mode becomes `unlinked` (retained). Not linked: 204 as well.
+
+    The data of the player (guardians, energy, ...) stay; to start over use POST /player/reset-onboarding.
+    """
+    device = await _get_device(db, device_id)
+    player_id = device.player_id
+    if await onboarding.unlink_device(db, device):
+        await publish_mode(iot.broker, device)
+    if player_id is not None:
+        await notify_console(player_id)
 
 
 @router.post("/{device_id}/credentials", response_model=DeviceCredentials, summary="Nieuw wachtwoord")
