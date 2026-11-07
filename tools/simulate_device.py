@@ -136,6 +136,8 @@ class Simulator:
         self.steps = 0
         self.live: asyncio.Task[None] | None = None
         self.diag: dict[str, asyncio.Task[None]] = {}
+        # The last mode from the retained topic `mode` (None until the first one arrives)
+        self.mode: str | None = None
 
     def topic(self, kind: str) -> str:
         return contract.topic(self.device_id, kind)
@@ -158,6 +160,7 @@ class Simulator:
             self.topic(contract.KIND_COMPONENTS), payload(components=COMPONENTS), 1, retain=True
         )
         await client.subscribe(self.topic(contract.KIND_CMD), qos=contract.CMD_QOS)
+        await client.subscribe(self.topic(contract.KIND_MODE), qos=contract.MODE_QOS)
         await self.log(client, "info", f"Simulator '{self.device_id}' verbonden")
         telemetry = asyncio.create_task(self.telemetry_loop(client))
         try:
@@ -252,7 +255,23 @@ class Simulator:
 
     async def command_loop(self, client: aiomqtt.Client) -> None:
         async for message in client.messages:
-            await self.handle_command(client, bytes(message.payload))
+            raw = bytes(message.payload) if isinstance(message.payload, bytes | bytearray) else b""
+            if message.topic.value == self.topic(contract.KIND_MODE):
+                await self.handle_mode(client, raw)
+            else:
+                await self.handle_command(client, raw)
+
+    async def handle_mode(self, client: aiomqtt.Client, raw: bytes) -> None:
+        """Like the firmware: logs `mode=<value>` for every valid mode (also the same one again)."""
+        if not raw:
+            return  # an empty retained message clears the topic: nothing to do
+        try:
+            message = contract.Mode.model_validate_json(raw)
+        except ValueError:
+            await self.log(client, "warn", "Ongeldige mode genegeerd")
+            return
+        self.mode = message.mode
+        await self.log(client, "info", f"mode={message.mode}")
 
     async def handle_command(self, client: aiomqtt.Client, raw: bytes) -> None:
         try:
@@ -289,6 +308,9 @@ class Simulator:
                     await self.log(client, "info", text, "gps")
                 elif command.name == contract.CMD_DIAG:
                     diag_args = args
+                elif command.name == contract.CMD_PLAY_PHRASE:
+                    # Like the firmware: no voice yet, answered as a missing file
+                    ok, error = False, contract.ERROR_NOT_FOUND
         if not ok:
             await self.log(client, "warn", f"Commando '{command.name}' geweigerd: {error}")
         # The ack goes out at once (a ping is only this ack); live starts right after it

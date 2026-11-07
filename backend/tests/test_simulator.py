@@ -102,3 +102,25 @@ async def test_simulator_starts_and_stops_diag():
     assert simulator.diag == {}
     logs = [json.loads(p) for t, p, *_ in client.published if t.endswith("/log")]
     assert any(log.get("component") == "gps" and "gestopt" in log["msg"] for log in logs)
+
+
+async def test_simulator_logs_every_valid_mode():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    await simulator.handle_mode(client, b'{"v":1,"mode":"low_energy"}')
+    await simulator.handle_mode(client, b'{"v":1,"mode":"sleeping"}')
+    await simulator.handle_mode(client, b"")  # a cleared retained topic
+    logs = [json.loads(p)["msg"] for t, p, *_ in client.published if t == "devices/sim-x/log"]
+    assert logs == ["mode=low_energy", "Ongeldige mode genegeerd"]
+    assert simulator.mode == "low_energy"
+
+
+async def test_simulator_answers_play_phrase_like_the_firmware():
+    client = FakeClient("localhost", 1885)
+    simulator = simulate_device.Simulator("sim-x", 1.0)
+    cases = (("connected_low_energy", contract.ERROR_NOT_FOUND), ("hallo", contract.ERROR_INVALID_ARGS))
+    for phrase, error in cases:
+        raw = json.dumps({"v": 1, "id": phrase, "name": "play_phrase", "args": {"phrase": phrase}}).encode()
+        await simulator.handle_command(client, raw)
+        ack = json.loads(next(p for t, p, *_ in reversed(client.published) if t.endswith("/ack")))
+        assert (ack["ok"], ack["error"]) == (False, error)
