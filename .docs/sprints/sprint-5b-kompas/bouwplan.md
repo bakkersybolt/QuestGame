@@ -185,6 +185,10 @@ communicator schuin houdt.
   naar het doel), alleen in stand `target` met een GPS-fix; in de telemetrie en de live-stream.
 - **Firmware:** versie **0.6.0**, eigendom van track C.
 - **Wie mag:** alle nieuwe endpoints alleen de beheerder (403 voor de speler).
+- **Ring uitlijnen (besloten na fase 3, 2026-11-07):** het kompasbordje zit verticaal in de koker; de led-ring ligt
+  haaks op de koker. De naald rekent daarom niet meer met de koers van +x van een plat bordje, maar met het vlak van
+  de ring. Uitlijnen via de app (fase 3b) vervangt `RING_LED0_DEG`; `RING_CLOCKWISE` blijft een constante. Geen led
+  hoeft op een vaste plek te zitten.
 
 ## Fase 1 – Fundament (sequentieel)
 
@@ -471,10 +475,10 @@ testen.
 2. #9, kaart **Kompas**: stand **"Noorden"**. Druk op **"Kompas kalibreren"** en draai de communicator 20 tellen in
    rondjes en achtjes; de ring vult zich. Daarna onder Onderdelen bij Kompas "gekalibreerd". Staat er "Kalibratie
    verworpen", probeer het opnieuw, verder van metaal.
-3. Oriëntatie: leg de communicator met de kop omhoog naast het kompas van een telefoon. Meld welke led ijsblauw oplicht
-   (vaak verdeeld over twee leds) en of het licht de goede kant op meedraait als je draait. De leider past
-   `RING_LED0_DEG`/`RING_CLOCKWISE` (zo nodig `MAG_SIGN_X/Y/Z`) in `firmware/src/pins.h` aan en zet de firmware via
-   OTA opnieuw op het bord.
+3. **Ring uitlijnen** (herzien na fase 3b): druk op "Ring uitlijnen", houd de communicator rechtop en draai tot de
+   brandende led naar het noorden wijst (kompas van de telefoon), druk op "Vastleggen". Daarna in stand "Noorden":
+   draai de communicator; het ijsblauwe licht moet op het noorden blijven. Draait het de verkeerde kant op, dan zet de
+   leider `RING_CLOCKWISE` om en de firmware via OTA opnieuw op het bord.
 4. Schuin houden (± 20°): het licht blijft ongeveer op het noorden.
 5. Buiten (communicator gekoppeld aan de speler): stand **"Doel van de opdracht"**, testopdracht naar een plek ≥ 30 m
    verderop (een open opdracht zoals de onboarding wordt afgebroken; "Onboarding opnieuw starten" maakt hem weer aan).
@@ -517,3 +521,35 @@ testen.
 - Hardwarestop door de gebruiker; daarna oriëntatieconstanten in `pins.h` en OTA.
 - Kleine ongelijkheid: de firmware logt `Kompas: north`/`off`, de simulator `kompas: noorden`/`uit`.
 - Controles groen op `5fb367e`: pytest 883, ruff, lint, `vue-tsc --build --force`, build, vitest 591, e2e 25/25.
+
+## Fase 3b – Ring uitlijnen (sequentieel, toegevoegd na fase 3)
+
+**Doel**: de naald werkt bij elke montage van het kompasbordje: de beheerder lijnt de ring één keer uit via #9, de
+firmware rekent het noorden om naar het vlak van de ring.
+
+- **Contract** (skill `device-koppeling`): commando `align_ring` met `step` (string: `start`, `confirm`, `cancel`).
+  - `start`: de ring laat led 0 branden (uitlijnmarkering) tot `confirm`/`cancel` of 120 s (dan vanzelf `cancel`).
+  - `confirm`: gemiddelde van versnelling en (gekalibreerd) magneetveld over ~1 s; "omhoog" (de as van de koker) =
+    richting van de zwaartekracht tegengesteld; referentie led 0 = het noorden geprojecteerd op het vlak loodrecht op die
+    as. Bewaard in NVS (sleutel `ring_align`). Logregel "Ring uitgelijnd".
+  - Fouten met bestaande codes: `confirm`/`cancel` zonder `start` → `invalid_args`; kompas weg → `sensor_unavailable`.
+  - Onderdeel `compass`, `detail`: "niet gekalibreerd" / "gekalibreerd, niet uitgelijnd" / "gekalibreerd en
+    uitgelijnd" (of "uitgelijnd, niet gekalibreerd").
+- **Firmware** (versie **0.6.1**): `lib/compass` rekent de naald als hoek rond de opgeslagen as, van led 0 naar het
+  geprojecteerde noorden, met `RING_CLOCKWISE`. Zonder uitlijning: het oude gedrag (bordje plat, z omhoog,
+  `RING_LED0_DEG`). Staat de koker meer dan ~50° uit de opgeslagen "omhoog", dan het zwakke rondlopende licht (geen
+  betrouwbare richting). `heading_deg` = de richting waar led 0 naar wijst. Peiling naar het doel gaat via dezelfde
+  hoek. Uitlijnen staat op de ring gelijk met kalibreren (tests > kalibreren/uitlijnen > `unlinked` > kompas > kop).
+  Native tests: verticaal gemonteerd bordje (as langs +x, +y en −z), kantelen 20° rond de as verandert de naald < 3°,
+  uitlijnen en daarna 90° draaien → naald 2 leds verder, de richting van draaien klopt met `RING_CLOCKWISE`.
+- **Backend:** `CalibrateCompassArgs`-achtig model voor `align_ring` in `backend/app/iot/contract.py`; commando via de
+  bestaande commandoroute.
+- **Simulator:** antwoordt op `align_ring` (ack, logregels "Uitlijnen gestart"/"Ring uitgelijnd"/"Uitlijnen
+  geannuleerd").
+- **Frontend:** kaart Kompas, knop "Ring uitlijnen" → `start`; daarna de uitleg "Houd de communicator rechtop en draai
+  tot de brandende led naar het noorden wijst (kompas van je telefoon). Druk dan op Vastleggen." met "Vastleggen"
+  (`confirm`) en "Annuleren" (`cancel`). Hint: eerst kalibreren. Hulpartikel `apparaten/kompas.md` bijwerken.
+- **Tests:** contract (backend + firmware), simulator, kaartspec, en een e2e-stap in `compass.spec.ts` (uitlijnen →
+  simulator logt).
+- **OTA** naar het dev-bord met 0.6.1 en controleren met `watch_device.py` (align_ring start/confirm/cancel).
+- Ontwerp `03-hardware-en-koppeling.md` (commando, ring-voorrang) bijwerken.
