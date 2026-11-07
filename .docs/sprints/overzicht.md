@@ -132,7 +132,7 @@ Herzien op 2026-11-07 na het onboardingbesluit (`.docs/game-design/brainstorm/on
   - Berichten: geen
   - Firmware: geen
 
-## [ ] Sprint 5b: [`sprint-5b-kompas`](sprint-5b-kompas/bouwplan.md) (tussensprint)
+## [x] Sprint 5b: [`sprint-5b-kompas`](sprint-5b-kompas/bouwplan.md) (tussensprint)
 
 Tussensprint (2026-11-07): de led-ring als kompasnaald. Een eerste antwoord op de open vraag `kompas-op-communicator.md`.
 

@@ -108,13 +108,13 @@ opdracht), kalibreert het kompas, lijnt de ring uit en geeft een testopdracht "G
 1. **Bouwplan-template en mode 1 scherper:** foutcodetabel alleen in termen van `messages`/generieke tekst; per
    publicatie- of bijwerkmoment het bestand; servicefuncties (`services/*.ts`) in fundament of frontendtrack; bij
    sensoren die van de ligging afhangen vragen hoe ze zijn ingebouwd (`.docs/hardware/`); woordgrens hulpartikelen
-   (250) in de werkafspraken; contractwerk "met de hand". *Waarom:* fase 1-, 2- en 3b-incidenten. *Effect:* gaten vallen
+   (250) in de werkafspraken; contractwerk "met de hand". *Waarom:* fase 1-, 2- en 3b-incidenten. *Effect:* gaten vallen — **Status:** doorgevoerd (`7358c8f`)
    in fase 1 op.
 2. **Hardware testbaar vanaf het fundament:** `watch_device.py` kan elk nieuw retained topic publiceren; nieuwe sensoren
    krijgen ruwe diagnosewaarden in de live-stream; een echte opname (`--save`) wordt fixture voor een replaytest;
    meetinstructies voor de gebruiker als één handeling of stopwatchtabel. *Waarom:* track C kon niet testen, de
-   asfout werd pas bij de gebruiker zichtbaar. *Effect:* hardwarefouten vóór de hardwarestop.
-3. **Typecheck zonder cache:** `vue-tsc --build --force` in `npm run lint`. *Waarom:* fase 1. *Effect:* geen gemiste
+   asfout werd pas bij de gebruiker zichtbaar. *Effect:* hardwarefouten vóór de hardwarestop. — **Status:** doorgevoerd (`7358c8f`)
+3. **Typecheck zonder cache:** `vue-tsc --build --force` in `npm run lint`. *Waarom:* fase 1. *Effect:* geen gemiste — **Status:** doorgevoerd (`7358c8f`)
    typefouten.
 4. **`tools/api_snapshot.py`:** antwoorden van nieuwe endpoints dumpen tegen een testbackend voor de fixturecontrole.
-   *Waarom:* fase 3 deed het met een los script. *Effect:* herhaalbare integratie.
+   *Waarom:* fase 3 deed het met een los script. *Effect:* herhaalbare integratie. — **Status:** doorgevoerd (`daf5f6a`, `aa70be9`, verwijzing in de skill `sprint-plan`)
