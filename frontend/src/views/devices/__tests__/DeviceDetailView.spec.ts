@@ -384,6 +384,24 @@ describe('DeviceDetailView', () => {
     wrapper.unmount()
   })
 
+  it('sends align_ring start and confirm through the command route', async () => {
+    mockGets()
+    const sent = (step: string) => ({
+      data: { id: `a-${step}`, name: 'align_ring', args: { step }, status: 'sent', error: null, created_at: now() },
+    })
+    api.post.mockResolvedValueOnce(sent('start')).mockResolvedValueOnce(sent('confirm'))
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+    await settle()
+    await wrapper.get('[data-testid=compass-align-confirm]').trigger('click')
+    await settle()
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/commands', { name: 'align_ring', args: { step: 'start' } })
+    expect(api.post).toHaveBeenCalledWith('/devices/kas/commands', { name: 'align_ring', args: { step: 'confirm' } })
+    expect(wrapper.get('[data-testid=command-status-a-confirm]').text()).toBe('Verstuurd')
+    wrapper.unmount()
+  })
+
   it('disables the Live buttons while the device is offline', async () => {
     DEVICE = makeDevice({ device_id: 'kas', online: false })
     mockGets()

@@ -172,6 +172,19 @@ test('calibrating sends calibrate_compass for 20 s', async ({ page }) => {
   await expect(page.getByTestId('logs')).toContainText('Kalibratie gestart')
 })
 
+test('aligning the ring: start, then Vastleggen; the simulator logs both', async ({ page }) => {
+  await openCard(page)
+  let mark = outputMark()
+  await page.getByTestId('compass-align-start').click()
+  await expect(page.getByTestId('compass-align-instruction')).toContainText('Druk dan op Vastleggen.')
+  await simulatorSays('Uitlijnen gestart', mark)
+  mark = outputMark()
+  await page.getByTestId('compass-align-confirm').click()
+  await simulatorSays('Ring uitgelijnd', mark)
+  await expect(page.getByTestId('compass-align-start')).toBeVisible()
+  await expect(page.getByTestId('logs')).toContainText('Ring uitgelijnd')
+})
+
 test.describe('errors (error code table in "Stand na fase 1" of the sprint 5b build plan)', () => {
   test('a place that is gone: "Deze plek bestaat niet meer."', async ({ page }) => {
     await openCard(page)

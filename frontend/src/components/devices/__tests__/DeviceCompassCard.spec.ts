@@ -247,9 +247,53 @@ describe('DeviceCompassCard', () => {
     wrapper.unmount()
   })
 
+  it('aligns the ring: start, then Vastleggen or Annuleren', async () => {
+    const wrapper = await mountCard(deviceCompassNorth)
+    expect(wrapper.find('[data-testid=compass-align-instruction]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid=compass-align]').text()).toContain('Kalibreer eerst het kompas.')
+    await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+    expect(wrapper.get('[data-testid=compass-align-instruction]').text()).toBe(
+      'Houd de communicator rechtop en draai tot de brandende led naar het noorden wijst (kompas van je telefoon). ' +
+        'Druk dan op Vastleggen.',
+    )
+    expect(wrapper.find('[data-testid=compass-align-start]').exists()).toBe(false)
+    await wrapper.get('[data-testid=compass-align-confirm]').trigger('click')
+    expect(wrapper.find('[data-testid=compass-align-instruction]').exists()).toBe(false)
+    await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+    expect(wrapper.get('[data-testid=compass-align-cancel]').text()).toBe('Annuleren')
+    await wrapper.get('[data-testid=compass-align-cancel]').trigger('click')
+    expect(wrapper.find('[data-testid=compass-align-start]').exists()).toBe(true)
+    expect(wrapper.emitted('command')).toEqual([
+      ['align_ring', { step: 'start' }],
+      ['align_ring', { step: 'confirm' }],
+      ['align_ring', { step: 'start' }],
+      ['align_ring', { step: 'cancel' }],
+    ])
+    wrapper.unmount()
+  })
+
+  it('stops showing the alignment after 2 minutes, like the firmware', async () => {
+    const wrapper = await mountCard(deviceCompassNorth)
+    vi.useFakeTimers() // after mounting: settle() itself waits on a real timer
+    try {
+      await wrapper.get('[data-testid=compass-align-start]').trigger('click')
+      vi.advanceTimersByTime(119_000)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-testid=compass-align-confirm]').exists()).toBe(true)
+      vi.advanceTimersByTime(1_000)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-testid=compass-align-confirm]').exists()).toBe(false)
+      expect(wrapper.emitted('command')).toEqual([['align_ring', { step: 'start' }]])
+    } finally {
+      vi.useRealTimers()
+      wrapper.unmount()
+    }
+  })
+
   it('does not calibrate while the screen sends a command', async () => {
     const wrapper = await mountCard(deviceCompassNorth, null, true)
     expect(wrapper.get('[data-testid=compass-calibrate]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid=compass-align-start]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 

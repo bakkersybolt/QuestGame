@@ -7,12 +7,14 @@
  * - Testopdracht: "Ga naar <plek>" for the linked player (`POST`/`DELETE /player/test-quest`); afterwards the device
  *   is fetched again so the target is right.
  * - "Kompas kalibreren": emits `command` with `calibrate_compass`; the screen sends it like its other commands.
+ * - "Ring uitlijnen" (sprint 5b, phase 3b): emits `align_ring` `start`, then shows the explanation with "Vastleggen"
+ *   (`confirm`) and "Annuleren" (`cancel`). The firmware cancels by itself after 120 s; so does this card.
  * - The latest heading and distance to the target (`reading`, kept up to date by the screen from telemetry and live).
  */
 import { toTypedSchema } from '@vee-validate/zod'
-import { Compass, Crosshair, Flag, Square } from '@lucide/vue'
+import { Check, Compass, Crosshair, Flag, Navigation, Square, X } from '@lucide/vue'
 import { useForm } from 'vee-validate'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
@@ -48,6 +50,9 @@ const emit = defineEmits<{
 }>()
 
 const CALIBRATE_SECONDS = 20
+/** Like the firmware: align_ring start without confirm or cancel ends after 120 s. */
+const ALIGN_TIMEOUT_MS = 120_000
+type AlignStep = 'start' | 'confirm' | 'cancel'
 const RADIUS_MIN = 5
 const RADIUS_MAX = 30
 const RADIUS_DEFAULT = 10
@@ -160,6 +165,29 @@ async function loadPlaces(): Promise<void> {
 function calibrate(): void {
   emit('command', 'calibrate_compass', { seconds: CALIBRATE_SECONDS })
 }
+
+/** True between "Ring uitlijnen" and "Vastleggen"/"Annuleren" (or the time-out of the firmware). */
+const aligning = ref(false)
+let alignTimer: ReturnType<typeof setTimeout> | null = null
+
+function stopAlignTimer(): void {
+  if (alignTimer !== null) clearTimeout(alignTimer)
+  alignTimer = null
+}
+
+function align(step: AlignStep): void {
+  emit('command', 'align_ring', { step })
+  stopAlignTimer()
+  aligning.value = step === 'start'
+  if (aligning.value) {
+    alignTimer = setTimeout(() => {
+      aligning.value = false
+      alignTimer = null
+    }, ALIGN_TIMEOUT_MS)
+  }
+}
+
+onBeforeUnmount(stopAlignTimer)
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('nl-NL')
@@ -313,6 +341,42 @@ onMounted(loadPlaces)
         </Button>
       </div>
       <p class="text-muted-foreground text-sm">Draai de communicator 20 tellen in rondjes en achtjes.</p>
+    </div>
+
+    <div class="flex flex-col gap-2" data-testid="compass-align">
+      <template v-if="!aligning">
+        <div>
+          <Button
+            variant="outline"
+            data-testid="compass-align-start"
+            :disabled="busy !== null || props.busy"
+            @click="align('start')"
+          >
+            <Navigation aria-hidden="true" />
+            Ring uitlijnen
+          </Button>
+        </div>
+        <p class="text-muted-foreground text-sm">
+          Eén keer na het inbouwen: zo weet de communicator hoe de ring zit. Kalibreer eerst het kompas.
+        </p>
+      </template>
+      <template v-else>
+        <p class="font-semibold" data-testid="compass-align-instruction">
+          Houd de communicator rechtop en draai tot de brandende led naar het noorden wijst (kompas van je telefoon).
+          Druk dan op Vastleggen.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <Button data-testid="compass-align-confirm" :disabled="props.busy" @click="align('confirm')">
+            <Check aria-hidden="true" />
+            Vastleggen
+          </Button>
+          <Button variant="outline" data-testid="compass-align-cancel" :disabled="props.busy" @click="align('cancel')">
+            <X aria-hidden="true" />
+            Annuleren
+          </Button>
+        </div>
+        <p class="text-muted-foreground text-sm">Na 2 minuten zonder Vastleggen stopt het uitlijnen vanzelf.</p>
+      </template>
     </div>
   </section>
 </template>
