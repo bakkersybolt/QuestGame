@@ -23,6 +23,8 @@ import { playAreaWithPlaces } from '@/test/fixtures/playArea'
 import { httpError, settle } from '@/test/helpers'
 import type { Device } from '@/types'
 
+// The card calls `services/devices`, `services/player` and `services/playArea`; like the other component specs the
+// axios instance underneath is mocked, so the URLs and bodies are checked as well.
 vi.mock('@/services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }))

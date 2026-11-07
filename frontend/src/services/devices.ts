@@ -1,5 +1,7 @@
 import { api } from '@/services/api'
 import type {
+  CompassMode,
+  CompassUpdate,
   Contract,
   Device,
   DeviceCommand,
@@ -41,6 +43,12 @@ export async function setLoginCode(deviceId: string, loginCode: string | null): 
 /** Unlinks the communicator from the player; its head goes back to `unlinked` (204, also when not linked). */
 export async function unlinkDevice(deviceId: string): Promise<void> {
   await api.post(`/devices/${deviceId}/unlink`)
+}
+
+/** Sets the stand of the compass (off / north / quest); the backend publishes it to the device (retained). */
+export async function setCompass(deviceId: string, mode: CompassMode): Promise<Device> {
+  const body: CompassUpdate = { mode }
+  return (await api.put<Device>(`/devices/${deviceId}/compass`, body)).data
 }
 
 export async function listTelemetry(deviceId: string, limit = 20): Promise<TelemetryPoint[]> {

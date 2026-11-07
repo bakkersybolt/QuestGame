@@ -24,10 +24,10 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiErrorMessage, useApiError, type ApiErrorMessages } from '@/composables/useApiError'
 import { useFormFeedback } from '@/composables/useFormFeedback'
-import { api } from '@/services/api'
-import { getDevice } from '@/services/devices'
+import { getDevice, setCompass } from '@/services/devices'
 import { getPlayArea } from '@/services/playArea'
-import type { CompassMode, CompassState, CompassUpdate, Device, Place, TestQuestCreate, TestQuestRead } from '@/types'
+import { giveTestQuest, stopTestQuest } from '@/services/player'
+import type { CompassMode, CompassState, Device, Place, TestQuestCreate } from '@/types'
 
 /** Heading and distance to the target from the latest telemetry or live message; null = not in that message. */
 export interface CompassReading {
@@ -89,8 +89,7 @@ async function setMode(value: unknown): Promise<void> {
   if (!isCompassMode(value) || value === mode.value) return
   busy.value = 'mode'
   try {
-    const body: CompassUpdate = { mode: value }
-    const device = (await api.put<Device>(`/devices/${props.device.device_id}/compass`, body)).data
+    const device = await setCompass(props.device.device_id, value)
     emit('updated', device.compass)
     toast.success(`Kompas: ${MODE_LABELS[value]}.`)
   } catch (error) {
@@ -127,18 +126,18 @@ async function refreshCompass(): Promise<void> {
   }
 }
 
-const giveTestQuest = submit(async (values) => {
+const onGiveTestQuest = submit(async (values) => {
   const body: TestQuestCreate = { place_id: values.place_id, radius_m: values.radius_m }
-  const quest = (await api.post<TestQuestRead>('/player/test-quest', body)).data
+  const quest = await giveTestQuest(body)
   toast.success(`Testopdracht gegeven: ${quest.instruction}`)
   await refreshCompass()
 })
 
-async function stopTestQuest(): Promise<void> {
+async function onStopTestQuest(): Promise<void> {
   busy.value = 'stop'
   clearError()
   try {
-    await api.delete('/player/test-quest')
+    await stopTestQuest()
     toast.success('Testopdracht gestopt.')
     await refreshCompass()
   } catch (error) {
@@ -229,7 +228,7 @@ onMounted(loadPlaces)
       <template v-else>Nog geen koers ontvangen.</template>
     </p>
 
-    <form class="flex flex-col gap-3" novalidate data-testid="test-quest-form" @submit.prevent="giveTestQuest">
+    <form class="flex flex-col gap-3" novalidate data-testid="test-quest-form" @submit.prevent="onGiveTestQuest">
       <div class="flex flex-col gap-1">
         <h3 class="font-semibold">Testopdracht</h3>
         <p class="text-muted-foreground text-sm">
@@ -293,7 +292,7 @@ onMounted(loadPlaces)
           variant="outline"
           data-testid="test-quest-stop"
           :disabled="formDisabled"
-          @click="stopTestQuest"
+          @click="onStopTestQuest"
         >
           <Square aria-hidden="true" />
           <span v-text="busy === 'stop' ? 'Bezig…' : 'Testopdracht stoppen'" />
