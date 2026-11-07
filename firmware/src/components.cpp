@@ -43,6 +43,9 @@ struct Entry {
 };
 
 Entry entries[COUNT];
+bool logFull = false;
+// contract::ERROR_STORAGE_FULL first, so the app can recognise it
+constexpr const char* LOG_FULL_DETAIL = "storage_full: log op flash vol, loggen gestopt";
 bool dirty = true;
 bool wasConnected = false;
 unsigned long lastPublished = 0;
@@ -51,6 +54,10 @@ bool publish() {
     contract::ComponentStatus items[COUNT];
     for (size_t i = 0; i < COUNT; i++) {
         items[i] = {IDS[i], stateName(entries[i].state), entries[i].detail};
+    }
+    if (logFull) {
+        size_t storage = static_cast<size_t>(Id::Storage);
+        items[storage] = {IDS[storage], contract::COMP_STATE_ERROR, LOG_FULL_DETAIL};
     }
     static char payload[1536];  // ~700 bytes normally, ~1.3 KB with 12 long explanations
     if (!contract::buildComponents(payload, sizeof(payload), items, COUNT)) {
@@ -78,6 +85,14 @@ void set(Id id, State state, const char* detail) {
     e.state = state;
     strncpy(e.detail, text, sizeof(e.detail) - 1);
     e.detail[sizeof(e.detail) - 1] = '\0';
+    dirty = true;
+}
+
+void setLogFull(bool full) {
+    if (full == logFull) {
+        return;
+    }
+    logFull = full;
     dirty = true;
 }
 

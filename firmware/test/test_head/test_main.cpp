@@ -84,8 +84,55 @@ static void test_change_phrase_only_on_a_real_change() {
     TEST_ASSERT_NULL(head::changePhrase(Mode::LowEnergy, Mode::Connected));
 }
 
+static void test_signal_colours_of_the_guardians() {
+    Rgb color = head::OFF;
+    TEST_ASSERT_TRUE(head::signalColor("wind", color));
+    TEST_ASSERT_TRUE(color == head::WIND);
+    TEST_ASSERT_TRUE(head::signalColor("fire", color));
+    TEST_ASSERT_TRUE(color == head::FIRE);
+    TEST_ASSERT_TRUE(head::signalColor("ice", color));
+    TEST_ASSERT_TRUE(head::signalColor("water", color));
+    TEST_ASSERT_TRUE(color == head::WATER);
+    TEST_ASSERT_FALSE(head::signalColor("purple", color));
+    TEST_ASSERT_FALSE(head::signalColor(nullptr, color));
+    TEST_ASSERT_TRUE(color == head::WATER);  // unchanged on an unknown colour
+}
+
+static void test_contact_flashes_four_times() {
+    Rgb leds[head::LEDS];
+    int flashes = 0;
+    bool wasOn = false;
+    for (unsigned long ms = 0; ms < 2000; ms += 10) {
+        bool running = head::signalPattern(head::WIND, ms, leds);
+        if (!running) {
+            TEST_ASSERT_EQUAL(1600, ms);  // 4 x (200 on + 200 off)
+            break;
+        }
+        bool on = leds[0] == head::WIND;
+        for (const Rgb& led : leds) TEST_ASSERT_TRUE(led == leds[0]);
+        if (on && !wasOn) flashes++;
+        wasOn = on;
+    }
+    TEST_ASSERT_EQUAL(4, flashes);
+    TEST_ASSERT_TRUE(head::signalPattern(head::WIND, 199, leds));
+    TEST_ASSERT_TRUE(leds[3] == head::WIND);
+    TEST_ASSERT_TRUE(head::signalPattern(head::WIND, 200, leds));
+    TEST_ASSERT_TRUE(leds[3] == head::OFF);
+}
+
+static void test_storage_full_flash() {
+    TEST_ASSERT_TRUE(head::storageFullFlash(0));
+    TEST_ASSERT_TRUE(head::storageFullFlash(299));
+    TEST_ASSERT_FALSE(head::storageFullFlash(300));
+    TEST_ASSERT_FALSE(head::storageFullFlash(3999));
+    TEST_ASSERT_TRUE(head::storageFullFlash(4000));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_signal_colours_of_the_guardians);
+    RUN_TEST(test_contact_flashes_four_times);
+    RUN_TEST(test_storage_full_flash);
     RUN_TEST(test_parse_and_name_round_trip);
     RUN_TEST(test_unlinked_blinks_red_every_1100_ms);
     RUN_TEST(test_low_energy_is_calm_grey_with_gold);

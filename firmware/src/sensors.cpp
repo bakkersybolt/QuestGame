@@ -506,6 +506,27 @@ size_t measurements(contract::Measurement* out, size_t max) {
     return n;
 }
 
+bool readStepCounter(uint16_t& total) {
+    if (!imuOk) {
+        return false;
+    }
+    total = imu.readPedometer();
+    steps = static_cast<float>(total);
+    return true;
+}
+
+float temperatureC() {
+    return tempC;
+}
+
+float humidityPct() {
+    return humidity;
+}
+
+float batteryPercent() {
+    return batteryPct;
+}
+
 int gpsSatellites() {
     return gpsOk && !isnan(gpsSats) ? static_cast<int>(gpsSats) : 0;
 }

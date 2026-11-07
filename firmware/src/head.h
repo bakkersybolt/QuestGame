@@ -11,7 +11,8 @@
 //   connected   soft white (for now; later the colour of the buddy)
 // The mode is kept in NVS (config_store), so the head is right at power-on without wifi; without a stored
 // value it is `unlinked`. Tests on the ring (test_led_ring, test_gps) win for as long as they run, and the compass
-// (compass.cpp: needle, calibration) takes the ring when it is on, except while unlinked blinks red.
+// (compass.cpp: needle, calibration) takes the ring when it is on, except while unlinked blinks red. A `signal`
+// (and the orange flash of a full log) goes over unlinked, compass and head (led_ring).
 // The pure part below (pattern, phrase per change) has no Arduino code and is tested natively (test/test_head/).
 namespace head {
 
@@ -43,6 +44,47 @@ constexpr Rgb OFF = {0, 0, 0};
 constexpr Rgb GREY = {70, 70, 70};
 constexpr Rgb GOLD = {120, 96, 30};
 constexpr Rgb SOFT_WHITE = {110, 110, 100};
+
+// One-off signals over the head (command `signal`, led_ring): pattern `contact` flashes SIGNAL_FLASHES times
+// SIGNAL_ON_MS on, SIGNAL_OFF_MS off, in the colour of a guardian (frontend tokens: fire red, wind lavender, ice
+// light blue, water deep blue).
+constexpr Rgb FIRE = {255, 40, 0};
+constexpr Rgb WIND = {170, 110, 255};
+constexpr Rgb ICE = {120, 200, 255};
+constexpr Rgb WATER = {0, 60, 255};
+constexpr int SIGNAL_FLASHES = 4;
+constexpr unsigned long SIGNAL_ON_MS = 200;
+constexpr unsigned long SIGNAL_OFF_MS = 200;
+constexpr unsigned long SIGNAL_DURATION_MS = SIGNAL_FLASHES * (SIGNAL_ON_MS + SIGNAL_OFF_MS);
+
+// The log store is full (storage_full): a short orange flash over the whole ring every STORAGE_FULL_PERIOD_MS
+constexpr Rgb ORANGE = {255, 110, 0};
+constexpr unsigned long STORAGE_FULL_PERIOD_MS = 4000;
+constexpr unsigned long STORAGE_FULL_ON_MS = 300;
+
+/** The colour of a guardian (contract SIGNAL_COLOR_*); false for anything else. */
+inline bool signalColor(const char* value, Rgb& out) {
+    if (value == nullptr) return false;
+    if (strcmp(value, contract::SIGNAL_COLOR_FIRE) == 0) out = FIRE;
+    else if (strcmp(value, contract::SIGNAL_COLOR_WIND) == 0) out = WIND;
+    else if (strcmp(value, contract::SIGNAL_COLOR_ICE) == 0) out = ICE;
+    else if (strcmp(value, contract::SIGNAL_COLOR_WATER) == 0) out = WATER;
+    else return false;
+    return true;
+}
+
+/** The ring `ms` after a contact signal started; false once it is over (the ring goes back to what it was). */
+inline bool signalPattern(Rgb color, unsigned long ms, Rgb* leds) {
+    if (ms >= SIGNAL_DURATION_MS) return false;
+    bool on = (ms % (SIGNAL_ON_MS + SIGNAL_OFF_MS)) < SIGNAL_ON_MS;
+    for (int i = 0; i < LEDS; i++) leds[i] = on ? color : OFF;
+    return true;
+}
+
+/** True while the storage-full flash is on at `ms` since the store became full. */
+inline bool storageFullFlash(unsigned long ms) {
+    return (ms % STORAGE_FULL_PERIOD_MS) < STORAGE_FULL_ON_MS;
+}
 
 /** Reads a mode of the contract; anything else (also nullptr) counts as unlinked. */
 inline Mode parse(const char* value) {
