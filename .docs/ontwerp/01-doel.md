@@ -5,9 +5,10 @@
 - **Hoe het nu gaat:** bestaande buitengames zoals Pokémon GO lossen dat maar half op, want buiten kijk je juist naar je telefoon. QuestGame draait dat om: het scherm staat binnen, en het spel gaat alleen verder als de speler echt buiten is geweest.
 - **Succes (proof-of-concept):**
   1. **Speelveld:** een ouder tekent in minder dan 5 minuten een speelveld op de kaart (bijv. tuin plus straat) en ziet daarin locaties uit OpenStreetMap die een quest kan gebruiken (speeltuin, bankje).
-  2. **Verhaal en quest:** met één klik maakt Claude een kort hoofdstuk en een quest uit de vaste catalogus. De quest is altijd geldig en meetbaar (bijv. "ren 3 keer 20 seconden"), en dat lukt bij 10 van 10 pogingen.
+  2. **Verhaal en quest** (sprint 8, na de onboarding): met één klik maakt Claude een kort hoofdstuk en een quest uit de vaste catalogus. De quest is altijd geldig en meetbaar (bijv. "ren 3 keer 20 seconden"), en dat lukt bij 10 van 10 pogingen.
   3. **Buiten-tijd:** na een rondje buiten geeft de controller aan óf en hoelang de speler buiten was, met hooguit 1 à 2 minuten afwijking van de echte tijd.
   4. **Rennen herkennen:** de controller onderscheidt rennen van lopen en stilstaan, en telt rennen in minstens 8 van 10 testrondjes goed.
+  5. **Onboarding** (toegevoegd 2026-11-07): een kind van 8 doorloopt de opening (vinden, inloggen met de code, de eerste opdracht, het eerste halve bericht van Wian; stap 1–9 uit `.docs/game-design/brainstorm/onboarding/besluit.md`) zonder uitleg van een volwassene.
 - **Kernprincipes:**
   - **Buiten zonder telefoon:** de speler neemt alleen de controller mee. Die meet of de quest echt is gedaan (beweging, camera, GPS).
   - **De game sluit zichzelf af:** na elk hoofdstuk gaat het spel op slot, en verder spelen kan pas nadat de taak buiten is gedaan.
