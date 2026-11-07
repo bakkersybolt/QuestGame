@@ -57,6 +57,8 @@ export interface paths {
          * Inloggen als speler met de code van de communicator
          * @description Checks the code of the communicator and sets a player cookie (30 days). The first successful login
          *     links the communicator to the player (stroom D, step 3); a second login only gives a new cookie.
+         *
+         *     Also with login off (local development): the cookie makes you the player, logging out the admin again.
          */
         post: operations["player_login_api_v1_auth_player_login_post"];
         delete?: never;
@@ -156,7 +158,8 @@ export interface paths {
         get?: never;
         /**
          * De code van 4 cijfers kiezen, wijzigen of wissen
-         * @description `{"login_code": "3751"}` sets the code (unique over devices); `null` clears it.
+         * @description `{"login_code": "3751"}` sets the code (unique over devices); `null` clears it. The link with the
+         *     player stays: a new code only matters for the next login.
          */
         put: operations["set_login_code_api_v1_devices__device_id__login_code_put"];
         post?: never;
@@ -178,6 +181,8 @@ export interface paths {
         /**
          * Koppeling met de speler losmaken
          * @description Unlinks the communicator; its mode becomes `unlinked` (retained). Not linked: 204 as well.
+         *
+         *     The data of the player (guardians, energy, ...) stay; to start over use POST /player/reset-onboarding.
          */
         post: operations["unlink_device_api_v1_devices__device_id__unlink_post"];
         delete?: never;
@@ -1584,13 +1589,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (sprint 5, track A) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     logout_api_v1_auth_logout_post: {
@@ -1800,13 +1798,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (sprint 5, track A) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     unlink_device_api_v1_devices__device_id__unlink_post: {
@@ -1842,13 +1833,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-            /** @description Nog niet gebouwd (sprint 5, track A) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -2480,8 +2464,8 @@ export interface operations {
                     "application/json": components["schemas"]["PlayerRead"];
                 };
             };
-            /** @description Nog niet gebouwd (sprint 5, track A) */
-            501: {
+            /** @description Log opnieuw in (geen cookie, of de speler van het cookie bestaat niet meer) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2511,15 +2495,15 @@ export interface operations {
                     "application/json": components["schemas"]["PlayerRead"];
                 };
             };
-            /** @description Naam leeg of langer dan 50 tekens, of leeftijd buiten 6-14 */
-            422: {
+            /** @description Log opnieuw in (geen cookie, of de speler van het cookie bestaat niet meer) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (sprint 5, track A) */
-            501: {
+            /** @description Naam leeg of langer dan 50 tekens, of leeftijd buiten 6-14 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2543,8 +2527,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd (sprint 5, track A) */
-            501: {
+            /** @description Log opnieuw in (geen cookie, of de speler van het cookie bestaat niet meer) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2572,13 +2556,6 @@ export interface operations {
             };
             /** @description Nog geen communicator gekoppeld */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Nog niet gebouwd (sprint 5, track B) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2620,13 +2597,6 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Nog niet gebouwd (sprint 5, track B) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     get_player_map_api_v1_player_map_get: {
@@ -2649,13 +2619,6 @@ export interface operations {
             };
             /** @description De kaart is nog niet klaar (nog geen veelhoek getekend) */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Nog niet gebouwd (sprint 5, track B) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
