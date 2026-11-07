@@ -6,6 +6,7 @@ namespace config_store {
 
 namespace {
 constexpr const char* NAMESPACE = "device";
+constexpr const char* MODE_KEY = "mode";
 
 void readString(Preferences& prefs, const char* key, char* dst, size_t size) {
     size_t n = prefs.getString(key, dst, size);
@@ -60,6 +61,29 @@ void clear() {
         prefs.clear();
         prefs.end();
     }
+}
+
+bool loadMode(char* out, size_t size) {
+    out[0] = '\0';
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, true)) {
+        return false;
+    }
+    if (prefs.isKey(MODE_KEY)) {  // no key on a new device (avoids an NVS error in the log)
+        readString(prefs, MODE_KEY, out, size);
+    }
+    prefs.end();
+    return out[0] != '\0';
+}
+
+bool saveMode(const char* mode) {
+    Preferences prefs;
+    if (!prefs.begin(NAMESPACE, false)) {
+        return false;
+    }
+    bool ok = prefs.putString(MODE_KEY, mode) > 0;
+    prefs.end();
+    return ok;
 }
 
 }  // namespace config_store
