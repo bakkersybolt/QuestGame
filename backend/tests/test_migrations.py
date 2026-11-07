@@ -82,7 +82,7 @@ async def test_upgrade_from_empty_matches_the_models(engine):
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0007_compass"
+    assert version == "0008_outings"
 
 
 @needs_postgres
@@ -132,6 +132,84 @@ async def test_upgrade_to_compass_points_existing_devices_to_the_quest(engine):
         assert await connection.run_sync(_differences) == []
         compass_mode = await connection.scalar(text("SELECT compass_mode FROM devices"))
     assert compass_mode == "quest"
+
+
+OUTING_TABLES = {"log_sessions", "log_chunks", "outings", "outing_results"}
+
+
+def _device_before_outings(connection: Connection) -> None:
+    """A device and a quest as sprint 5b left them (migration 0007), before the log and the outings."""
+    command.upgrade(alembic_config(connection), "0007_compass")
+    connection.execute(text("INSERT INTO devices (device_id, name, online) VALUES ('kas', 'Kas', false)"))
+
+
+def _tables(connection: Connection) -> set[str]:
+    return set(inspect(connection).get_table_names())
+
+
+def _downgrade_to_compass(connection: Connection) -> None:
+    command.downgrade(alembic_config(connection), "0007_compass")
+
+
+@needs_postgres
+async def test_outings_upgrade_and_downgrade(engine):
+    async with engine.begin() as connection:
+        await connection.run_sync(_device_before_outings)
+    await run_migrations(engine)
+    async with engine.begin() as connection:
+        assert await connection.run_sync(_differences) == []
+        assert await connection.run_sync(_tables) >= OUTING_TABLES
+        session = await connection.scalar(
+            text("INSERT INTO log_sessions (device_pk, session_id) VALUES (1, '3f9a1c2e') RETURNING id")
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO log_chunks (log_session_id, seq, start_ms, payload, received_at) "
+                "VALUES (:session, 0, 4294967295, '{}', now())"
+            ),
+            {"session": session},
+        )
+        outing = await connection.scalar(
+            text(
+                "INSERT INTO outings (device_pk, log_session_id, started_at) VALUES (1, :session, now()) "
+                "RETURNING status"
+            ),
+            {"session": session},
+        )
+        assert outing == "receiving"
+    async with engine.begin() as connection:
+        await connection.run_sync(_downgrade_to_compass)
+        assert not OUTING_TABLES & await connection.run_sync(_tables)
+        assert await connection.scalar(text("SELECT device_id FROM devices")) == "kas"
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+
+
+@needs_postgres
+async def test_deleting_a_device_cascades_to_its_log_and_outings(engine):
+    await run_migrations(engine)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("INSERT INTO devices (device_id, name, online) VALUES ('kas', 'Kas', false)")
+        )
+        await connection.execute(text("INSERT INTO log_sessions (device_pk, session_id) VALUES (1, 'aa')"))
+        await connection.execute(
+            text(
+                "INSERT INTO log_chunks (log_session_id, seq, start_ms, payload, received_at) "
+                "VALUES (1, 0, 0, '{}', now())"
+            )
+        )
+        await connection.execute(text("INSERT INTO outings (device_pk, started_at) VALUES (1, now())"))
+        await connection.execute(
+            text(
+                "INSERT INTO outing_results (outing_id, outdoor_seconds, steps, runs, details, timeline) "
+                "VALUES (1, 0, 0, '[]', '[]', '[]')"
+            )
+        )
+        await connection.execute(text("DELETE FROM devices"))
+        for table in OUTING_TABLES:
+            assert await connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0, table
 
 
 def test_test_database_url_falls_back_to_backend_env(monkeypatch, tmp_path):

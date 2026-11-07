@@ -10,6 +10,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.log import LogSession
+    from app.models.outing import Outing
     from app.models.player import Player
 
 
@@ -74,6 +76,12 @@ class Device(Base):
         back_populates="device", cascade="all, delete-orphan", passive_deletes=True
     )
     commands: Mapped[list["Command"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan", passive_deletes=True
+    )
+    log_sessions: Mapped[list["LogSession"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan", passive_deletes=True
+    )
+    outings: Mapped[list["Outing"]] = relationship(
         back_populates="device", cascade="all, delete-orphan", passive_deletes=True
     )
 

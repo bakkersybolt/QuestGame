@@ -2,8 +2,10 @@
 
 from app.models.device import Command, CompassMode, Device, DeviceMode, Telemetry
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
+from app.models.log import LogChunk, LogSession
 from app.models.message import Message, MessageKind
 from app.models.meter import Meter, MeterKey, MeterState
+from app.models.outing import Outing, OutingResult, OutingStatus
 from app.models.play_area import Place, PlayArea
 from app.models.player import Player
 from app.models.quest import Quest, QuestSource, QuestStatus
@@ -17,11 +19,16 @@ __all__ = [
     "Guardian",
     "GuardianElement",
     "GuardianStatus",
+    "LogChunk",
+    "LogSession",
     "Message",
     "MessageKind",
     "Meter",
     "MeterKey",
     "MeterState",
+    "Outing",
+    "OutingResult",
+    "OutingStatus",
     "Place",
     "PlayArea",
     "Player",
