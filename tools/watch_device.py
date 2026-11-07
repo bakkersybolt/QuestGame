@@ -9,10 +9,10 @@
 
 Connects with the broker's admin account (MQTT_ADMIN_USER/MQTT_ADMIN_PASSWORD from the .env in the project
 root or backend/.env, like the backend) under its own client id, so the backend stays connected.
-`watch` prints one line per message (time, topic, the core of the payload) of log, status, info, ack and
-mode (with --telemetry also telemetry). With --until it stops at the first line that contains the text: exit
-code 0, or 1 when --seconds ran out first. Agents: always give --seconds (`timeout` does not work in
-their shell).
+`watch` prints one line per message (time, topic, the core of the payload) of log, status, info, ack, mode
+and compass (with --telemetry also telemetry). With --until it stops at the first line that contains the
+text: exit code 0, or 1 when --seconds ran out first. Agents: always give --seconds (`timeout` does not
+work in their shell).
 `mode` and `cmd` bypass the backend and its database: devices.mode keeps its value (the backend publishes
 that again at its next start or change) and the command is not stored (the backend logs "Ack ... voor
 onbekend commando"). Use them to test the device, not to play.
@@ -39,6 +39,7 @@ WATCH_KINDS = (
     contract.KIND_INFO,
     contract.KIND_ACK,
     contract.KIND_MODE,
+    contract.KIND_COMPASS,
 )
 ACK_TIMEOUT_S = 10.0
 MAX_RAW = 200  # characters of a payload that is not JSON
@@ -71,6 +72,11 @@ def summarize(kind: str, payload: bytes) -> str:
         return str(data.get("state", data))
     if kind == contract.KIND_MODE:
         return f"mode={data.get('mode')}"
+    if kind == contract.KIND_COMPASS:
+        if data.get("mode") != contract.COMPASS_TARGET:
+            return f"compass={data.get('mode')}"
+        target = f"lat_e6={data.get('lat_e6')} lon_e6={data.get('lon_e6')}"
+        return f"compass=target radius_m={data.get('radius_m')} {target}"
     if kind == contract.KIND_ACK:
         result = "ok" if data.get("ok") else f"fout: {data.get('error')}"
         return f"id={str(data.get('id', ''))[:8]} {result}"

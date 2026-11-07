@@ -6,6 +6,7 @@ Started and stopped in the lifespan of app/main.py; endpoints get it through `ge
 import asyncio
 import contextlib
 import logging
+from collections.abc import Iterable
 from typing import Any, Protocol
 
 from sqlalchemy import select
@@ -19,6 +20,7 @@ from app.iot.handlers import handle_device_message, prune_telemetry
 from app.iot.hub import Hub
 from app.iot.journal import Direction, MessageJournal
 from app.models.device import Device
+from app.services.compass import resolve_compass_message
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,45 @@ async def publish_all_modes(session: AsyncSession, broker: Publisher) -> int:
     published = 0
     for device in devices:
         if not await publish_mode(broker, device):
+            break
+        published += 1
+    return published
+
+
+async def publish_compass(broker: Publisher, session: AsyncSession, device: Device) -> bool:
+    """Publishes the compass of the device retained on `devices/<id>/compass` (`resolve_compass_message`).
+
+    Call it after every change that moves the target (after the commit): compass_mode, a test quest given or
+    stopped, the place of the open quest moved or deleted, linking, unlinking and reset (then `off`). Without
+    a broker this logs a warning and returns False; the next connect publishes every compass again.
+    """
+    message = await resolve_compass_message(session, device)
+    try:
+        await broker.publish(
+            contract.topic(device.device_id, contract.KIND_COMPASS),
+            message,
+            qos=contract.COMPASS_QOS,
+            retain=contract.COMPASS_RETAIN,
+        )
+    except BrokerUnavailable as error:
+        logger.warning("Kompas van '%s' niet gepubliceerd: %s", device.device_id, error)
+        return False
+    return True
+
+
+async def publish_compasses(broker: Publisher, session: AsyncSession, devices: Iterable[Device]) -> None:
+    """`publish_compass` for each device; stops at the first failure (the broker is gone)."""
+    for device in devices:
+        if not await publish_compass(broker, session, device):
+            return
+
+
+async def publish_all_compass(session: AsyncSession, broker: Publisher) -> int:
+    """Publishes the compass of every device again (after each connect); returns how many went out."""
+    devices = (await session.scalars(select(Device).order_by(Device.device_id))).all()
+    published = 0
+    for device in devices:
+        if not await publish_compass(broker, session, device):
             break
         published += 1
     return published
@@ -142,8 +183,11 @@ class IotService:
             if synced:
                 logger.info("Rechten van %s apparaten bijgewerkt naar het contract", synced)
             published = await publish_all_modes(session, self.broker)
+            compasses = await publish_all_compass(session, self.broker)
         if published:
             logger.info("Mode van %s apparaten opnieuw gepubliceerd", published)
+        if compasses:
+            logger.info("Kompas van %s apparaten opnieuw gepubliceerd", compasses)
 
     async def _prune_loop(self) -> None:
         while True:

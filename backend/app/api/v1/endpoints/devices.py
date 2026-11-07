@@ -10,12 +10,12 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, Iot, not_built, websocket_admin
+from app.api.deps import ADMIN_ONLY, LOGIN_AGAIN, WS_UNAUTHORIZED, DbSession, Iot, websocket_admin
 from app.core.config import settings
 from app.iot import contract, dynsec
 from app.iot.broker import BrokerUnavailable, DynsecError
 from app.iot.handlers import utcnow
-from app.iot.service import IotService, publish_mode
+from app.iot.service import IotService, publish_compass, publish_mode
 from app.models.device import Command, Device, Telemetry
 from app.schemas.device import (
     CommandCreate,
@@ -133,8 +133,10 @@ async def create_device(payload: DeviceCreate, db: DbSession, iot: Iot):
     db.add(device)
     await db.commit()
     await db.refresh(device)
-    # A new device starts `unlinked`; this also replaces a retained mode of an earlier device with this id
+    # A new device starts `unlinked`; this also replaces a retained mode (and compass) of an earlier device
+    # with this id
     await publish_mode(iot.broker, device)
+    await publish_compass(iot.broker, db, device)
     return DeviceCreated(
         **(await device_read(db, device)).model_dump(),
         credentials=_credentials(device_id, password),
@@ -197,14 +199,18 @@ async def set_login_code(device_id: str, payload: LoginCodeUpdate, db: DbSession
     responses={
         404: {"description": "Apparaat niet gevonden"},
         422: {"description": "mode is niet off, north of quest"},
-        501: {"description": "Nog niet gebouwd (fundament sprint 5b)"},
     },
 )
 async def set_compass(device_id: str, payload: CompassUpdate, db: DbSession, iot: Iot) -> DeviceRead:
     """`{"mode": "quest"}` points the ring to the place of the open quest of the player, `north` to the
     north, `off` makes it the head again. Saves `devices.compass_mode` and publishes the compass
     (retained)."""
-    raise not_built()
+    device = await _get_device(db, device_id)
+    device.compass_mode = payload.mode
+    await db.commit()
+    await db.refresh(device)
+    await publish_compass(iot.broker, db, device)
+    return await device_read(db, device)
 
 
 @router.post(
@@ -223,6 +229,8 @@ async def unlink_device(device_id: str, db: DbSession, iot: Iot) -> None:
     if await onboarding.unlink_device(db, device):
         await publish_mode(iot.broker, device)
     if player_id is not None:
+        # Unlinked, the compass no longer follows the quest of the player
+        await publish_compass(iot.broker, db, device)
         await notify_console(player_id)
 
 

@@ -90,6 +90,13 @@ def test_log_line_has_time_topic_level_component_and_text():
         ("telemetry", {"uptime_ms": 5000, "data": {"temp_c": 21.5, "heap": 1}}, "uptime_ms=5000 temp_c=21.5"),
         ("cmd", {"id": "abcdefghij", "name": "blink", "args": {"times": 2}}, 'blink {"times":2} id=abcdefgh'),
         ("log", {"level": "warn", "msg": "zonder onderdeel"}, "[warn] zonder onderdeel"),
+        ("compass", {"mode": "off"}, "compass=off"),
+        ("compass", {"mode": "north"}, "compass=north"),
+        (
+            "compass",
+            {"mode": "target", "lat_e6": 52090500, "lon_e6": 5121000, "radius_m": 10},
+            "compass=target radius_m=10 lat_e6=52090500 lon_e6=5121000",
+        ),
     ],
 )
 def test_core_of_each_kind(kind, fields, core):
@@ -172,6 +179,10 @@ async def test_watch_subscribes_to_the_kinds_and_prints_every_message():
     assert await watch_device.watch(client, "bord", out=lines.append) == 0
     assert client.subscribed == [contract.topic("bord", kind) for kind in watch_device.WATCH_KINDS]
     assert len(lines) == 2 and lines[1].endswith("[info] hallo")
+
+
+def test_watch_shows_the_compass():
+    assert contract.KIND_COMPASS in watch_device.WATCH_KINDS
 
 
 async def test_until_stops_at_the_first_matching_line():

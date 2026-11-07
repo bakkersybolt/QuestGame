@@ -10,8 +10,11 @@ its own account and then sends status, info, telemetry and logs, and answers com
 The head follows `mode` (start: unlinked); on a change, and once at the start, it logs "🔊 <text>" like the
 voice of the firmware. `play_phrase` logs the text too (a phrase without WAV answers `not_found`).
 Commands: `blink`, `ping` (only the ack), `live` (live measurements on `rate_hz` for `seconds`),
-`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), and `diag`
-(a diag message per second about the GPS or the microphone, with NMEA sentences without position).
+`test_led_ring`, `test_speaker` and `test_gps` (a log line; the state of the part does not change), `diag`
+(a diag message per second about the GPS or the microphone, with NMEA sentences without position) and
+`calibrate_compass` (ack at once, after `seconds` the log line "kalibratie klaar").
+The compass follows the retained topic `compass` and logs it ("kompas: doel 10 m straal"); in `target` the
+telemetry has a fake `target_distance_m` that shrinks 5 m per message down to 0, and a `target_bearing_deg`.
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
 there is no SD card; the keypad is turned off (KEYPAD_ENABLED=0).
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
@@ -54,6 +57,24 @@ MODE_PHRASES: dict[str, str] = {
     contract.MODE_UNLINKED: contract.PHRASE_NOT_CONNECTED_LOG_IN,
     contract.MODE_LOW_ENERGY: contract.PHRASE_CONNECTED_LOW_ENERGY,
 }
+
+
+# Like the firmware: how the compass logs its mode (target adds the radius)
+COMPASS_TEXTS = {
+    contract.COMPASS_OFF: "uit",
+    contract.COMPASS_NORTH: "noorden",
+    contract.COMPASS_TARGET: "doel",
+}
+# The fake walk to a target: starts this far away and comes closer by TARGET_STEP_M per telemetry message
+TARGET_START_M = 60
+TARGET_STEP_M = 5
+TARGET_BEARING_DEG = 135.0
+
+
+def compass_text(message: contract.Compass) -> str:
+    """The log line of a compass message, e.g. "kompas: doel 10 m straal"."""
+    text = f"kompas: {COMPASS_TEXTS[message.mode]}"
+    return f"{text} {message.radius_m} m straal" if message.mode == contract.COMPASS_TARGET else text
 
 
 def payload(**fields: object) -> str:
@@ -150,6 +171,10 @@ class Simulator:
         # The WAVs "on LittleFS": every phrase of the contract (remove one to test not_found)
         self.phrases: dict[str, str] = dict(contract.PHRASES)
         self.last_phrase_id: str | None = None
+        # The compass (retained topic `compass`; the firmware keeps it in NVS): off until a message comes
+        self.compass_mode: str = contract.COMPASS_OFF
+        self.target_distance_m: int | None = None
+        self.calibration: asyncio.Task[None] | None = None
 
     def topic(self, kind: str) -> str:
         return contract.topic(self.device_id, kind)
@@ -182,6 +207,7 @@ class Simulator:
         )
         await client.subscribe(self.topic(contract.KIND_CMD), qos=contract.CMD_QOS)
         await client.subscribe(self.topic(contract.KIND_MODE), qos=contract.MODE_QOS)
+        await client.subscribe(self.topic(contract.KIND_COMPASS), qos=contract.COMPASS_QOS)
         await self.log(client, "info", f"Simulator '{self.device_id}' verbonden")
         if not self.spoke_at_start:
             # The firmware speaks at power-on (also without wifi); the simulator at its first connection
@@ -198,6 +224,9 @@ class Simulator:
             for task in self.diag.values():
                 task.cancel()
             self.diag.clear()
+            if self.calibration is not None:
+                self.calibration.cancel()
+                self.calibration = None
 
     async def telemetry_loop(self, client: aiomqtt.Client) -> None:
         while True:
@@ -219,12 +248,24 @@ class Simulator:
                 "heading_deg": round(random.uniform(0, 360), 1),
                 "mic_db": round(random.uniform(-70, -45), 1),
                 "button_pressed": False,
+                **self.compass_measurements(),
             }
             await client.publish(
                 self.topic(contract.KIND_TELEMETRY), payload(uptime_ms=self.uptime_ms(), data=data)
             )
             await self.log(client, "debug", f"telemetrie verstuurd ({data['temp_c']} °C)")
             await asyncio.sleep(self.interval)
+
+    def compass_measurements(self) -> dict[str, float | int]:
+        """In `target`: the fake distance (5 m less each time, down to 0) and bearing; otherwise nothing."""
+        if self.compass_mode != contract.COMPASS_TARGET or self.target_distance_m is None:
+            return {}
+        data: dict[str, float | int] = {
+            "target_distance_m": self.target_distance_m,
+            "target_bearing_deg": TARGET_BEARING_DEG,
+        }
+        self.target_distance_m = max(0, self.target_distance_m - TARGET_STEP_M)
+        return data
 
     def stop_live(self) -> None:
         if self.live is not None:
@@ -285,6 +326,8 @@ class Simulator:
             raw = bytes(message.payload) if isinstance(message.payload, bytes | bytearray) else b""
             if message.topic.value == self.topic(contract.KIND_MODE):
                 await self.handle_mode(client, raw)
+            elif message.topic.value == self.topic(contract.KIND_COMPASS):
+                await self.handle_compass(client, raw)
             else:
                 await self.handle_command(client, raw)
 
@@ -306,6 +349,30 @@ class Simulator:
         if phrase:
             await self.speak(client, phrase)
 
+    async def handle_compass(self, client: aiomqtt.Client, raw: bytes) -> None:
+        """Like the firmware: the ring follows the compass; a new target starts the fake walk again."""
+        if not raw:
+            return  # an empty retained message clears the topic: keep the last compass (like NVS)
+        try:
+            message = contract.Compass.model_validate_json(raw)
+        except ValueError:
+            await self.log(client, "warn", "Ongeldig kompasbericht genegeerd", "compass")
+            return
+        self.compass_mode = message.mode
+        self.target_distance_m = TARGET_START_M if message.mode == contract.COMPASS_TARGET else None
+        await self.log(client, "info", compass_text(message), "compass")
+
+    async def calibration_loop(self, client: aiomqtt.Client, seconds: int) -> None:
+        await asyncio.sleep(seconds)
+        self.calibration = None
+        await self.log(client, "info", "kalibratie klaar", "compass")
+
+    def start_calibration(self, client: aiomqtt.Client, seconds: int) -> None:
+        """A new calibration replaces the running one."""
+        if self.calibration is not None:
+            self.calibration.cancel()
+        self.calibration = asyncio.create_task(self.calibration_loop(client, seconds), name="calibrate")
+
     async def handle_command(self, client: aiomqtt.Client, raw: bytes) -> None:
         try:
             command = contract.Command.model_validate_json(raw)
@@ -315,6 +382,7 @@ class Simulator:
         ok, error = True, None
         live_args: contract.LiveArgs | None = None
         diag_args: contract.DiagArgs | None = None
+        calibrate_args: contract.CalibrateCompassArgs | None = None
         args_model = contract.COMMAND_ARGS.get(command.name)
         if args_model is None:
             ok, error = False, contract.ERROR_UNKNOWN_COMMAND
@@ -341,6 +409,8 @@ class Simulator:
                     await self.log(client, "info", text, "gps")
                 elif command.name == contract.CMD_DIAG:
                     diag_args = args
+                elif command.name == contract.CMD_CALIBRATE_COMPASS:
+                    calibrate_args = args
                 # Like the firmware: the same play_phrase id again only gets its ack
                 elif command.name == contract.CMD_PLAY_PHRASE and command.id != self.last_phrase_id:
                     self.last_phrase_id = command.id
@@ -362,6 +432,11 @@ class Simulator:
             if diag_args.seconds == 0 and diag_args.component in self.diag:
                 await self.log(client, "info", "Diagnose gestopt (stopcommando)", diag_args.component)
             self.start_diag(client, diag_args.component, diag_args.seconds)
+        if calibrate_args is not None:
+            # Like the firmware: the ack (started) is already out, the result comes as a log line
+            text = f"Kalibratie gestart: {calibrate_args.seconds} s rondjes en achtjes"
+            await self.log(client, "info", text, "compass")
+            self.start_calibration(client, calibrate_args.seconds)
 
 
 async def clear_retained(host: str, port: int, creds: dict[str, str]) -> None:
