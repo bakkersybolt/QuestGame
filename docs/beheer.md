@@ -98,4 +98,8 @@ Is de opstartreden daarna **Teruggezet na mislukte update** (`ota_rollback`), da
 | OTA-upload op macOS: "Host … Not Found" of "No route to host" | macOS blokkeert het lokale netwerk voor de terminal of editor: zet die aan bij Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk, en start de terminal opnieuw |
 | OTA-upload krijgt geen antwoord | Klopt `OTA_HOST`? Staan laptop en controller op hetzelfde netwerk? Is de controller na het flashen opnieuw ingesteld met `OTA_PASSWORD`? |
 | OTA-upload: "Authentication Failed" | `OTA_PASSWORD` in `.env` is anders dan op de controller: draai `provision_device.py` opnieuw (via USB) |
+| Kaart Kompas: "Kalibratie verworpen" | Te weinig gedraaid of te dicht bij metaal; de vorige kalibratie blijft. Opnieuw, rondjes en achtjes, verder van metaal |
+| Kompasnaald springt of valt weg bij kantelen | Assen van het kompas kloppen niet: meet ze met `tools/compass_axes.py` (zie de beheertaak hierboven) |
+| Kompaslicht draait de verkeerde kant op | Zet `RING_CLOCKWISE` in `firmware/src/pins.h` om, flash via OTA en lijn de ring opnieuw uit |
+| Ring loopt zwak rond in stand Doel van de opdracht | Geen GPS-fix (minder dan 4 satellieten): ga naar buiten, of test met `test_gps` |
 | De frontend krijgt geen antwoord van de API | Draait de backend op `BACKEND_PORT`? Staat `VITE_PROXY_TARGET` goed? Zie [configuratie.md](configuratie.md) |

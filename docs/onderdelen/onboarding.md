@@ -1,7 +1,7 @@
 ---
 onderwerp: Onboarding (communicator verbinden, controlescherm)
 categorie: onderdeel
-trefwoorden: [onboarding, koppelen, speler, code, player-login, rol, controlescherm, console, wachters, meters, opdracht, berichten, mode, reset, ontkoppelen, kaart, player-map, console stream, maatje]
+trefwoorden: [onboarding, koppelen, speler, code, player-login, rol, controlescherm, console, wachters, meters, opdracht, berichten, mode, reset, ontkoppelen, kaart, player-map, console stream, maatje, cancelled, testopdracht]
 code:
   - backend/app/services/onboarding.py
   - backend/app/services/player.py
@@ -11,7 +11,7 @@ code:
   - backend/app/api/v1/endpoints/
   - frontend/src/views/player/
   - frontend/src/stores/console.ts
-bijgewerkt: sprint-5
+bijgewerkt: sprint-5b
 ---
 
 # Onboarding
@@ -26,7 +26,7 @@ Stroom D uit `.docs/ontwerp/02-gebruikers-en-stromen.md`: een kind verbindt de c
    - `devices.player_id`, `players.onboarded_at`, `comm_energy` 5 en `buddy_element` uit het jaargetijde (Nederlandse datum);
    - vier `guardians` (`offline`), negen `meters` (`battery`, `movement`, `connection` werken, de rest `needs_repair`), de eerste opdracht uit `quest_catalog.py` en het bericht "Communicatie-energie laag!";
    - `devices.mode` = `low_energy` (onder 50 energie, anders `connected`).
-4. Het endpoint publiceert `mode` retained (`publish_mode`); de communicator verandert van kop en spreekt zelf (zie [Stem](stem.md)). Daarna `notify_console`.
+4. Het endpoint publiceert `mode` en `compass` retained (`publish_mode`, `publish_compass`); de communicator verandert van kop en spreekt zelf (zie [Stem](stem.md)). Daarna `notify_console`.
 5. #2 haalt `GET /console` op (`build_console_read`: rang, energie, wachters, meters met waarden, open opdracht, 20 nieuwste berichten, communicator). De WebSocket `/console/stream` stuurt alleen `{"type": "console"}`; de frontend haalt dan alles opnieuw op. Seintjes komen na koppelen, reset, `PUT /player`, een gelezen bericht, en bij `status` of `telemetry` van de gekoppelde communicator.
 6. #11 haalt `GET /player-map`: genummerde plekken met afstand en richting, zonder coördinaten of adres; `overzij_color` = energie. De speler krijgt `map.svg` met `aria-label="Kaart van je erf"`.
 
@@ -37,6 +37,7 @@ Er is één speler (`ensure_player` bij het opstarten). Een tweede login met een
 | `POST /devices/<id>/unlink` | `player_id` leeg, `mode` `unlinked`; voortgang en code blijven |
 | `POST /player/reset-onboarding` (alleen beheerder) | wachters, meters, berichten en opdrachten weg, energie 5, `onboarded_at` en maatje leeg, communicator(s) ontkoppeld en `unlinked`; code blijft |
 | Nieuw apparaat | publiceert meteen `unlinked` |
+| `POST /player/test-quest` (alleen beheerder) | de open opdracht (bijv. de onboardingopdracht) wordt `cancelled`; na een reset en opnieuw koppelen is hij er weer. Zie [Kompas](kompas.md) |
 
 ## Waar in de code
 
