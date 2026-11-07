@@ -47,6 +47,20 @@ Tests op de laptop vangen geen meetfouten in code die met hardware praat: een pr
 
 `diag` stopt vanzelf; houd `seconds` laag. Stop na afloop je eigen backend.
 
+## Meekijken op het bord
+
+Schrijf geen eigen MQTT-script: `tools/watch_device.py` kijkt mee op de broker met het beheeraccount uit `.env` (een eigen client-id, dus de backend blijft verbonden). Geef als agent altijd `--seconds`, want `timeout` werkt niet in je shell.
+
+```bash
+backend/.venv/bin/python tools/watch_device.py watch firebeetle --seconds 10            # log, status, info, ack, mode
+backend/.venv/bin/python tools/watch_device.py watch firebeetle --telemetry --seconds 10
+backend/.venv/bin/python tools/watch_device.py watch firebeetle --until "🔊" --seconds 30  # exit 0 = gezien, 1 = niet
+backend/.venv/bin/python tools/watch_device.py mode firebeetle low_energy               # retained
+backend/.venv/bin/python tools/watch_device.py cmd firebeetle play_phrase --args '{"phrase": "connected_low_energy"}'
+```
+
+Retained berichten (`status`, `info`, `mode`) komen meteen binnen met `(retained)`. `mode` en `cmd` omzeilen de backend: de database kent de mode niet (de backend publiceert bij zijn volgende start of wijziging weer zijn eigen waarde) en het commando wordt niet opgeslagen. Gebruik ze alleen op het dev-bord, en zet daarna de mode terug. Wil je dat het commando in de app zichtbaar is, gebruik dan de API (`POST /api/v1/devices/<id>/commands`).
+
 ## Modules
 
 Elke module in `firmware/src/` doet één taak en blokkeert nooit; `main.cpp` roept ze aan vanuit `loop()`. De lijst staat bovenaan `main.cpp` en in `docs/onderdelen/firmware.md`. Nieuwe hardware (een sensor, een relais) krijgt een eigen module met `begin()` en een `maintain()` of `update()` die op `millis()` werkt.

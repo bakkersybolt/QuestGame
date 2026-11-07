@@ -72,6 +72,21 @@ def mqtt_port() -> int:
     return int(read_env().get("MQTT_PORT", "1883"))
 
 
+def mqtt_admin() -> dict[str, str]:
+    """The broker's admin account like the backend reads it (MQTT_ADMIN_USER/PASSWORD, MQTT_HOST, MQTT_TLS):
+    the root .env, then backend/.env, then the environment. Never print the password."""
+    keys = ("MQTT_HOST", "MQTT_PORT", "MQTT_TLS", "MQTT_ADMIN_USER", "MQTT_ADMIN_PASSWORD")
+    values = {**_parse_env(ROOT / ".env"), **_parse_env(ROOT / "backend" / ".env")}
+    values |= {key: os.environ[key] for key in keys if key in os.environ}
+    return {
+        "host": values.get("MQTT_HOST") or "localhost",
+        "port": values.get("MQTT_PORT") or "1883",
+        "tls": values.get("MQTT_TLS", "false"),
+        "username": values.get("MQTT_ADMIN_USER") or "admin",
+        "password": values.get("MQTT_ADMIN_PASSWORD", ""),
+    }
+
+
 def lan_ip() -> str:
     """The address of this laptop in the local network (what an ESP32 on the same wifi can reach)."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:

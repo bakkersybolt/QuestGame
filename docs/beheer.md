@@ -1,7 +1,7 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt]
 code:
   - backend/app/
 bijgewerkt: sprint-5
@@ -26,6 +26,7 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Code van een communicator kiezen of wissen | #9 Apparaten, blok Koppeling, of `PUT /api/v1/devices/<id>/login-code` met `{"login_code": "3751"}` (`null` wist). Precies 4 cijfers, uniek over apparaten | beheerder |
 | Communicator ontkoppelen | #9 Apparaten, of `POST /api/v1/devices/<id>/unlink`: de kop gaat op `unlinked`; de code en de gegevens van de speler blijven | beheerder |
 | Onboarding opnieuw starten | #8 Instellingen, of `POST /api/v1/player/reset-onboarding`: wachters, meters, berichten en opdrachten weg, energie 5, communicator ontkoppeld; de code blijft. Zie [Onboarding](onderdelen/onboarding.md) | beheerder |
+| Meekijken met een apparaat op de broker (logs, `mode`), of `mode` of een commando sturen zonder backend | `backend/.venv/bin/python tools/watch_device.py <id>` (`--seconds`, `--until`, `--telemetry`), `… mode <id> <mode>`, `… cmd <id> <naam> --args '<json>'`. `mode` en `cmd` omzeilen de database: alleen om te testen. Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
 | Stem opnieuw maken (nieuwe of gewijzigde zin in `phrases`) | `backend/.venv/bin/python tools/make_phrases.py` (macOS; `--only <sleutel>` voor één zin, `--check` meldt ontbrekende WAV's), daarna de WAV's committen. Zie [Stem](onderdelen/stem.md) | ontwikkelaar |
 | Zinnen op de communicator zetten | `cd firmware && pio run -e ota -t uploadfs` (via USB: `-e dev`); wist alleen LittleFS | ontwikkelaar |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |
