@@ -1,0 +1,355 @@
+# Sprint 5b – Kompas op de led-ring: bouwplan
+
+Overdrachtsdocument voor de fases van tussensprint 5b. De sprint wordt uitgevoerd door een leider-agent die de fases
+aan subagents geeft (skill `sprint-plan`, mode 4). Start met: *"/sprint-plan uitvoeren sprint 5b"*.
+
+Plakken uit [`overzicht.md`](../overzicht.md): 30 Kompas wijst het noorden, 31 Kompas wijst naar het doel. Verslagen
+per fase en van de sprint staan in deze map (`verslag-fase-<n>-<titel>.md`, `verslag-sprint.md`).
+
+## Doel van de sprint
+
+De led-ring van de communicator werkt als kompasnaald. In de stand **noorden** licht de led op die naar het noorden
+wijst. In de stand **doel van de quest** licht de led op die naar de plek van de open quest van de speler wijst; ben je
+binnen de aankomststraal, dan pulseert de ring groen. De beheerder kiest de stand, kalibreert het kompas en geeft een
+testopdracht "Ga naar …" vanaf #9 Apparaten. De app toont de koers en de afstand tot het doel.
+
+**Klaar als**: de beheerder geeft op #9 een testopdracht naar een plek. De communicator (of de simulator) krijgt het
+doel, wijst ernaartoe, ook zonder wifi, en de app toont de afstand. Met de simulator in een e2e-test, en buiten op de
+FireBeetle (hardwarestop). In de stand noorden klopt de ring met het kompas van een telefoon, ook als je de
+communicator schuin houdt.
+
+## Huidige situatie
+
+- **Kompas:** LIS3MDL op I2C-bus A (0x1C), op hetzelfde bordje (ADA-5543) als de LSM6DS3TR-C. Gelezen in
+  `firmware/src/sensors.cpp` (`startCompass`, regel ~215): `atan2f(m.magnetic.y, m.magnetic.x)` zonder kalibratie,
+  kantelcorrectie of afwijking van het noorden. De meting `heading_deg` ("nog niet gekalibreerd") gaat mee in de
+  telemetrie en de live-stream (`FAST_MS` = 200 ms).
+- **GPS:** `sensors.cpp` leest via I2C alleen het aantal satellieten (`readGps`, `I2C_USE_STAR`); de NMEA-zinnen worden
+  ontdaan van de positie (`firmware/lib/nmea/`). Privacyregel: `.docs/ontwerp/08-randvoorwaarden-en-scope.md` regel 28
+  ("de controller logt geen posities"). De bibliotheek `DFRobot_GNSS` 1.0.0 heeft `getLat()`/`getLon()`.
+- **Led-ring:** `firmware/src/led_ring.{h,cpp}`: 8× SK6812, helderheid 20 % (GPS-test 40 %), voorrang: ringtest >
+  satelliettest > kop (`paintHead`). De kop (`firmware/src/head.{h,cpp}`) toont de `mode` (retained topic `mode`, in
+  NVS via `config_store`). Het pure patroon van de satelliettest staat in `firmware/lib/gps_test/` met native tests in
+  `firmware/test/test_gps_test/`: het voorbeeld voor `lib/compass`.
+- **Contract** (`contract/messages.json`, versie 1): topics `telemetry`, `status`, `info`, `log`, `ack`, `cmd`, `live`,
+  `components`, `diag`, `mode`; commando's `blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`,
+  `play_phrase`. Argumenttypes alleen `int` en `string`. Gegenereerd: `backend/app/iot/contract.py`,
+  `firmware/lib/contract/`.
+- **Backend:** `devices.mode` wordt retained gepubliceerd door `publish_mode` en na elke verbinding opnieuw
+  (`backend/app/iot/service.py`); ACL's in `backend/app/iot/dynsec.py`. Quests: `backend/app/models/quest.py`
+  (`place_id` bestaat al; statussen `open`/`completed`/`partial`, hooguit één `open`), catalogus in
+  `backend/app/services/quest_catalog.py` (`run_intervals`, `stand_still`, `be_outside`). Koppelen, ontkoppelen en
+  reset in `backend/app/services/onboarding.py`. Laatste migratie: `0006_onboarding`.
+- **Frontend:** #9 `frontend/src/views/devices/DeviceDetailView.vue` met tabs Overzicht/Live/Debug; kaarten in
+  `frontend/src/components/devices/` (tests in `__tests__/*.spec.ts`). Geen shadcn `select` in `components/ui/`.
+- **Tools:** `tools/simulate_device.py` (kent `mode`, alle commando's), `tools/watch_device.py` (meekijken op MQTT).
+- Gerelateerde todo's en open vragen:
+  - `.docs/open-vragen/kompas-op-communicator.md` (deze sprint is een eerste antwoord, optie 1 en 2 deels; het
+    spelgebruik blijft open voor de game-designer)
+  - `.todos/contract/speelveldgrens-naar-controller.md` (zelfde patroon: retained bericht + GPS op het apparaat; blijft
+    voor later)
+
+## Gewenste situatie
+
+- **Flow:** beheer-flow op #9: stand kiezen, kalibreren, testopdracht geven of stoppen. De speler ziet de testopdracht
+  als open opdracht op #2 (de bestaande weergave van de open quest). Gehaald/niet gehaald beoordelen is sprint 6.
+- **Regels:**
+  - Ring in de stand `north`: ijsblauwe led(s) in de richting van het geografische noorden.
+  - Ring in de stand `target`: gouden led(s) in de richting van het doel; geen GPS-fix → zwak gouden licht dat
+    rondloopt; binnen `radius_m` → de hele ring pulseert groen.
+  - De richting valt meestal tussen twee leds in; de helderheid wordt over die twee verdeeld (8 leds = 45° per led).
+  - Voorrang op de ring: ringtest/satelliettest > `unlinked` (rood knipperen) > kompas > kop.
+  - De positie wordt alleen in het geheugen van de communicator gebruikt; alleen afstand en peiling naar het doel
+    gaan naar de backend.
+- **Datamodel:** `devices.compass_mode`; queststatus `cancelled`; questbron `test`; questtype `go_to_place`.
+- **UI:** #9 Apparaten, tab Overzicht: kaart "Kompas".
+
+## Buiten scope
+
+- Gehaald/niet gehaald voor `go_to_place` en energie (sprint 6, plak 28/29).
+- Quests met een doel uit het verhaal (sprint 8).
+- De speelveldgrens en waarschuwing op het apparaat (todo `speelveldgrens-naar-controller.md`).
+- De duimknop als schakelaar tussen standen (open vraag `knop-op-controller.md`).
+- Een kompasweergave voor het kind op #2/#11.
+
+## Werkafspraken (gelden voor elke fase)
+
+- Lees eerst `CLAUDE.md` en `.claude/rules/*.md`. **Alle code in het Engels** (identifiers, enums, comments,
+  commits); alleen teksten voor de gebruiker in het Nederlands. Geen `any`, geen suppressies zonder toelichting.
+- Problemen buiten de scope gaan als todo in `.todos/` (skill `todo-beheer`). Onduidelijkheden die een besluit
+  vragen gaan in `.docs/open-vragen/` (skill `open-vragen`).
+- **Projectbestanden:** wijzig `.claude/` (rules, skills, hooks), `CLAUDE.md` en deze werkafspraken niet; stel een
+  wijziging voor in je rapport.
+- **Git:** de sprint draait op `sprint/5b-kompas`, vanaf `main`. Parallelle tracks werken in een eigen worktree op
+  `sprint-5b/fase-<n>-<track>` en committen alleen daar. Alleen de leider merget. Pushen alleen na akkoord van de
+  gebruiker, aan het eind van de sprint. Engelse conventional commits met de Co-Authored-By-regel. Noem bestanden bij
+  naam bij `git add`/`git commit`; nooit `git add -A`, `git add .` of een kale `git commit`.
+- **Bestandseigendom:** een parallelle track wijzigt alleen de bestanden in zijn eigendomslijst. Gedeelde bestanden
+  worden alleen in fundament of integratie gewijzigd:
+  - modellen, migraties, `backend/app/models/__init__.py`, `backend/app/api/v1/router.py`, `backend/app/api/deps.py`,
+    `backend/app/schemas/*.py`, `backend/app/services/quest_catalog.py`, `backend/tests/factories.py`,
+    `backend/tests/conftest.py`, `backend/tests/test_roles.py`;
+  - `contract/messages.json`, `backend/app/iot/contract.py`, `backend/app/iot/dynsec.py`, `backend/tests/test_contract.py`,
+    `firmware/lib/contract/**`, `firmware/test/test_contract/**`;
+  - `frontend/src/router/routes.ts`, `frontend/src/types/schema.d.ts`, `frontend/src/test/**`,
+    `frontend/src/components/ui/**`, `frontend/package.json`;
+  - `docs/README.md`, `frontend/src/content/help/categories.json`.
+  - Uitzondering: `firmware/platformio.ini` is van track C (alleen `FIRMWARE_VERSION`).
+- Elke modelwijziging krijgt een Alembic-migratie; test hem op een testdatabase (zie "Lokaal testen").
+- Na schema- of routewijzigingen: types genereren (`npx openapi-typescript http://localhost:<poort>/openapi.json --output src/types/schema.d.ts`).
+- Controles: backend `.venv/bin/pytest` en `.venv/bin/ruff check .`; frontend `npm run lint` (draait ook
+  `vue-tsc --build`), `npm run build` en `npm run test`. Voeg geen nieuwe meldingen toe.
+- **Firmware** volgt de skills `esp32-development` en `device-koppeling`:
+  - na elke firmwarewijziging `pio run -e dev`, `pio run -e prod`, `pio run -e ota` en `pio test -e native` (vanuit
+    `firmware/`; `pio` staat in `~/.platformio/penv/bin/`);
+  - de flash blijft onder 85 % van een app-partitie; na het verbinden blijft minstens 50 KB interne heap vrij;
+  - modules blokkeren nooit: `begin()` plus `maintain()` op `millis()`; de kalibratie loopt in stappen, niet in een lus.
+- **OTA naar het dev-bord:** agents mogen firmware via `appcreator flash --env ota` naar het dev-bord sturen en daarna
+  zelf controleren met `tools/watch_device.py` en `GET /api/v1/devices/<id>` (`firmware`, `online`, `reset_reason`).
+  Nooit via USB flashen. De eindtest op het apparaat doet de gebruiker (hardwarestop).
+- **Simulator eerst:** elk nieuw commando of topic werkt in `tools/simulate_device.py` voordat het bord het krijgt.
+- **Privacy:** de GPS-positie (lat/lon van de communicator) wordt nooit gelogd (ook niet met `LOG_DEBUG`), verstuurd
+  of in NVS/flash bewaard. Alleen `target_distance_m` en `target_bearing_deg` gaan naar de backend.
+- **Geheimen:** `OTA_PASSWORD` en wifi-gegevens nooit in code, docs of logs.
+- **Shell in worktrees:** geen `cd x && y` of `cd x; y`, geen `git -C`, geen heredocs, geen shell-lussen (de hook
+  `.claude/hooks/worktree-shell-guard.py` weigert die met uitleg). Eén frontend-testbestand:
+  `npm --prefix frontend run test -- <bestand>`. Backend vanuit de root van een worktree:
+  `backend/.venv/bin/pytest --rootdir=backend -c backend/pyproject.toml backend/tests`. Nooit twee pytest-runs
+  tegelijk op dezelfde testdatabase. Geen pipe (`| tail`) achter een testcommando waarvan de uitkomst telt.
+- **Geen zware taken naast elkaar:** e2e niet tegelijk met een commit (de pre-commit-hook draait de hele suite),
+  firmware-builds of een andere testrun.
+- **Processen:** stop elk proces dat je start (uvicorn, vite, browser, simulator) voordat je rapporteert en drop je
+  testdatabase; noem de PID's in je rapport.
+- Schrijf tests bij wat je bouwt (skill `test-engineer`); een fase is pas klaar als de controles slagen.
+  Frontend-tests: `__tests__/<Naam>.spec.ts` naast het component; backend: `backend/tests/test_<onderwerp>.py`;
+  firmware: `firmware/test/test_<lib>/test_main.cpp`.
+- Documentatie (skill `documentatie`, "Tijdens een fase"): nieuwe route → `meta.help` en een conceptartikel in
+  `frontend/src/content/help/`; nieuwe configuratievariabele → `docs/configuratie.md`; nieuw CLI-commando of
+  beheertaak → `docs/beheer.md`. Docs: hooguit 400 woorden, elk doc in de index, `npx prettier --check src/content/help`.
+- Na elke fase schrijft de leider "Stand na fase N" in dit document en een faseverslag in deze map.
+- **Poorten:** Postgres **5434**, backend **8200**, frontend **5300**; testbackends van agents **8201–8209**
+  (track A 8201, B 8202, C 8203); end-to-end **8210/5310**; MQTT **1885**.
+
+### Lokaal testen zonder de database van de gebruiker te raken
+
+1. Testdatabase: `docker exec questgame-postgres createdb -U postgres questgame_<naam>_test`
+   (de naam moet "test" bevatten).
+2. Testbackend: `DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@localhost:5434/questgame_<naam>_test .venv/bin/uvicorn app.main:app --port <8201+>`.
+3. Ruim daarna op: testbackend stoppen, `docker exec questgame-postgres dropdb -U postgres questgame_<naam>_test`.
+
+### Commando's die de gebruiker typt (hardwarestop)
+
+| Commando | Wat het doet | Let op |
+| :--- | :--- | :--- |
+| `appcreator flash --env ota` | Firmware via wifi naar het bord | Leest `OTA_PASSWORD` en `OTA_HOST` uit de `.env` in de projectroot (`firmware/scripts/ota_env.py`); macOS vraagt "Lokaal netwerk" voor de terminal |
+| `appcreator flash` | Firmware via USB (als OTA niet lukt) | Pauzeert het meelezen van `appcreator dev`; lukt uploaden niet: BOOT ingedrukt houden en op RST drukken |
+| `appcreator dev` | Alles starten met gecombineerde logs | De firmwarelogs komen via het topic `log` in de backendlogs |
+| `backend/.venv/bin/python tools/watch_device.py …` | Meekijken op MQTT (log, mode, compass, cmd) | Beheercredentials uit `.env`, worden nooit getoond |
+
+## Besluiten (afgestemd met de gebruiker)
+
+- **Naam:** tussensprint `sprint-5b-kompas`, branch `sprint/5b-kompas`; de nummers van sprint 6–8 blijven gelijk.
+- **Positie (privacy):** de communicator leest zijn GPS-positie alleen in het geheugen om peiling en afstand naar het
+  doel te berekenen. De positie wordt nooit verstuurd, gelogd of bewaard. **Afstand en peiling naar het doel gaan wel
+  naar de app** (keuze gebruiker: handig bij het testen, en bewust geaccepteerd dat dat ongeveer verraadt waar het kind
+  is). `08-randvoorwaarden-en-scope.md` wordt hierop aangepast (integratie).
+- **Wie kiest het doel:** de **open quest** van de speler (`quests.place_id`). Er komt een questtype `go_to_place`
+  (`place_id` verplicht, `radius_m` 5–30, standaard 10). Instructie: "Ga naar {plek}. Volg het licht van je
+  communicator.", `energy_reward` 10, `source` `test`.
+- **Testopdracht:** omdat er nog geen verhaal is, geeft de beheerder een testopdracht op #9:
+  `POST /player/test-quest` (plek, straal) en `DELETE /player/test-quest`. Staat er al een quest open (bijv. de
+  onboardingquest), dan krijgt die de nieuwe status `cancelled`: er mag maar één quest open staan. Stoppen zet de
+  testquest op `cancelled`. "Onboarding opnieuw starten" maakt de onboardingquest weer aan.
+- **Kompasstand per apparaat:** `devices.compass_mode` = `off` | `north` | `quest` (standaard `quest`), in te stellen
+  op #9 met `PUT /devices/{id}/compass`. `quest` zonder open quest met plek = de kop zoals in sprint 5.
+- **Bericht naar het apparaat:** nieuw retained topic `compass` (backend → apparaat, QoS 1), zoals `mode`:
+  `{"v":1,"mode":"off"}`, `{"v":1,"mode":"north"}` of
+  `{"v":1,"mode":"target","lat_e6":52123456,"lon_e6":5123456,"radius_m":10}`. Coördinaten als gehele getallen in
+  micrograden (het contract kent geen float). De backend rekent `quest` om naar `target` of `off`. De firmware bewaart
+  het laatste bericht in NVS, zodat de ring buiten zonder wifi blijft werken.
+- **Opnieuw publiceren** (`publish_compass(device)`): bij een andere `compass_mode`, een testquest geven of stoppen,
+  een verplaatste of verwijderde plek van de open quest, koppelen, ontkoppelen en reset (dan `off`), en na elke
+  verbinding van de backend met de broker (zoals `publish_all_modes`). Sprint 6 roept dezelfde functie aan bij het
+  afsluiten van een quest.
+- **Kalibratie:** commando `calibrate_compass` (`seconds` 10–60, standaard 20): draai rondjes en achtjes; de ring
+  toont de voortgang. Daarna gaan de correcties (hard-iron offset per as en soft-iron schaal per as, uit min/max) naar
+  NVS. Ack direct (`started`); het resultaat komt als logregel en in het onderdeel `compass` (`detail`
+  "gekalibreerd"/"niet gekalibreerd"). Te weinig spreiding (bijv. niet gedraaid) → kalibratie verworpen, oude blijft.
+- **Koers:** kantelcorrectie met de versnellingsmeter (LSM6DS3TR-C), daarna +2,5° afwijking (NL, 2026) voor het
+  geografische noorden. `heading_deg` wordt die gecorrigeerde koers (beschrijving in het contract bijwerken).
+- **Ring:** voorrang tests > `unlinked` > kompas > kop. Noorden ijsblauw, doel goud, binnen de straal groen
+  pulserend, zonder fix een zwak rondlopend goud licht. Interpolatie tussen twee leds. De oriëntatie van de ring ten
+  opzichte van het kompasbordje komt als constanten in `firmware/src/pins.h` (`RING_LED0_DEG`, `RING_CLOCKWISE`, en zo
+  nodig een assenomzetting van het kompas t.o.v. de versnellingsmeter); de waarden worden bij de hardwarestop bepaald.
+- **Metingen:** nieuw `target_distance_m` (int, meters) en `target_bearing_deg` (0–360, peiling vanaf de communicator
+  naar het doel), alleen in stand `target` met een GPS-fix; in de telemetrie en de live-stream.
+- **Firmware:** versie **0.6.0**, eigendom van track C.
+- **Wie mag:** alle nieuwe endpoints alleen de beheerder (403 voor de speler).
+
+## Fase 1 – Fundament (sequentieel)
+
+**Doel**: het contract, het datamodel, de schema's en stubs vastleggen, zodat de drie tracks dezelfde aannames maken.
+
+- **Contract** (skill `device-koppeling`): in `contract/messages.json` het topic `compass` (backend → apparaat,
+  QoS 1, retained) met de drie vormen hierboven en een lijst `compass_modes` (`off`, `north`, `target`); het commando
+  `calibrate_compass` (`seconds` int 10–60, standaard 20); de metingen `target_distance_m` en `target_bearing_deg`;
+  de nieuwe beschrijving van `heading_deg`. Geen versieverhoging (alles is nieuw en optioneel). Gegenereerde code in
+  `backend/app/iot/contract.py` en `firmware/lib/contract/` bijwerken; `backend/tests/test_contract.py` en
+  `firmware/test/test_contract/` groen.
+- **Broker-rechten** (`backend/app/iot/dynsec.py`): het apparaat mag `devices/<id>/compass` lezen, de backendrol mag
+  het publiceren; wordt bij het opstarten bijgewerkt zoals bij `mode`. Test in `test_dynsec_sync.py`.
+- **Datamodel:** migratie `0007_compass` met `devices.compass_mode` (string(8), niet leeg, server_default `quest`).
+  In `backend/app/models/quest.py`: `QuestStatus.CANCELLED = "cancelled"`, `QuestSource.TEST = "test"` (strings,
+  geen DB-wijziging). Migratietest toevoegen aan `test_migrations.py`.
+- **Catalogus** (`backend/app/services/quest_catalog.py`): `QuestType.GO_TO_PLACE` met `GoToPlaceParams`
+  (`place_id` int verplicht, `radius_m` int 5–30, standaard 10), plus de vaste instructie, beloning en bron hierboven.
+- **Schema's** (`backend/app/schemas/device.py`, `backend/app/schemas/player.py`):
+  - `CompassMode` (`off`/`north`/`quest`), `CompassUpdate {mode}`;
+  - `CompassState {mode, target: CompassTarget | null}` met `CompassTarget {quest_id, place_id, place_name, radius_m}`
+    (geen coördinaten nodig in de app); `DeviceRead.compass: CompassState`;
+  - `TestQuestCreate {place_id, radius_m = 10}`, `TestQuestRead {id, place_id, place_name, radius_m, instruction}`.
+- **Gedeelde bouwer:** `build_compass_state(db, device) -> CompassState` en `resolve_compass_message(db, device)`
+  (het bericht voor het topic) in `backend/app/services/compass.py`: in het fundament met de echte opzoeklogica (open
+  quest van `device.player_id` met type `go_to_place` en een plek die niet `dismissed` is), want `DeviceRead` en
+  track A hebben hem allebei nodig. Eigenaar daarna: track A. `publish_compass` zelf is track A.
+- **Endpoint-stubs** (501, met `responses=`):
+
+  | Methode | Pad | Wie mag | Router | Track |
+  | :--- | :--- | :--- | :--- | :--- |
+  | PUT | `/devices/{device_id}/compass` | beheerder | `devices.py` | A |
+  | POST | `/player/test-quest` | beheerder | `player.py` | A |
+  | DELETE | `/player/test-quest` | beheerder | `player.py` | A |
+
+  `test_roles.py` uitbreiden met deze drie (speler → 403).
+- **Foutcodetabel** (de enige bron, ook voor tests en e2e):
+
+  | Endpoint | Situatie | Code | Wat de gebruiker ziet |
+  | :--- | :--- | :--- | :--- |
+  | PUT `/devices/{id}/compass` | apparaat bestaat niet | 404 | backend-`detail` |
+  | | `mode` niet `off`/`north`/`quest` | 422 | formulierfout (frontend kan dit niet sturen) |
+  | | speler-cookie | 403 | — |
+  | | gelukt | 200 met `DeviceRead` | — |
+  | POST `/player/test-quest` | plek bestaat niet of is `dismissed` | 404 | frontendtekst "Deze plek bestaat niet meer." |
+  | | `radius_m` buiten 5–30 | 422 | formulierfout |
+  | | geen apparaat gekoppeld aan de speler | 409 | backend-`detail` ("Er is geen communicator gekoppeld.") |
+  | | speler-cookie | 403 | — |
+  | | gelukt | 201 met `TestQuestRead` | — |
+  | DELETE `/player/test-quest` | geen open testquest | 204 (niets te doen) | — |
+  | | speler-cookie | 403 | — |
+  | | gelukt | 204 | — |
+
+  Controleer per rij tegen `useApiError`/`useFormFeedback` of de backend-`detail` of een tekst via `messages` getoond
+  wordt, en zet dat in "Stand na fase 1".
+- **Contracttests (stubs):** `backend/tests/test_contract_compass.py` (verwacht 501 van de drie stubs), eigendom van
+  track A.
+- **Testhulpen:** in `backend/tests/factories.py` een scenario "gekoppelde speler met een plek" (apparaat, speler,
+  speelveld met één plek); in `frontend/src/test/fixtures/` fixtures voor `DeviceRead.compass` in drie toestanden
+  (`off`, `north`, `quest` met doel) en een `TestQuestRead`, plus telemetrie met `heading_deg`/`target_distance_m`.
+- **Frontend:** `npx shadcn-vue@latest add select` (kaart van track B), types genereren.
+- **Documentatie-index:** stub `docs/onderdelen/kompas.md` met regel in `docs/README.md`; categorie `apparaten`
+  bestaat al voor het hulpartikel.
+- **Navigatie:** geen nieuw scherm; de kaart komt op #9, tab Overzicht (track B plaatst hem).
+
+## Fase 2 – Kompas bouwen (parallel)
+
+**Doel**: backend, frontend en firmware bouwen tegelijk tegen het contract en de stubs uit fase 1.
+
+<!-- Eigendom is machineleesbaar voor `.claude/skills/sprint-plan/check_ownership.py`. -->
+
+### Track A – Backend en simulator
+
+- Eigendom: `backend/app/services/compass.py`, `backend/app/api/v1/endpoints/devices.py`,
+  `backend/app/api/v1/endpoints/player.py`, `backend/app/api/v1/endpoints/play_area.py`,
+  `backend/app/services/onboarding.py`, `backend/app/services/player.py`, `backend/app/iot/service.py`,
+  `backend/app/main.py`, `backend/tests/test_compass.py`, `backend/tests/test_contract_compass.py`,
+  `backend/tests/test_test_quest.py`, `backend/tests/test_device_mode.py`, `backend/tests/test_onboarding.py`,
+  `tools/simulate_device.py`, `tools/watch_device.py`, `backend/tests/test_simulator.py`,
+  `backend/tests/test_watch_device.py`, `docs/beheer.md`
+- `publish_compass(broker, db, device)` en `publish_all_compass(...)` in `backend/app/iot/service.py` (of
+  `services/compass.py`), aangeroepen na elke verbinding naast `publish_all_modes`.
+- `PUT /devices/{id}/compass`: veld bijwerken, publiceren, `DeviceRead` terug.
+- `POST`/`DELETE /player/test-quest`: open quest op `cancelled`, testquest aanmaken, publiceren naar het gekoppelde
+  apparaat; bij `DELETE` alleen een open quest met `source` `test`.
+- Opnieuw publiceren bij PATCH/DELETE van de plek van de open quest (`play_area.py`) en bij koppelen, ontkoppelen en
+  reset (`onboarding.py`).
+- WebSocket: `DeviceRead` met de nieuwe `compass` gaat al mee waar `device` wordt uitgezonden; controleer dat.
+- Simulator: abonneert op `compass`, logt de stand ("kompas: doel 10 m straal"), antwoordt op `calibrate_compass`
+  (ack `started`, na `seconds` een logregel "kalibratie klaar"), en stuurt in stand `target` een nep-
+  `target_distance_m` die per telemetriebericht 5 m kleiner wordt tot 0, plus een `target_bearing_deg`.
+  `watch_device.py` toont ook het topic `compass`.
+- Tests: resolutie per stand (geen quest, quest zonder plek, `go_to_place`, `dismissed` plek), publicatiemomenten
+  (met een nep-broker), rechten, simulator.
+
+### Track B – Frontend
+
+- Eigendom: `frontend/src/components/devices/DeviceCompassCard.vue` (+ spec),
+  `frontend/src/views/devices/DeviceDetailView.vue` (+ spec), `frontend/src/content/help/apparaten/kompas.md`
+- Kaart "Kompas" op #9, tab Overzicht, onder "Koppeling":
+  - Stand (select): "Uit", "Noorden", "Doel van de opdracht" → `PUT /devices/{id}/compass`.
+  - Huidig doel uit `device.compass.target` ("Wijst naar: Schuur (straal 10 m)"), of "Geen opdracht met een doel".
+  - Testopdracht: keuzelijst van de plekken (uit `GET /play-area`, zonder `dismissed`), straal (5–30 m), knoppen
+    "Testopdracht geven" en "Testopdracht stoppen"; uitgeschakeld met uitleg als er geen speler gekoppeld is.
+  - "Kompas kalibreren" stuurt `calibrate_compass` met 20 s, met de uitleg "Draai de communicator 20 tellen in rondjes
+    en achtjes."
+  - Laatste koers (`heading_deg`) en afstand (`target_distance_m`) uit de telemetrie, met tijdstip.
+- Werkt tegen de fixtures uit het fundament; foutmeldingen volgens de foutcodetabel.
+- Conceptartikel "Kompas" in de helpcategorie `apparaten`, en `meta.help` niet nodig (geen nieuwe route).
+
+### Track C – Firmware
+
+- Eigendom: `firmware/lib/compass/**`, `firmware/test/test_compass/**`, `firmware/src/compass.cpp`,
+  `firmware/src/compass.h`, `firmware/src/led_ring.cpp`, `firmware/src/led_ring.h`, `firmware/src/head.cpp`,
+  `firmware/src/head.h`, `firmware/test/test_head/**`, `firmware/src/sensors.cpp`, `firmware/src/sensors.h`,
+  `firmware/src/main.cpp`, `firmware/src/mqtt_link.cpp`, `firmware/src/mqtt_link.h`, `firmware/src/commands.cpp`,
+  `firmware/src/config_store.cpp`, `firmware/src/config_store.h`, `firmware/src/components.cpp`,
+  `firmware/src/pins.h`, `firmware/platformio.ini`
+- `lib/compass` (zonder Arduino-code, native getest):
+  - kalibratie uit min/max per as (offset en schaal), verwerpen bij te weinig spreiding;
+  - koers met kantelcorrectie (versnelling + magneetveld) en afwijking +2,5°;
+  - peiling en afstand tussen twee punten in micrograden (haversine/equirectangular is genoeg binnen een speelveld);
+  - ringpatroon: richting relatief aan de koers → 8 kleuren met interpolatie, plus de standen geen fix, aangekomen,
+    noorden; met `RING_LED0_DEG` en `RING_CLOCKWISE` als parameters.
+  - Testgevallen o.a.: noorden bij koers 0/90/180/270, interpolatie bij 22,5°, kantelen 20° verandert de koers < 3°,
+    afstand en peiling tussen twee bekende punten (controleer met een Python-berekening), wrap-around 359°→1°.
+- `src/compass.{h,cpp}`: retained topic `compass` lezen (via `mqtt_link`), het bericht in NVS bewaren
+  (`config_store`), GPS-positie lezen (`getLat`/`getLon`, alleen bij een fix, alleen in het geheugen), de
+  kalibratieroutine in stappen, de ring tekenen via `led_ring` (nieuwe `paintCompass`, voorrang zoals in de
+  besluiten), en `target_distance_m`/`target_bearing_deg` als metingen.
+- `sensors.cpp`: de gecorrigeerde `heading_deg`; de GPS-positie alleen doorgeven aan `compass`, nergens loggen.
+- Onderdeel `compass`: `detail` "gekalibreerd"/"niet gekalibreerd".
+- Assen: controleer in de datasheet/schema van de ADA-5543 of de assen van LIS3MDL en LSM6DS3TR-C gelijk liggen;
+  zo niet, leg de omzetting vast in `pins.h` met bron.
+- `FIRMWARE_VERSION` naar 0.6.0. Na groene builds en native tests: OTA naar het dev-bord, controleren dat 0.6.0
+  draait en verbonden is, en met `tools/watch_device.py` dat een gepubliceerd `compass`-bericht wordt gelezen.
+
+## Fase 3 – Integratie (sequentieel)
+
+**Doel**: tracks samenvoegen, types genereren, fixtures tegen de echte backend controleren en de stromen end-to-end
+testen.
+
+- Mergen in stappen (A → pytest/ruff; B → lint/build/test; C → pio-builds, native tests en `test_contract.py`).
+- Types opnieuw genereren; de fixtures van track B vergelijken met echte antwoorden van `GET /devices/{id}`,
+  `POST /player/test-quest`.
+- E2E (`frontend/e2e/compass.spec.ts`, met simulator en broker): beheerder kiest "Doel van de opdracht", geeft een
+  testopdracht naar een plek, de simulator logt het doel, de kaart toont de afstand die kleiner wordt; testopdracht
+  stoppen → de simulator krijgt `off`. Fouten "volgens de foutcodetabel" in fase 1. Let op de gedeelde staat van de
+  bestaande specs (onboarding-spec; todo `specs-onafhankelijk-maken.md`).
+- Ontwerp bijwerken: `03-hardware-en-koppeling.md` (topic, commando, metingen), `04-datamodel.md`
+  (`compass_mode`, `cancelled`, `test`, `go_to_place`), `05-api-en-toegang.md` (drie endpoints),
+  `06-schermen.md` (#9 kaart Kompas), `08-randvoorwaarden-en-scope.md` (privacyregel GPS: positie alleen op het
+  apparaat, afstand/peiling naar het doel wel naar de app).
+- De open vraag `kompas-op-communicator.md` bijwerken met wat er nu gebouwd is (het besluit over het spelgebruik
+  blijft bij de game-designer).
+- Hardware-checklist voor de gebruiker opstellen (hieronder) en de sprint pas afsluiten na zijn bevestiging.
+
+### Hardwarestop (gebruiker)
+
+1. Firmware 0.6.0 staat erop (OTA door track C, of `appcreator flash`); #9 toont 0.6.0 en online.
+2. Stand "Noorden" kiezen; "Kompas kalibreren" en 20 s rondjes en achtjes draaien. Onderdeel Kompas: "gekalibreerd".
+3. Oriëntatie: de communicator met de kop omhoog naast het kompas van een telefoon. Meld welke led oplicht als de
+   telefoon noorden aangeeft, en of de led meedraait de goede kant op als je draait. De leider past `RING_LED0_DEG`/
+   `RING_CLOCKWISE` aan en zet de firmware via OTA opnieuw op het bord.
+4. Schuin houden (± 20°): de led blijft ongeveer op het noorden.
+5. Buiten: testopdracht naar een plek ≥ 30 m verderop. De ring wijst ernaartoe (zonder fix eerst rondlopend goud),
+   #9 toont de afstand, en binnen de straal pulseert de ring groen. Wifi uit/buiten bereik: de ring blijft wijzen.
+6. Testopdracht stoppen → de ring toont weer de kop.

@@ -132,6 +132,23 @@ Herzien op 2026-11-07 na het onboardingbesluit (`.docs/game-design/brainstorm/on
   - Berichten: geen
   - Firmware: geen
 
+## [ ] Sprint 5b: [`sprint-5b-kompas`](sprint-5b-kompas/bouwplan.md) (tussensprint)
+
+Tussensprint (2026-11-07): de led-ring als kompasnaald. Een eerste antwoord op de open vraag `kompas-op-communicator.md`.
+
+- [ ] **30. Kompas wijst het noorden:** de beheerder zet de kompasstand op "noorden" en kalibreert het kompas; de led die naar het noorden wijst licht op, ook als de communicator schuin wordt gehouden.
+  - Entiteiten: `devices.compass_mode` (migratie 0007)
+  - Endpoints: `PUT /devices/{id}/compass`; `DeviceRead.compass`
+  - Schermen: #9 Apparaten, tab Overzicht (kaart Kompas)
+  - Berichten: retained topic `compass`, commando `calibrate_compass`; `heading_deg` gekalibreerd en kantelgecorrigeerd
+  - Firmware 0.6.0: `lib/compass` (kalibratie, kantelcorrectie, ringpatroon), kalibratie in NVS, voorrang op de ring
+- [ ] **31. Kompas wijst naar het doel:** een open quest met een plek (testopdracht `go_to_place` vanaf #9) laat de ring naar die plek wijzen, ook zonder wifi; binnen de straal pulseert de ring groen en de app toont de afstand.
+  - Entiteiten: `quests.status` `cancelled`, `quests.source` `test`, questtype `go_to_place`
+  - Endpoints: `POST`/`DELETE /player/test-quest`
+  - Schermen: #9 Apparaten (testopdracht, koers en afstand)
+  - Berichten: `compass` met `target` (`lat_e6`, `lon_e6`, `radius_m`); metingen `target_distance_m`, `target_bearing_deg`
+  - Firmware: GPS-positie alleen in het geheugen, peiling en afstand, het bericht in NVS
+
 ## [ ] Sprint 6: `sprint-6-buiten-energie`
 
 Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator.
