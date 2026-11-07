@@ -23,6 +23,7 @@ from app.models.player import Player
 from app.models.quest import Quest, QuestSource, QuestStatus
 from app.services.console import build_console_read
 from app.services.console_events import console_listener, listener_count, notify_console
+from app.services.outings import chunks_received
 from app.services.quest_catalog import ONBOARDING_SERIES
 from tests.conftest import player_cookie
 from tests.factories import (
@@ -205,7 +206,7 @@ async def add_chunks(db, session: LogSession, seqs: range, received_at: datetime
             log_session_id=session.id,
             seq=seq,
             start_ms=4000 + seq * 60_000,
-            payload={},
+            payload={"activity": "s" * 60},
             received_at=received_at,
         )
         for seq in seqs
@@ -230,6 +231,29 @@ async def test_sync_while_an_outing_is_receiving(db):
     assert sync.receiving is True
     assert sync.chunks_pending == 4
     assert sync.last_chunk_at == NOW - timedelta(minutes=20)
+
+
+async def test_sync_counts_the_same_chunks_as_the_outing_page(db):
+    """#2 ("Log komt binnen") and #7 ("Stukken komen binnen (N ontvangen)") show the same number."""
+    player, device = await linked(db)
+    session = await make_log_session(db, device)
+    # a short last chunk (30 s) and one chunk of indoor minutes before the outing
+    await add_chunks(db, session, range(9, 14), received_at=NOW - timedelta(minutes=1))
+    db.add(
+        LogChunk(
+            log_session_id=session.id,
+            seq=14,
+            start_ms=4000 + 14 * 60_000,
+            payload={"activity": "s" * 30},
+            received_at=NOW,
+        )
+    )
+    await db.commit()
+    outing = await make_outing(db, device, log_session=session, status=OutingStatus.RECEIVING)
+
+    sync = (await build_console_read(db, player.id, now=NOW)).sync
+    assert sync.chunks_pending == await chunks_received(db, outing)
+    assert sync.chunks_pending == 5
 
 
 async def test_sync_with_recent_chunks_but_no_outing(db):

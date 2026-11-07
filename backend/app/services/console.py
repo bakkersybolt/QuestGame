@@ -17,13 +17,11 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.iot import contract
 from app.models.device import Device, Telemetry
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
 from app.models.log import LogChunk, LogSession
 from app.models.message import Message
 from app.models.meter import Meter, MeterKey, MeterState
-from app.models.outing import Outing, OutingStatus
 from app.models.player import Player
 from app.models.quest import Quest, QuestSource, QuestStatus
 from app.schemas.console import (
@@ -200,57 +198,28 @@ async def build_console_read(db: AsyncSession, player_id: int, now: datetime | N
 
 async def _sync(db: AsyncSession, player_id: int, now: datetime) -> ConsoleSync:
     """Whether the log of the linked communicator(s) is coming in: an outing still `receiving`, or a chunk in
-    the last SYNC_RECENT_WINDOW. `chunks_pending` counts the chunks of the receiving outings (from their
-    first minute on); without one, the chunks of that recent window."""
-    device_pks = select(Device.id).where(Device.player_id == player_id)
-    last_chunk_at = await db.scalar(
-        select(func.max(LogChunk.received_at))
-        .join(LogSession, LogChunk.log_session_id == LogSession.id)
-        .where(LogSession.device_pk.in_(device_pks))
+    the last SYNC_RECENT_WINDOW. `chunks_pending` counts the chunks of the receiving outings with
+    `log_sync.sync_state`, so #2 shows the same number as #7; without such an outing, the chunks of that
+    recent window."""
+    from app.services.log_sync import (
+        sync_state,  # in the function: log_sync -> outings -> evaluation -> console
     )
-    receiving_outings = (
-        await db.scalars(
-            select(Outing).where(Outing.device_pk.in_(device_pks), Outing.status == OutingStatus.RECEIVING)
-        )
-    ).all()
-    recent = last_chunk_at is not None and now - _utc(last_chunk_at) <= SYNC_RECENT_WINDOW
-    if not receiving_outings and not recent:
+
+    device_pks = list(await db.scalars(select(Device.id).where(Device.player_id == player_id)))
+    states = [await sync_state(db, device_pk) for device_pk in device_pks]
+    moments = [state.last_chunk_at for state in states if state.last_chunk_at is not None]
+    last_chunk_at = max(moments) if moments else None
+    if any(state.receiving for state in states):
+        pending = sum(state.chunks_received for state in states if state.receiving)
+        return ConsoleSync(receiving=True, chunks_pending=pending, last_chunk_at=last_chunk_at)
+    if last_chunk_at is None or now - _utc(last_chunk_at) > SYNC_RECENT_WINDOW:
         return ConsoleSync(receiving=False, chunks_pending=0, last_chunk_at=last_chunk_at)
-
-    pending = 0
-    for outing in receiving_outings:
-        pending += await _chunks_since(db, outing)
-    if not receiving_outings:
-        pending = (
-            await db.scalar(
-                select(func.count(LogChunk.id))
-                .join(LogSession, LogChunk.log_session_id == LogSession.id)
-                .where(
-                    LogSession.device_pk.in_(device_pks),
-                    LogChunk.received_at >= now - SYNC_RECENT_WINDOW,
-                )
-            )
-            or 0
-        )
-    return ConsoleSync(receiving=True, chunks_pending=pending, last_chunk_at=last_chunk_at)
-
-
-async def _chunks_since(db: AsyncSession, outing: Outing) -> int:
-    """The chunks of the session of `outing` that end after its first minute starts (a chunk is at most one
-    minute: LOG_CHUNK_MAX_SECONDS)."""
-    if outing.log_session_id is None:
-        return 0
-    session = await db.get(LogSession, outing.log_session_id)
-    if session is None or session.boot_epoch is None:
-        return 0
-    offset_ms = round((_utc(outing.started_at).timestamp() - session.boot_epoch) * 1000)
-    count = await db.scalar(
-        select(func.count(LogChunk.id)).where(
-            LogChunk.log_session_id == session.id,
-            LogChunk.start_ms > offset_ms - contract.LOG_CHUNK_MAX_SECONDS * 1000,
-        )
+    recent = await db.scalar(
+        select(func.count(LogChunk.id))
+        .join(LogSession, LogChunk.log_session_id == LogSession.id)
+        .where(LogSession.device_pk.in_(device_pks), LogChunk.received_at >= now - SYNC_RECENT_WINDOW)
     )
-    return count or 0
+    return ConsoleSync(receiving=True, chunks_pending=recent or 0, last_chunk_at=last_chunk_at)
 
 
 async def root_quest(db: AsyncSession, quest: Quest) -> Quest:
