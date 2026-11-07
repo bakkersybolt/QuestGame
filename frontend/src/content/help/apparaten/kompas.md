@@ -1,21 +1,21 @@
 ---
 title: Kompas
 category: apparaten
-keywords: [kompas, led-ring, noorden, doel, testopdracht, kalibreren, uitlijnen, afstand]
+keywords: [kompas, led-ring, naald, noorden, doel, testopdracht, kalibreren, uitlijnen, afstand, kalibratie verworpen]
 roles: []
-status: draft
+status: published
 updated: sprint-5b-kompas
 ---
 
 ## Wat is het
 
-Het blok **Kompas** op de tab **Overzicht** laat de led-ring van de communicator werken als kompasnaald. Bovenaan staat de stand van het kompas, zoals "Kompas: gekalibreerd en uitgelijnd".
+Het blok **Kompas** op de tab **Overzicht** laat de led-ring van de communicator werken als kompasnaald. Bovenaan staat bijvoorbeeld "Kompas: gekalibreerd en uitgelijnd".
 
 ## De standen
 
 - **Uit**: de ring toont de kleur van de kop.
 - **Noorden**: een ijsblauw licht wijst naar het noorden.
-- **Doel van de opdracht**: een gouden licht wijst naar de plek van de opdracht. Dichtbij pulseert de ring groen. Zonder satellieten loopt een zwak licht rond.
+- **Doel van de opdracht**: een gouden licht wijst naar de plek. Dichtbij pulseert de ring groen. Zonder satellieten loopt een zwak licht rond.
 
 ## Zo geef je een testopdracht
 
@@ -26,18 +26,19 @@ Het blok **Kompas** op de tab **Overzicht** laat de led-ring van de communicator
 
 ## Kalibreren en uitlijnen
 
-Eerst kalibreren: kies **Kompas kalibreren** en draai de communicator 20 tellen in rondjes en achtjes, weg van metaal.
+Eerst kalibreren: kies **Kompas kalibreren** en draai de communicator 20 tellen in rondjes en achtjes.
 
 Daarna, één keer na het inbouwen, de ring uitlijnen:
 
 1. Kies **Ring uitlijnen**. Er brandt één led.
 2. Houd de communicator rechtop en draai tot die led naar het noorden wijst (kompas van je telefoon).
-3. Kies **Vastleggen**, of **Annuleren**. Na 2 minuten stopt het vanzelf.
+3. Kies **Vastleggen** of **Annuleren**. Na 2 minuten stopt het vanzelf.
 
-Het blok meldt of het gelukt is. Verworpen? Probeer opnieuw, verder van metaal.
+Het blok meldt of het gelukt is. **Kalibratie verworpen**? Probeer het opnieuw, verder van metaal.
 
 ## Goed om te weten
 
 - **Deze plek bestaat niet meer.**: kies een andere plek.
 - **Er is geen communicator gekoppeld.**: koppel eerst een speler (zie [Koppeling met de speler](koppeling.md)).
-- De afstand verschijnt alleen met satellieten.
+- Een afgebroken onboardingopdracht komt terug met **Onboarding opnieuw starten** ([Instellingen](../beheer/instellingen.md)).
+- **Afstand tot het doel** verschijnt alleen met satellieten.
