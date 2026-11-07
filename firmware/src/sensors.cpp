@@ -26,7 +26,8 @@ using components::Id;
 using components::State;
 
 constexpr unsigned long READ_MS = 2000;     // temperature, battery, steps
-constexpr unsigned long FAST_MS = 200;      // acceleration and heading (live)
+constexpr unsigned long MOTION_MS = 25;     // accelerometer, gyroscope and compass: ~40 readings per second
+constexpr unsigned long MOTION_REPORT_STEPS = 2000;  // log the read time once, after ~50 s
 constexpr unsigned long GPS_MS = 5000;      // satellites
 constexpr unsigned long GPS_TEST_MS = 1000;  // satellites during the satellite test
 constexpr unsigned long GPS_COMPASS_MS = 1000;  // satellites + position while the compass points to a target
@@ -42,7 +43,11 @@ DFRobot_GNSS_I2C gnss(&Wire, pins::ADDR_GPS);
 bool imuOk = false, compassOk = false, climateOk = false, batteryOk = false, gpsOk = false;
 float tempC = NAN, humidity = NAN, batteryPct = NAN, batteryV = NAN, gpsSats = NAN, steps = NAN;
 float accelG = NAN, headingDeg = NAN;
-unsigned long lastRead = 0, lastFast = 0, lastGps = 0, lastRetry = 0;
+unsigned long lastRead = 0, lastMotion = 0, lastGps = 0, lastRetry = 0;
+// Time spent on the bus per motion step (logged once: the I2C bus runs at 100 kHz)
+uint32_t motionSteps = 0, motionUsTotal = 0, motionUsMax = 0;
+unsigned long motionSince = 0;
+bool motionReported = false;
 
 // GPS diagnosis (diag message): register reads and the NMEA sentences, without position
 uint32_t gpsReads = 0, gpsReadErrors = 0;
@@ -91,8 +96,10 @@ bool start(Id id, TwoWire& bus, uint8_t address, bool (*driver)(), const char* n
 bool startImu() {
     if (!imu.begin_I2C(pins::ADDR_IMU, &Wire)) return false;
     imu.setAccelRange(LSM6DS_ACCEL_RANGE_8_G);
-    imu.setAccelDataRate(LSM6DS_RATE_52_HZ);
-    imu.setGyroDataRate(LSM6DS_RATE_52_HZ);
+    imu.setGyroRange(LSM6DS_GYRO_RANGE_500_DPS);  // a child swings fast, but rarely more than 500 degrees per second
+    // 104 Hz: a fresh value for every motion step (MOTION_MS); the pedometer needs at least 26 Hz
+    imu.setAccelDataRate(LSM6DS_RATE_104_HZ);
+    imu.setGyroDataRate(LSM6DS_RATE_104_HZ);
     imu.enablePedometer(true);
     imu.resetPedometer();
     return true;
@@ -102,7 +109,7 @@ bool startCompass() {
     if (!magnetometer.begin_I2C(pins::ADDR_COMPASS, &Wire)) return false;
     magnetometer.setPerformanceMode(LIS3MDL_MEDIUMMODE);
     magnetometer.setOperationMode(LIS3MDL_CONTINUOUSMODE);
-    magnetometer.setDataRate(LIS3MDL_DATARATE_10_HZ);
+    magnetometer.setDataRate(LIS3MDL_DATARATE_80_HZ);  // a fresh value for every motion step (MOTION_MS)
     magnetometer.setRange(LIS3MDL_RANGE_4_GAUSS);
     return true;
 }
@@ -206,9 +213,12 @@ void readSlow() {
     }
 }
 
-void readFast() {
+/** One motion step: accelerometer + gyroscope (one burst) and compass, fed to the compass module. */
+void readMotion() {
+    unsigned long started = micros();
     // Gravity for the tilt correction of the compass; zero (= lying flat) without a working IMU
-    compass_math::Vec3 accel = {0, 0, 0};
+    compass_math::Vec3 accel = {0, 0, 0}, gyro = {0, 0, 0};
+    bool hasGyro = false;
     if (imuOk) {
         sensors_event_t a, g, t;
         if (imu.getEvent(&a, &g, &t)) {
@@ -216,6 +226,8 @@ void readFast() {
                             a.acceleration.z * a.acceleration.z);
             accelG = m / SENSORS_GRAVITY_STANDARD;
             accel = {a.acceleration.x, a.acceleration.y, a.acceleration.z};
+            gyro = {g.gyro.x, g.gyro.y, g.gyro.z};  // rad/s, same axes as the accelerometer
+            hasGyro = true;
         } else {
             lost(Id::Imu, imuOk, accelG, &steps);
         }
@@ -223,13 +235,29 @@ void readFast() {
     if (compassOk) {
         sensors_event_t m;
         if (magnetometer.getEvent(&m)) {
-            // Calibrated, tilt compensated and towards geographic north (lib/compass, via the compass module)
-            ::compass::feed(compass_math::Vec3{m.magnetic.x, m.magnetic.y, m.magnetic.z}, accel);
-            headingDeg = ::compass::headingDeg();
+            // Calibrated, turned into the axes of the IMU, tilt compensated and filtered (compass module, lib/compass)
+            ::compass::feed(compass_math::Vec3{m.magnetic.x, m.magnetic.y, m.magnetic.z}, true, accel, gyro, hasGyro);
         } else {
             ::compass::lost();
             lost(Id::Compass, compassOk, headingDeg);
         }
+    } else {
+        ::compass::feed(compass_math::Vec3{0, 0, 0}, false, accel, gyro, hasGyro);
+    }
+    headingDeg = ::compass::headingDeg();
+
+    uint32_t took = micros() - started;
+    if (motionReported) return;
+    if (motionSteps == 0) motionSince = millis();
+    motionSteps++;
+    motionUsTotal += took;
+    if (took > motionUsMax) motionUsMax = took;
+    if (motionSteps >= MOTION_REPORT_STEPS) {
+        motionReported = true;
+        float seconds = (millis() - motionSince) / 1000.0f;
+        LOGC_INFO(contract::COMPONENT_COMPASS, "Beweging: %.1f metingen/s, sensoren lezen gem. %.2f ms, max %.2f ms",
+                  seconds > 0 ? (motionSteps - 1) / seconds : 0.0f, motionUsTotal / 1000.0f / motionSteps,
+                  motionUsMax / 1000.0f);
     }
 }
 
@@ -400,9 +428,10 @@ void maintain() {
             checkCamera();
         }
     }
-    if (now - lastFast >= FAST_MS) {
-        lastFast = now;
-        readFast();
+    if (now - lastMotion >= MOTION_MS) {
+        // Keep the rhythm without catching up after a slow loop
+        lastMotion = (now - lastMotion < 2 * MOTION_MS) ? lastMotion + MOTION_MS : now;
+        readMotion();
     }
     if (now - lastRead >= READ_MS) {
         lastRead = now;
@@ -489,6 +518,7 @@ size_t liveMeasurements(contract::Measurement* out, size_t max) {
     size_t n = 0;
     if (n < max) out[n++] = {contract::MEASURE_ACCEL_G, accelG};
     if (n < max) out[n++] = {contract::MEASURE_HEADING_DEG, headingDeg};
+    n += ::compass::diagnosis(out + n, max - n);  // raw field, acceleration and tilt: only live
     n += ::compass::measurements(out + n, max - n);
     return n;
 }

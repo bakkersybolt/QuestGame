@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "compass_filter.h"
 #include "compass_ring.h"
 #include "components.h"
 #include "config_store.h"
@@ -19,15 +20,18 @@ namespace {
 constexpr unsigned long FRAME_MS = 20;
 constexpr unsigned long POSITION_MAX_AGE_MS = 15000;  // a fix older than this counts as no fix
 constexpr unsigned long HEADING_MAX_AGE_MS = 2000;    // no reading for this long: heading unknown
-constexpr float SMOOTHING = 0.5f;                     // share of a new reading in the heading (5 readings/s)
 constexpr unsigned long ALIGN_TIMEOUT_MS = 120000;     // align_ring start without confirm: cancelled after 2 min
-constexpr size_t ALIGN_SAMPLES = 5;                     // the mean of the last ~1 s of readings (5 per second)
-constexpr size_t ALIGN_MIN_SAMPLES = 3;
+constexpr size_t ALIGN_SAMPLES = 40;                    // the mean of the last ~1 s of readings (~40 per second)
+constexpr size_t ALIGN_MIN_SAMPLES = 10;
 constexpr unsigned long ALIGN_SAMPLE_MAX_AGE_MS = 2000;  // the newest reading must be this fresh at confirm
 
 // Without an alignment: the heading of +x of a flat board, led 0 at RING_LED0_DEG. Aligned: the heading of led 0.
 const compass_ring::Layout LAYOUT_UNALIGNED = {pins::RING_LED0_DEG, pins::RING_CLOCKWISE};
 const compass_ring::Layout LAYOUT_ALIGNED = {0.0f, pins::RING_CLOCKWISE};
+
+static_assert(compass_math::axesHandedness(pins::MAG_AXES[0], pins::MAG_AXES[1], pins::MAG_AXES[2]) == 1,
+              "pins::MAG_AXES must be a rotation of x, y, z (each axis once, determinant +1)");
+const compass_math::AxisMap MAG_MAP = {{pins::MAG_AXES[0], pins::MAG_AXES[1], pins::MAG_AXES[2]}};
 
 contract::CompassMessage current = {};
 compass_ring::Mode mode = compass_ring::Mode::Off;
@@ -40,7 +44,7 @@ bool isAligned = false;
 
 // align_ring in steps: start lights led 0, feed() keeps the last readings, confirm averages them
 struct Sample {
-    compass_math::Vec3 mag;  // with MAG_SIGN, without calibration (applied at confirm)
+    compass_math::Vec3 mag;  // raw, in the axes of the LIS3MDL (calibration and MAG_AXES applied at confirm)
     compass_math::Vec3 accel;
 };
 bool aligning = false;
@@ -49,10 +53,14 @@ Sample samples[ALIGN_SAMPLES];
 size_t sampleCount = 0, sampleNext = 0;
 unsigned long lastSampleAt = 0;
 
-// Heading as a smoothed unit vector (averaging angles directly breaks at 359 -> 0)
-float headingSin = 0, headingCos = 0;
-bool headingValid = false;
-unsigned long headingAt = 0;
+// The heading: gravity smoothed, gyroscope + compass in a complementary filter (lib/compass, compass_filter)
+compass_filter::Estimator estimator;
+unsigned long lastFeedAt = 0, lastFeedUs = 0;
+bool fed = false;
+
+// The last reading for the diagnosis in the live stream (tools/compass_axes.py)
+compass_math::Vec3 lastField = {NAN, NAN, NAN};  // calibrated, in the axes of the LIS3MDL
+compass_math::Vec3 lastAccel = {NAN, NAN, NAN};
 
 // Position: memory only (privacy), never logged, sent or stored
 bool hasFix = false;
@@ -96,7 +104,11 @@ void describe(const char* prefix) {
 }
 
 bool headingKnown(unsigned long now) {
-    return headingValid && now - headingAt < HEADING_MAX_AGE_MS;
+    return fed && now - lastFeedAt < HEADING_MAX_AGE_MS && !isnan(estimator.heading());
+}
+
+const compass_math::Alignment* activeAlignment() {
+    return isAligned ? &alignment : nullptr;
 }
 
 bool fix(unsigned long now) {
@@ -131,6 +143,7 @@ void finishCalibration() {
                   "Kalibratie verworpen: %s (spreiding x %.0f, y %.0f, z %.0f uT, %lu metingen); %s blijft", why,
                   spread[0], spread[1], spread[2], static_cast<unsigned long>(minMax.samples),
                   isCalibrated ? "de vorige kalibratie" : "zonder kalibratie");
+        components::republish();  // the app hears the outcome also when the detail stays the same
         return;
     }
     calibration = next;
@@ -143,6 +156,7 @@ void finishCalibration() {
               calibration.offset[0], calibration.offset[1], calibration.offset[2], calibration.scale[0],
               calibration.scale[1], calibration.scale[2], static_cast<unsigned long>(minMax.samples));
     refreshDetail();
+    components::republish();
 }
 
 void paint(unsigned long now) {
@@ -236,6 +250,10 @@ void begin() {
         LOGC_INFO(contract::COMPONENT_COMPASS, "Kompas bij opstarten: off (niets bewaard)");
     }
     LOGC_INFO(contract::COMPONENT_COMPASS, "Kompas %s", detail());
+    if (MAG_MAP.axis[0] != 1 || MAG_MAP.axis[1] != 2 || MAG_MAP.axis[2] != 3) {
+        LOGC_INFO(contract::COMPONENT_COMPASS, "Kompasassen omgezet: {%d, %d, %d}", MAG_MAP.axis[0], MAG_MAP.axis[1],
+                  MAG_MAP.axis[2]);
+    }
 }
 
 void maintain() {
@@ -268,46 +286,61 @@ void onMessage(const contract::CompassMessage& message) {
     }
 }
 
-void feed(const compass_math::Vec3& magUt, const compass_math::Vec3& accel) {
-    compass_math::Vec3 mag = {magUt.x * pins::MAG_SIGN_X, magUt.y * pins::MAG_SIGN_Y, magUt.z * pins::MAG_SIGN_Z};
+void feed(const compass_math::Vec3& magUt, bool hasMag, const compass_math::Vec3& accel,
+          const compass_math::Vec3& gyro, bool hasGyro) {
     unsigned long now = millis();
-    if (calibrating) {
-        compass_math::add(minMax, mag);
+    unsigned long nowUs = micros();
+    float dt = fed ? static_cast<float>(nowUs - lastFeedUs) / 1e6f : 0.0f;
+    lastFeedUs = nowUs;
+    lastFeedAt = now;
+    fed = true;
+    if (hasMag && calibrating) {
+        compass_math::add(minMax, magUt);
     }
-    if (aligning) {
-        samples[sampleNext] = {mag, accel};
+    if (hasMag && aligning) {
+        samples[sampleNext] = {magUt, accel};
         sampleNext = (sampleNext + 1) % ALIGN_SAMPLES;
         if (sampleCount < ALIGN_SAMPLES) sampleCount++;
         lastSampleAt = now;
     }
-    compass_math::Vec3 corrected = compass_math::apply(calibration, mag);
-    float h = isAligned ? compass_math::trueHeading(corrected, accel, alignment)
-                        : compass_math::trueHeading(corrected, accel);
-    if (isnan(h)) {
-        headingValid = false;  // e.g. tilted too far from the aligned "up": no reliable direction
-        return;
-    }
-    float rad = h * static_cast<float>(M_PI) / 180.0f;
-    if (!headingKnown(now)) {
-        headingSin = sinf(rad);
-        headingCos = cosf(rad);
-    } else {
-        headingSin += SMOOTHING * (sinf(rad) - headingSin);
-        headingCos += SMOOTHING * (cosf(rad) - headingCos);
-    }
-    headingValid = true;
-    headingAt = now;
+    // Calibration in the own axes of the LIS3MDL, then into the axes of the accelerometer
+    compass_math::Vec3 field = hasMag ? compass_math::apply(calibration, magUt) : compass_math::Vec3{NAN, NAN, NAN};
+    lastField = field;
+    lastAccel = accel;
+    compass_filter::Reading reading;
+    reading.accel = accel;
+    reading.gyro = gyro;
+    reading.hasGyro = hasGyro;
+    reading.mag = compass_math::remap(MAG_MAP, field);
+    reading.hasMag = hasMag;
+    estimator.update(reading, dt, activeAlignment());
 }
 
 void lost() {
-    headingValid = false;
+    estimator.reset();
+    lastField = {NAN, NAN, NAN};
 }
 
 float headingDeg() {
     if (!headingKnown(millis())) {
         return NAN;
     }
-    return compass_math::wrap360(atan2f(headingSin, headingCos) * 180.0f / static_cast<float>(M_PI));
+    return estimator.heading();
+}
+
+size_t diagnosis(contract::Measurement* out, size_t max) {
+    size_t n = 0;
+    auto put = [&](const char* key, float value, double unit) {
+        if (n < max) out[n++] = {key, isfinite(value) ? round(value / unit) * unit : NAN};
+    };
+    put(contract::MEASURE_MAG_X_UT, lastField.x, 0.01);
+    put(contract::MEASURE_MAG_Y_UT, lastField.y, 0.01);
+    put(contract::MEASURE_MAG_Z_UT, lastField.z, 0.01);
+    put(contract::MEASURE_ACC_X, lastAccel.x, 0.001);
+    put(contract::MEASURE_ACC_Y, lastAccel.y, 0.001);
+    put(contract::MEASURE_ACC_Z, lastAccel.z, 0.001);
+    put(contract::MEASURE_TILT_DEG, estimator.tiltDeg(activeAlignment()), 0.1);
+    return n;
 }
 
 bool wantsPosition() {
@@ -373,7 +406,7 @@ ConfirmResult confirmAlignment() {
         accel = {accel.x + samples[i].accel.x, accel.y + samples[i].accel.y, accel.z + samples[i].accel.z};
     }
     float n = static_cast<float>(sampleCount);
-    mag = compass_math::apply(calibration, {mag.x / n, mag.y / n, mag.z / n});
+    mag = compass_math::remap(MAG_MAP, compass_math::apply(calibration, {mag.x / n, mag.y / n, mag.z / n}));
     accel = {accel.x / n, accel.y / n, accel.z / n};
     compass_math::Alignment next = alignment;
     compass_math::AlignResult result = compass_math::align(mag, accel, next);
@@ -386,7 +419,7 @@ ConfirmResult confirmAlignment() {
     alignment = next;
     isAligned = true;
     aligning = false;
-    headingValid = false;  // the heading now belongs to led 0: start the smoothing afresh
+    estimator.forgetHeading();  // the heading now belongs to led 0: start the smoothing afresh
     repaint = true;
     if (!config_store::saveRingAlignment(alignment)) {
         LOGC_WARN(contract::COMPONENT_COMPASS, "Uitlijning niet bewaard in NVS");
@@ -394,6 +427,7 @@ ConfirmResult confirmAlignment() {
     LOGC_INFO(contract::COMPONENT_COMPASS, "Ring uitgelijnd: as %.2f/%.2f/%.2f, led 0 %.2f/%.2f/%.2f", alignment.up.x,
               alignment.up.y, alignment.up.z, alignment.led0.x, alignment.led0.y, alignment.led0.z);
     refreshDetail();
+    components::republish();
     return ConfirmResult::Ok;
 }
 

@@ -30,17 +30,26 @@ void maintain();
 void onMessage(const contract::CompassMessage& message);
 
 /**
- * A reading of the magnetometer (uT) and the accelerometer (any unit, pointing up at rest; zero vector when the
- * IMU is missing), in the axes of the sensor board. Called by sensors about 5 times per second.
+ * One reading of the sensors (~40 per second, sensors.cpp): the magnetometer raw in its own axes (uT; hasMag false
+ * without a reading), the accelerometer (m/s2, pointing up at rest; zero vector when the IMU is missing) and the
+ * gyroscope (rad/s, same axes; hasGyro false without). The calibration works in the axes of the LIS3MDL, then
+ * pins::MAG_AXES turns the field into those of the accelerometer; lib/compass/compass_filter smooths the heading.
  */
-void feed(const compass_math::Vec3& magUt, const compass_math::Vec3& accel);
-/** The magnetometer stopped answering: no heading until the next feed(). */
+void feed(const compass_math::Vec3& magUt, bool hasMag, const compass_math::Vec3& accel,
+          const compass_math::Vec3& gyro, bool hasGyro);
+/** The magnetometer stopped answering: the filter starts afresh. */
 void lost();
 /**
- * The corrected heading of the device (0..360, geographic north): of led 0 after align_ring, else of +x. NaN when
- * unknown, also while the tube is tilted more than compass_math::MAX_RING_TILT_DEG from the aligned "up".
+ * The filtered heading of the device (0..360, geographic north): of led 0 after align_ring, else of +x. NaN when
+ * unknown, also once the tube is tilted more than compass_math::MAX_RING_TILT_DEG from the aligned "up" for longer
+ * than compass_filter::HOLD_S.
  */
 float headingDeg();
+/**
+ * The diagnosis for the live stream: mag_x/y/z_ut (calibrated, own axes of the LIS3MDL), acc_x/y/z (m/s2) and
+ * tilt_deg (smoothed gravity against the aligned "up"); returns how many were added (NaN = left out).
+ */
+size_t diagnosis(contract::Measurement* out, size_t max);
 
 /** True while the compass needs the GPS position (mode target). */
 bool wantsPosition();

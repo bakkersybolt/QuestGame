@@ -13,6 +13,8 @@ enum class State { Ok, Missing, Error, Unchecked, Disabled };
 /** Sets the state with an optional explanation (copied, max 63 chars); a real change is published soon. */
 void set(Id id, State state, const char* detail = nullptr);
 State state(Id id);
+/** Publishes again soon even when nothing changed (e.g. the outcome of a calibration with the same detail). */
+void republish();
 /** Publishes after a (re)connect to the broker and after changes, at most once per second. */
 void maintain();
 
