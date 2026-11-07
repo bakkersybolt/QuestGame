@@ -4,6 +4,9 @@
     backend/.venv/bin/python tools/simulate_device.py --device-id kas-2 --interval 2
     backend/.venv/bin/python tools/simulate_device.py --rollback      # as after a failed OTA update
     backend/.venv/bin/python tools/simulate_device.py --device-id kas-2 --clear-retained  # before removing it
+    backend/.venv/bin/python tools/simulate_device.py --scenario partial --exit-when-done
+    backend/.venv/bin/python tools/simulate_device.py --scenario first_contact_series --step 2
+    backend/.venv/bin/python tools/simulate_device.py --scenario full --drop-after 5   # then start again
 
 Creates the device through the API (or gives an existing one a new password), connects to the broker with
 its own account and then sends status, info, telemetry and logs, and answers commands with an ack.
@@ -23,6 +26,13 @@ The compass follows the retained topic `compass` and logs it ("kompas: doel 10 m
 telemetry has a fake `target_distance_m` that shrinks 5 m per message down to 0, and a `target_bearing_deg`.
 The parts (`components`) are those of the test set on 2026-11-03: everything works except the camera, and
 there is no SD card; the keypad is turned off (KEYPAD_ENABLED=0).
+`signal` acks at once and logs "Signaal contact: flitst 4× lavendel" (the color of the element). Like the
+firmware it remembers the last 8 command ids: the same id again only gets its first ack, without running.
+The continuous log (sprint 6, tools/sim_scenarios.py): `--scenario` plays an afternoon (times in the past,
+`--speed` log minutes per real minute) as `log_chunk`s with a window of 4 and a resend after 30 s (shorter
+with --speed); a chunk is only deleted after its `log_chunk_ack`. The unacknowledged chunks are kept in a
+file (`--log-store`), so `--drop-after N` (stop after N chunks, like a lost connection) and a next start go on
+without loss. `--exit-when-done` stops once every chunk is acknowledged ("Scenario klaar").
 Keep it in step with the firmware: a new message or command works here first (skill device-koppeling).
 """
 
@@ -32,11 +42,16 @@ import functools
 import json
 import random
 import sys
+import tempfile
 import time
+from collections import OrderedDict
+from pathlib import Path
 
 import aiomqtt
 
+import sim_scenarios
 from devtools import ApiError, api_url, contract, device_credentials, lan_ip, mqtt_port
+from sim_scenarios import ChunkStore, LogSender, Step, chunk_text
 
 FIRMWARE = "sim-0.1.0"
 BOARD = "simulator"
@@ -77,6 +92,22 @@ TARGET_START_M = 60
 ALIGN_TIMEOUT_S = 120
 TARGET_STEP_M = 5
 TARGET_BEARING_DEG = 135.0
+
+# signal: the head flashes this many times in the color of the element (Dutch names for the log line)
+SIGNAL_FLASHES = 4
+SIGNAL_COLOR_NAMES = {"fire": "vuurrood", "wind": "lavendel", "ice": "ijsblauw", "water": "waterblauw"}
+assert set(SIGNAL_COLOR_NAMES) == set(contract.SIGNAL_COLORS)
+# Like the firmware: the last ids it remembers; the same id again only gets its first ack
+COMMAND_ID_MEMORY = 8
+# How often the log sender looks for chunks to (re)send, at most
+SEND_TICK_S = 0.2
+# Wait between the steps of a scenario, so the backend can evaluate the outing and open the next quest
+STEP_PAUSE_S = 3.0
+
+
+def default_log_store(device_id: str) -> Path:
+    """Where the unacknowledged chunks of a device stay between starts (the "flash" of the simulator)."""
+    return Path(tempfile.gettempdir()) / f"questgame-sim-{device_id}-log.json"
 
 
 def compass_detail(calibrated: bool, aligned: bool) -> str:
@@ -182,8 +213,43 @@ def mic_diag(seconds: int) -> dict[str, object]:
 
 
 class Simulator:
-    def __init__(self, device_id: str, interval: float, rollback: bool = False) -> None:
+    def __init__(
+        self,
+        device_id: str,
+        interval: float,
+        rollback: bool = False,
+        *,
+        store: ChunkStore | None = None,
+        steps: tuple[Step, ...] = (),
+        speed: float = sim_scenarios.DEFAULT_SPEED,
+        resend_after: float | None = None,
+        drop_after: int | None = None,
+        step_pause: float = STEP_PAUSE_S,
+        exit_when_done: bool = False,
+        fixture_times: bool = False,
+    ) -> None:
         self.device_id = device_id
+        # The continuous log: the store is the "flash" (unacknowledged chunks), the sender the window
+        self.store = store if store is not None else ChunkStore()
+        resend = resend_after if resend_after is not None else sim_scenarios.resend_after_for(speed)
+        self.sender = LogSender(self.store, resend_after=resend)
+        self.scenario = steps
+        self.speed = speed
+        self.drop_after = drop_after
+        self.chunks_published = 0  # first sends of this start (not the resends), for --drop-after
+        self.step_pause = step_pause
+        self.exit_when_done = exit_when_done
+        self.fixture_times = fixture_times
+        self.playback: asyncio.Task[None] | None = None
+        # Chunks of the running step that are not "logged" yet (they enter the store at --speed)
+        self.unlogged: list[sim_scenarios.Chunk] = []
+        # "done" (scenario acknowledged, --exit-when-done) or "drop" (--drop-after); run() then returns
+        self.stop_reason: str | None = None
+        self.stopped = asyncio.Event()
+        self.synced = asyncio.Event()  # set when the last unacknowledged chunk is acknowledged
+        self.client: aiomqtt.Client | None = None
+        # Command id -> its ack, the last COMMAND_ID_MEMORY (like the firmware)
+        self.recent_commands: OrderedDict[str, str] = OrderedDict()
         self.interval = interval
         # Reason of the "previous start" in info: --rollback acts as after a failed OTA update
         self.reset_reason = "ota_rollback" if rollback else "power_on"
@@ -198,7 +264,6 @@ class Simulator:
         self.spoke_at_start = False
         # The WAVs "on LittleFS": every phrase of the contract (remove one to test not_found)
         self.phrases: dict[str, str] = dict(contract.PHRASES)
-        self.last_phrase_id: str | None = None
         # The compass (retained topic `compass`; the firmware keeps it in NVS): off until a message comes
         self.compass_mode: str = contract.COMPASS_OFF
         self.target_distance_m: int | None = None
@@ -234,9 +299,105 @@ class Simulator:
         return True
 
     async def log(self, client: aiomqtt.Client, level: str, msg: str, component: str | None = None) -> None:
-        print(f"[{level}] {f'({component}) ' if component else ''}{msg}")
+        # flush: the e2e tests and agents read the output of a background process
+        print(f"[{level}] {f'({component}) ' if component else ''}{msg}", flush=True)
         fields = {"level": level, "msg": msg, **({"component": component} if component else {})}
         await client.publish(self.topic(contract.KIND_LOG), payload(**fields))
+
+    async def note(self, level: str, msg: str) -> None:
+        """A log line without a client at hand: over MQTT while connected, otherwise only printed."""
+        if self.client is not None:
+            try:
+                await self.log(self.client, level, msg)
+                return
+            except aiomqtt.MqttError:
+                pass
+        print(f"[{level}] {msg}", flush=True)
+
+    def stop(self, reason: str) -> None:
+        self.stop_reason = reason
+        self.stopped.set()
+
+    # --- The continuous log ---
+
+    async def play(self) -> None:
+        """Plays the steps of the scenario: each step's chunks enter the store one log minute at a time
+        (--speed), then it waits until all are acknowledged and the step pause has passed."""
+        total = len(self.scenario)
+        for number, step in enumerate(self.scenario, start=1):
+            chunks = step.chunks(fixture_times=self.fixture_times)
+            self.unlogged = list(chunks)
+            session = chunks[0]["session_id"]
+            await self.note(
+                "info",
+                f"Scenario stap {number}/{total} '{step.name}': {len(chunks)} stukken (sessie {session})",
+            )
+            while self.unlogged:
+                if self.speed > 0:
+                    await asyncio.sleep(len(self.unlogged[0]["activity"]) / self.speed)
+                self.store.add([self.unlogged.pop(0)])
+            await self.wait_until_synced()
+            await self.note("info", f"Stap {number}/{total} '{step.name}' klaar: alle stukken bevestigd")
+            if number < total:
+                await asyncio.sleep(self.step_pause)
+        if self.scenario:
+            await self.note("info", "Scenario klaar")
+        if self.exit_when_done:
+            await self.wait_until_synced()
+            self.stop("done")
+
+    async def wait_until_synced(self) -> None:
+        while not self.sender.idle:
+            self.synced.clear()
+            await self.synced.wait()  # set by handle_log_chunk_ack when the store is empty
+
+    def drop(self) -> None:
+        """--drop-after: the connection is gone. The rest of the step is logged anyway (the communicator keeps
+        logging offline) and stays in the store file for the next start; later steps are not played."""
+        self.store.add(self.unlogged)
+        self.unlogged = []
+        if self.playback is not None:
+            self.playback.cancel()
+            self.playback = None
+        self.stop("drop")
+
+    async def send_loop(self, client: aiomqtt.Client) -> None:
+        """Publishes what the window allows; after a (re)connect everything unacknowledged goes again."""
+        self.sender.reconnected()
+        tick = min(SEND_TICK_S, self.sender.resend_after / 5)
+        while True:
+            for chunk, again in self.sender.due():
+                raw = json.dumps(chunk, separators=(",", ":"))
+                qos = contract.DEVICE_KINDS[contract.KIND_LOG_CHUNK]
+                await client.publish(self.topic(contract.KIND_LOG_CHUNK), raw, qos)
+                if again:
+                    await self.log(
+                        client, "warn", f"Logstuk {chunk_text(chunk)} opnieuw verstuurd (geen bevestiging)"
+                    )
+                    continue
+                self.chunks_published += 1
+                print(f"→ logstuk {chunk_text(chunk)} verstuurd", flush=True)
+                if self.drop_after is not None and self.chunks_published >= self.drop_after:
+                    self.drop()
+                    return
+            await asyncio.sleep(tick)
+
+    async def handle_log_chunk_ack(self, client: aiomqtt.Client, raw: bytes) -> None:
+        """Like the firmware: delete the chunk after its ack; an ack for an unknown chunk is ignored."""
+        try:
+            ack = contract.LogChunkAck.model_validate_json(raw)
+        except ValueError:
+            await self.log(client, "warn", "Ongeldige bevestiging van een logstuk genegeerd")
+            return
+        name = f"{ack.session_id}/{ack.seq}"
+        if not self.sender.ack((ack.session_id, ack.seq)):
+            await self.log(client, "info", f"Dubbele bevestiging van logstuk {name} genegeerd")
+            return
+        print(f"✓ logstuk {name} bevestigd (nog {len(self.store)} onbevestigd)", flush=True)
+        if self.sender.idle:
+            self.synced.set()
+            if not self.unlogged:
+                await self.log(client, "info", "Log: alles bevestigd")
 
     async def run(self, client: aiomqtt.Client) -> None:
         await client.publish(
@@ -248,6 +409,7 @@ class Simulator:
         await client.subscribe(self.topic(contract.KIND_CMD), qos=contract.CMD_QOS)
         await client.subscribe(self.topic(contract.KIND_MODE), qos=contract.MODE_QOS)
         await client.subscribe(self.topic(contract.KIND_COMPASS), qos=contract.COMPASS_QOS)
+        await client.subscribe(self.topic(contract.KIND_LOG_CHUNK_ACK), qos=contract.LOG_CHUNK_ACK_QOS)
         await self.log(client, "info", f"Simulator '{self.device_id}' verbonden")
         if not self.spoke_at_start:
             # The firmware speaks at power-on (also without wifi); the simulator at its first connection
@@ -255,11 +417,25 @@ class Simulator:
             phrase = MODE_PHRASES.get(self.mode)
             if phrase:
                 await self.speak(client, phrase)
+        self.client = client
+        if self.store:
+            await self.log(client, "info", f"Log: {len(self.store)} onbevestigde stukken gaan eerst")
+        # The scenario lives across reconnects (the communicator keeps logging without a connection)
+        if (self.scenario or self.exit_when_done) and self.playback is None and self.stop_reason is None:
+            self.playback = asyncio.create_task(self.play(), name="scenario")
         telemetry = asyncio.create_task(self.telemetry_loop(client))
+        sender = asyncio.create_task(self.send_loop(client), name="log-sender")
+        commands = asyncio.create_task(self.command_loop(client), name="commands")
+        stopped = asyncio.create_task(self.stopped.wait())
         try:
-            await self.command_loop(client)  # ends with MqttError when the connection drops
+            # The command loop ends with MqttError when the connection drops; a stop (done, drop) ends it too
+            done, _ = await asyncio.wait({commands, sender, stopped}, return_when=asyncio.FIRST_COMPLETED)
+            for task in done & {commands, sender}:
+                task.result()  # raises the MqttError of a dropped connection
         finally:
-            telemetry.cancel()
+            self.client = None
+            for task in (telemetry, sender, commands, stopped):
+                task.cancel()
             self.stop_live()  # like the firmware: live stops when the connection is lost
             for task in self.diag.values():
                 task.cancel()
@@ -370,6 +546,8 @@ class Simulator:
                 await self.handle_mode(client, raw)
             elif message.topic.value == self.topic(contract.KIND_COMPASS):
                 await self.handle_compass(client, raw)
+            elif message.topic.value == self.topic(contract.KIND_LOG_CHUNK_ACK):
+                await self.handle_log_chunk_ack(client, raw)
             else:
                 await self.handle_command(client, raw)
 
@@ -459,6 +637,13 @@ class Simulator:
         except ValueError:
             await self.log(client, "warn", "Ongeldig commando ontvangen")
             return
+        # Like the firmware: an id it remembers only gets its first ack again, without running
+        known = self.recent_commands.get(command.id)
+        if known is not None:
+            self.recent_commands.move_to_end(command.id)
+            await self.log(client, "info", f"Commando {command.id} al uitgevoerd: alleen de ack opnieuw")
+            await client.publish(self.topic(contract.KIND_ACK), known, qos=1)
+            return
         ok, error = True, None
         live_args: contract.LiveArgs | None = None
         diag_args: contract.DiagArgs | None = None
@@ -494,15 +679,21 @@ class Simulator:
                 elif command.name == contract.CMD_ALIGN_RING:
                     error = await self.align_ring(client, args.step)
                     ok = error is None
-                # Like the firmware: the same play_phrase id again only gets its ack
-                elif command.name == contract.CMD_PLAY_PHRASE and command.id != self.last_phrase_id:
-                    self.last_phrase_id = command.id
+                elif command.name == contract.CMD_PLAY_PHRASE:
                     if not await self.speak(client, args.phrase):
                         ok, error = False, contract.ERROR_NOT_FOUND
+                elif command.name == contract.CMD_SIGNAL:
+                    # Like the firmware: 4 flashes (200 ms on, 200 ms off), then back to what was there
+                    color = SIGNAL_COLOR_NAMES[args.color]
+                    text = f"Signaal {args.pattern}: flitst {SIGNAL_FLASHES}× {color}"
+                    await self.log(client, "info", text, "led_ring")
         if not ok:
             await self.log(client, "warn", f"Commando '{command.name}' geweigerd: {error}")
         # The ack goes out at once (a ping is only this ack); live starts right after it
         ack = payload(id=command.id, ok=ok, **({"error": error} if error else {}))
+        self.recent_commands[command.id] = ack
+        while len(self.recent_commands) > COMMAND_ID_MEMORY:
+            self.recent_commands.popitem(last=False)
         await client.publish(self.topic(contract.KIND_ACK), ack, qos=1)
         if live_args is not None:
             self.start_live(client, live_args.seconds, live_args.rate_hz)
@@ -555,7 +746,47 @@ async def main() -> int:
         action="store_true",
         help="wis de retained status en info van het apparaat op de broker en stop (vóór verwijderen)",
     )
+    log = parser.add_argument_group("continu log (sprint 6)")
+    log.add_argument(
+        "--scenario",
+        choices=list(sim_scenarios.SCENARIOS),
+        help="speel een middag na als logstukken (zie tools/sim_scenarios.py)",
+    )
+    log.add_argument("--step", type=int, help="alleen deze stap (1 = de eerste) van het scenario")
+    log.add_argument(
+        "--speed",
+        type=float,
+        default=sim_scenarios.DEFAULT_SPEED,
+        help="logminuten per echte minuut (standaard 60: één stuk per seconde; 0 = alles meteen)",
+    )
+    log.add_argument(
+        "--resend-after",
+        type=float,
+        help="seconden tot opnieuw versturen zonder bevestiging (standaard 30, gedeeld door --speed, min. 1)",
+    )
+    log.add_argument(
+        "--drop-after", type=int, metavar="N", help="verbreek de verbinding na N verstuurde stukken en stop"
+    )
+    log.add_argument(
+        "--step-pause", type=float, default=STEP_PAUSE_S, help="seconden tussen de stappen van een scenario"
+    )
+    log.add_argument("--exit-when-done", action="store_true", help="stop zodra alle stukken bevestigd zijn")
+    log.add_argument(
+        "--fixture-times",
+        action="store_true",
+        help="session_id en tijden precies als de fixture (anders nieuw, en het log eindigt nu)",
+    )
+    log.add_argument("--log-store", type=Path, help="bestand met de onbevestigde stukken")
+    log.add_argument("--clear-log", action="store_true", help="gooi de bewaarde onbevestigde stukken weg")
     args = parser.parse_args()
+    try:
+        scenario = sim_scenarios.steps(args.scenario, args.step) if args.scenario else ()
+    except ValueError as error:
+        parser.error(str(error))
+    if args.step is not None and not args.scenario:
+        parser.error("--step hoort bij --scenario")
+    if args.drop_after is not None and args.drop_after < 1:
+        parser.error("--drop-after moet minstens 1 zijn")
 
     try:
         creds = device_credentials(args.api, args.name or args.device_id, args.device_id)
@@ -571,7 +802,26 @@ async def main() -> int:
             print(f"✗ Broker niet bereikbaar ({error})", file=sys.stderr)
             return 1
         return 0
-    simulator = Simulator(device_id, args.interval, rollback=args.rollback)
+    store_path = args.log_store or default_log_store(device_id)
+    store = ChunkStore.open(store_path)
+    if args.clear_log and store:
+        print(f"{len(store)} bewaarde stukken weggegooid ({store_path})")
+        store.clear()
+    elif store:
+        print(f"{len(store)} onbevestigde stukken uit {store_path}: die gaan eerst")
+    simulator = Simulator(
+        device_id,
+        args.interval,
+        rollback=args.rollback,
+        store=store,
+        steps=scenario,
+        speed=args.speed,
+        resend_after=args.resend_after,
+        drop_after=args.drop_after,
+        step_pause=args.step_pause,
+        exit_when_done=args.exit_when_done,
+        fixture_times=args.fixture_times,
+    )
     will = aiomqtt.Will(
         contract.topic(device_id, contract.KIND_STATUS),
         payload(state=contract.STATE_OFFLINE),
@@ -599,6 +849,18 @@ async def main() -> int:
         except aiomqtt.MqttError as error:
             print(f"Broker niet bereikbaar ({error}); opnieuw over 3 s", file=sys.stderr)
             await asyncio.sleep(3)
+            continue
+        if simulator.stop_reason == "drop":
+            print(
+                f"✂ Verbinding verbroken na {simulator.chunks_published} stukken (--drop-after); "
+                f"{len(store)} onbevestigde stukken bewaard in {store_path}. "
+                "Start de simulator opnieuw om verder te gaan.",
+                flush=True,
+            )
+            return 0
+        if simulator.stop_reason == "done":
+            print("Scenario klaar: alle stukken bevestigd.", flush=True)
+            return 0
 
 
 if __name__ == "__main__":
