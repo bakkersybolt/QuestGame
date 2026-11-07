@@ -236,14 +236,15 @@ en op het bord bevestigen dat `mode` aankomt.
 | elk beheer-endpoint | met een spelercookie | 403 | backend: "Dit mag alleen de beheerder" |
 | elk endpoint behalve `/health`, `/auth/*` | geen geldig cookie (wachtwoord aan) | 401 | frontend: naar `/start` (spelerroute) of `/inloggen` (beheer) |
 | `GET /console` | nog geen communicator gekoppeld | 409 | frontend: "Nog geen communicator gekoppeld" (beheerder) |
-| `POST /messages/{id}/read` | bericht bestaat niet of is van een ander | 404 | backend `detail` |
+| `POST /messages/{id}/read` | bericht bestaat niet of is van een ander | 404 | "Bericht niet gevonden" (constante in backend en frontend) |
 | `GET /player-map` | nog geen veelhoek getekend | 409 | frontend: "De kaart is nog niet klaar." |
-| `PUT /devices/{id}/login-code` | apparaat onbekend | 404 | backend `detail` |
+| `PUT /devices/{id}/login-code` | apparaat onbekend | 404 | frontend: "Dit apparaat bestaat niet (meer). Vernieuw de pagina." (backend-`detail` noemt de id) |
 | | code al in gebruik bij een ander apparaat | 409 | backend: "Deze code is al in gebruik" |
 | | niet precies 4 cijfers | 422 | frontend: "Precies 4 cijfers" |
-| `POST /devices/{id}/unlink` | apparaat onbekend | 404 | backend `detail`; niet gekoppeld → gewoon 204 |
+| `POST /devices/{id}/unlink` | apparaat onbekend | 404 | frontend: "Dit apparaat bestaat niet (meer). Vernieuw de pagina."; niet gekoppeld → gewoon 204 |
 | `PUT /player` | naam leeg of > 50, leeftijd buiten 6–14 | 422 | frontend-velden |
 | WS `/console/stream` | geen geldig cookie | sluitcode 4401 | frontend: naar `/start` |
+| WS `/devices/stream` | met een spelercookie | sluitcode 4403 | (aanvulling fase 1) |
 
 - **Contracttests:** `backend/tests/test_contract_player_login.py`, `test_contract_player.py`, `test_contract_console.py`,
   `test_contract_player_map.py`, `test_contract_device_link.py` (verwachten 501; eigenaar zie de tracks) en
