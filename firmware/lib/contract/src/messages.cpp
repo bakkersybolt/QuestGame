@@ -101,12 +101,42 @@ size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board
     return finish(doc, buf, size);
 }
 
-size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg) {
+size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg, const char* component) {
     JsonDocument doc;
     doc["v"] = VERSION;
     doc["level"] = LOG_LEVEL_NAMES[static_cast<int>(level)];
     doc["msg"] = msg;
+    if (component && component[0]) {
+        doc["component"] = component;
+    }
     return finish(doc, buf, size);
+}
+
+size_t buildDiag(char* buf, size_t size, const char* component, uint32_t uptimeMs, const DiagField* fields,
+                 size_t count, const char* listKey, const char* const* lines, size_t lineCount) {
+    JsonDocument doc;
+    doc["v"] = VERSION;
+    doc["component"] = component;
+    doc["uptime_ms"] = uptimeMs;
+    JsonObject data = doc["data"].to<JsonObject>();
+    for (size_t i = 0; i < count; i++) {
+        if (fields[i].text) {
+            data[fields[i].key] = fields[i].text;
+        } else if (fields[i].number == fields[i].number) {  // NaN: no value, JSON has no NaN
+            data[fields[i].key] = fields[i].number;
+        }
+    }
+    if (listKey && lines && lineCount) {
+        JsonArray list = data[listKey].to<JsonArray>();
+        for (size_t i = 0; i < lineCount; i++) {
+            list.add(lines[i]);
+        }
+    }
+    return finish(doc, buf, size);
+}
+
+bool isDiagComponent(const char* id) {
+    return strcmp(id, DIAG_COMPONENT_GPS) == 0 || strcmp(id, DIAG_COMPONENT_MICROPHONE) == 0;
 }
 
 size_t buildAck(char* buf, size_t size, const char* commandId, bool ok, const char* error) {
@@ -176,6 +206,16 @@ ParseResult parseCommand(const char* json, size_t len, Command& out) {
             return ParseResult::InvalidArgs;
         }
         out.testMinutes = minutes;
+        return ParseResult::Ok;
+    }
+    if (strcmp(out.name, CMD_DIAG) == 0) {
+        const char* component = args["component"] | "";
+        int seconds = args["seconds"] | DIAG_SECONDS_DEFAULT;
+        if (!isDiagComponent(component) || seconds < DIAG_SECONDS_MIN || seconds > DIAG_SECONDS_MAX) {
+            return ParseResult::InvalidArgs;
+        }
+        copyString(out.diagComponent, sizeof(out.diagComponent), component);
+        out.diagSeconds = seconds;
         return ParseResult::Ok;
     }
     return ParseResult::UnknownCommand;

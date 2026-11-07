@@ -40,7 +40,7 @@ void start(int minutes) {
     firstFixMs = -1;
     running = true;
     led_ring::beginGpsTest();
-    LOG_INFO("Satelliettest gestart: %d min (duimknop stopt)", minutes);
+    LOGC_INFO(contract::COMPONENT_GPS, "Satelliettest gestart: %d min (duimknop stopt)", minutes);
 }
 
 void stop(const char* why) {
@@ -52,7 +52,7 @@ void stop(const char* why) {
     char result[64];
     gps_ring::formatResult(result, sizeof(result), maxSatellites,
                            firstFixMs < 0 ? -1 : static_cast<int32_t>(firstFixMs / 1000), minutesAsked);
-    LOG_INFO("Satelliettest gestopt (%s): %s", why, result);
+    LOGC_INFO(contract::COMPONENT_GPS, "Satelliettest gestopt (%s): %s", why, result);
     if (sensors::gpsWorking()) {
         components::set(components::Id::Gps, components::State::Ok, result);
     }
@@ -75,7 +75,7 @@ void maintain() {
     if (satellites > maxSatellites) maxSatellites = satellites;
     if (satellites > 0 && firstFixMs < 0) {
         firstFixMs = static_cast<long>(now - startedAt);
-        LOG_INFO("Satelliettest: eerste satelliet na %ld s", firstFixMs / 1000);
+        LOGC_INFO(contract::COMPONENT_GPS, "Satelliettest: eerste satelliet na %ld s", firstFixMs / 1000);
     }
     if (now - lastPaint < PAINT_MS) {
         return;

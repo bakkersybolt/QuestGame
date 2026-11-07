@@ -194,6 +194,16 @@ export function summarize(message: RawMessage, only?: ComponentId): string {
         })
         .join('  ·  ')
     }
+    case 'diag': {
+      const data = isRecord(p.data) ? p.data : {}
+      const lines = Array.isArray(data.nmea) ? ` · ${data.nmea.length} NMEA-zinnen` : ''
+      const values = Object.entries(data)
+        .filter(([, value]) => !Array.isArray(value))
+        .slice(0, 6)
+        .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+        .join('  ')
+      return `${String(p.component)}: ${values}${lines}`
+    }
     case 'status':
       return String(p.state)
     case 'info':

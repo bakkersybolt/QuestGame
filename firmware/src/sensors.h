@@ -17,6 +17,13 @@ size_t measurements(contract::Measurement* out, size_t max);
 /** Used satellites of the last reading; 0 while searching or when the GPS does not work. */
 int gpsSatellites();
 bool gpsWorking();
+/** Reads the NMEA sentences of the GPS (about once per second) while on: only during its diag. */
+void setGpsRaw(bool on);
+/**
+ * Diagnosis of the GPS for the diag message: the fields go into `out` (returns how many), the last NMEA
+ * sentences, already without position, into `lines`. The pointers stay valid until the next maintain().
+ */
+size_t gpsDiag(contract::DiagField* out, size_t max, const char** lines, size_t& lineCount, size_t maxLines);
 /** The values that change quickly (accel_g, heading_deg), for the live stream. */
 size_t liveMeasurements(contract::Measurement* out, size_t max);
 

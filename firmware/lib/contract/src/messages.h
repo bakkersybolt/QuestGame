@@ -42,7 +42,22 @@ size_t buildTelemetryWithFlags(char* buf, size_t size, uint32_t uptimeMs, const 
 /** `ip` and `resetReason` (one of the RESET_* codes) are optional: nullptr or "" leaves them out. */
 size_t buildInfo(char* buf, size_t size, const char* firmware, const char* board, const char* ip = nullptr,
                  const char* resetReason = nullptr);
-size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg);
+/** `component` (one of the COMPONENT_* ids) is optional: nullptr or "" leaves it out. */
+size_t buildLog(char* buf, size_t size, LogLevel level, const char* msg, const char* component = nullptr);
+
+/** One value in a diag message: text when `text` is set, otherwise the number (NaN is left out). */
+struct DiagField {
+    const char* key;
+    double number;
+    const char* text;
+};
+/**
+ * A diag message about one part. `listKey` with `lines` adds a list of text (e.g. the NMEA sentences of the
+ * GPS, already without position); nullptr or 0 lines leaves it out.
+ */
+size_t buildDiag(char* buf, size_t size, const char* component, uint32_t uptimeMs, const DiagField* fields,
+                 size_t count, const char* listKey = nullptr, const char* const* lines = nullptr,
+                 size_t lineCount = 0);
 size_t buildAck(char* buf, size_t size, const char* commandId, bool ok, const char* error);
 
 /** A command from the backend. Arguments get a field per command (blink, live; ping has none). */
@@ -54,12 +69,17 @@ struct Command {
     int liveRateHz;
     int testSeconds;  // test_led_ring, test_speaker
     int testMinutes;  // test_gps (0 = stop)
+    char diagComponent[16];  // diag: one of the DIAG_COMPONENT_* ids
+    int diagSeconds;         // diag (0 = stop)
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };
 
 /** Parses a cmd message. With an error, `out.id` is still filled when the message had one (for the ack). */
 ParseResult parseCommand(const char* json, size_t len, Command& out);
+
+/** True for a part that can send a diag message (DIAG_COMPONENT_*). */
+bool isDiagComponent(const char* id);
 
 /** The error code for an ack; nullptr for Ok. */
 const char* errorCode(ParseResult result);

@@ -100,7 +100,9 @@ export interface CommandArg {
   title?: string
   minimum?: number
   maximum?: number
-  default?: number
+  default?: number | string
+  /** A choice (e.g. the part of `diag`): shown as a list. */
+  enum?: string[]
 }
 
 /** `/api/v1/contract`: which commands exist and their arguments. */
@@ -129,10 +131,11 @@ export type DeviceEvent =
       reset_reason?: ResetReason | null
     })
   | (EventBase & { type: 'live'; uptime_ms: number; data: Record<string, Measurement> })
-  | (EventBase & { type: 'log'; level: LogLevel; msg: string })
+  | (EventBase & { type: 'log'; level: LogLevel; msg: string; component?: string | null })
   | (EventBase & { type: 'ack'; command_id: string; name: string; ok: boolean; error: string | null })
   | (EventBase & { type: 'components'; components: Components })
   | ({ type: 'raw' } & RawMessage)
+  | (EventBase & { type: 'diag'; component: string; uptime_ms: number; data: Record<string, unknown> })
 
 export type LiveEvent = Extract<DeviceEvent, { type: 'live' }>
 export type InfoEvent = Extract<DeviceEvent, { type: 'info' }>

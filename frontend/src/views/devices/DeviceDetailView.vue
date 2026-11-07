@@ -92,7 +92,7 @@ const confirmPassword = ref(false)
 const busy = ref<string | null>(null)
 
 /** Argument values per command, prefilled with the defaults of the contract. */
-const commandArgs = reactive<Record<string, Record<string, number>>>({})
+const commandArgs = reactive<Record<string, Record<string, number | string>>>({})
 
 const COMMAND_STATUS: Record<DeviceCommand['status'], string> = {
   sent: 'Verstuurd',
@@ -125,7 +125,9 @@ async function load(): Promise<void> {
     commands.value = cmds
     contract.value = c
     for (const name of Object.keys(c.commands)) {
-      commandArgs[name] = Object.fromEntries(argsOf(name).map(([arg, spec]) => [arg, spec.default ?? 0]))
+      commandArgs[name] = Object.fromEntries(
+        argsOf(name).map(([arg, spec]) => [arg, spec.default ?? spec.enum?.[0] ?? 0]),
+      )
     }
   } catch (error) {
     loadError.value = apiErrorMessage(error, 'Dit apparaat kon niet worden geladen.')
@@ -187,10 +189,11 @@ function onEvent(event: DeviceEvent): void {
 
 const { connected, brokerConnected } = useDeviceStream(onEvent)
 
-async function send(name: string): Promise<void> {
+/** Sends a command with the arguments of the form on Overzicht, or with `args` (from the Debug tab). */
+async function send(name: string, args?: Record<string, unknown>): Promise<void> {
   busy.value = name
   try {
-    const command = await sendCommand(deviceId.value, name, { ...commandArgs[name] })
+    const command = await sendCommand(deviceId.value, name, args ?? { ...commandArgs[name] })
     commands.value = [command, ...commands.value].slice(0, 20)
   } catch (error) {
     showError(error, `Het commando ‘${name}’ kon niet worden verstuurd.`, {
@@ -306,9 +309,22 @@ onMounted(load)
             <section class="bg-card flex flex-col gap-3 rounded-xl border p-4">
               <h2 class="text-lg font-semibold">Commando's</h2>
               <div v-for="(_, name) in contract?.commands ?? {}" :key="name" class="flex flex-wrap items-end gap-2">
-                <div v-for="[arg, spec] in argsOf(String(name))" :key="arg" class="flex w-24 flex-col gap-1">
+                <div
+                  v-for="[arg, spec] in argsOf(String(name))"
+                  :key="arg"
+                  :class="['flex flex-col gap-1', spec.enum ? 'w-32' : 'w-24']"
+                >
                   <Label :for="`arg-${name}-${arg}`">{{ spec.title ?? arg }}</Label>
+                  <select
+                    v-if="spec.enum"
+                    :id="`arg-${name}-${arg}`"
+                    v-model="commandArgs[String(name)]![arg]"
+                    class="bg-background h-9 rounded-md border px-2 text-sm"
+                  >
+                    <option v-for="option in spec.enum" :key="option" :value="option">{{ option }}</option>
+                  </select>
                   <Input
+                    v-else
                     :id="`arg-${name}-${arg}`"
                     v-model.number="commandArgs[String(name)]![arg]"
                     type="number"
@@ -415,6 +431,7 @@ onMounted(load)
             :online="device.online"
             :busy="busy !== null"
             @test="send"
+            @command="send"
           />
         </TabsContent>
       </Tabs>

@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <driver/gpio.h>
 #include <driver/i2s.h>
+#include <soc/gpio_periph.h>
+#include <soc/io_mux_reg.h>
 #include <math.h>
 
 #include "components.h"
@@ -38,6 +40,15 @@ int silentWindows = 0;
 
 unsigned long toneUntil = 0;
 float phase = 0;
+
+// Diagnosis (diag message): the active wiring, the last full window and counters of the I2S driver
+int micClk = -1, micData = -1;
+char micChannel = '-';
+double lastMean = NAN;
+int16_t lastMin = 0, lastMax = 0;
+uint32_t lastSamples = 0;
+uint32_t i2sReads = 0, i2sErrors = 0, i2sBytes = 0, probeRuns = 0;
+unsigned long lastProbeAt = 0;
 
 bool installMic(int clk, int data, i2s_channel_fmt_t format) {
     i2s_config_t config = {};
@@ -75,6 +86,17 @@ struct Channel {
         else snprintf(buf, size, "%c=%d", name, min);
     }
 };
+
+/** What one probe saw, for the diag message (the components detail only has room for a summary). */
+struct Probe {
+    bool ran = false;
+    int clk = -1;
+    int data = -1;
+    Channel left, right;
+    int clkToggles = 0;
+    int dataToggles = 0;
+};
+Probe probes[2];
 
 /**
  * Listens ~150 ms in stereo with the given pins. The SPM1423 sends on one clock edge (left or right) and the
@@ -116,7 +138,9 @@ bool probeMic(int clk, int data, Channel& left, Channel& right, int& clkToggles,
         }
     }
     // Read the pins themselves while the clock runs: tells "no clock" apart from "microphone does not answer"
-    gpio_set_direction(static_cast<gpio_num_t>(clk), GPIO_MODE_INPUT_OUTPUT);  // keeps the I2S signal on the pin
+    // Only turn on the input of the pad: gpio_set_direction() would connect the pin to the plain GPIO output and
+    // so cut off the I2S clock, which made every probe report "klok 0"
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[clk]);
     clkToggles = countToggles(clk);
     dataToggles = countToggles(data);
     i2s_driver_uninstall(MIC_PORT);
@@ -130,20 +154,32 @@ bool startMic() {
     };
     const Try tries[] = {{pins::PDM_CLK, pins::PDM_DATA}, {pins::PDM_DATA, pins::PDM_CLK}};
     char seen[2][32] = {"", ""};
+    probeRuns++;
+    lastProbeAt = millis();
+    micClk = micData = -1;
+    micChannel = '-';
     for (size_t t = 0; t < 2; t++) {
         Channel left, right;
         int clkToggles = 0, dataToggles = 0;
+        probes[t] = Probe();
         if (!probeMic(tries[t].clk, tries[t].data, left, right, clkToggles, dataToggles)) {
             components::set(Id::Microphone, State::Error, "I2S0 (PDM) start niet");
             return false;
         }
+        probes[t].ran = true;
+        probes[t].clk = tries[t].clk;
+        probes[t].data = tries[t].data;
+        probes[t].left = left;
+        probes[t].right = right;
+        probes[t].clkToggles = clkToggles;
+        probes[t].dataToggles = dataToggles;
         char l[12], r[12];
         left.describe(l, sizeof(l), 'L');
         right.describe(r, sizeof(r), 'R');
         // k = changes on the clock pin, d = on the data pin (over ~2 ms)
         snprintf(seen[t], sizeof(seen[t]), "%d/%d %s k%d d%d", tries[t].clk, tries[t].data,
                  left.min == right.min && left.max == right.max ? l + 1 : l, clkToggles, dataToggles);
-        LOG_INFO("Microfoon proef CLK %d DATA %d: %s %s, klok %d, data %d wisselingen", tries[t].clk, tries[t].data,
+        LOGC_INFO(contract::COMPONENT_MICROPHONE, "Microfoon proef CLK %d DATA %d: %s %s, klok %d, data %d wisselingen", tries[t].clk, tries[t].data,
                  l, r, clkToggles, dataToggles);
         if (!left.moves() && !right.moves()) {
             continue;
@@ -155,7 +191,10 @@ bool startMic() {
             return false;
         }
         micSwapped = t == 1;
-        LOG_INFO("Microfoon: CLK %d, DATA %d, kanaal %s", tries[t].clk, tries[t].data, left.moves() ? "L" : "R");
+        micClk = tries[t].clk;
+        micData = tries[t].data;
+        micChannel = left.moves() ? 'L' : 'R';
+        LOGC_INFO(contract::COMPONENT_MICROPHONE, "Microfoon: CLK %d, DATA %d, kanaal %s", tries[t].clk, tries[t].data, left.moves() ? "L" : "R");
         return true;
     }
     // Silent everywhere: show what each try saw (=value: the line stays at that value, e.g. no power or no clock)
@@ -198,6 +237,10 @@ void finishMicWindow() {
     double variance = sumSquares / samples - mean * mean;
     double rms = sqrt(variance > 0 ? variance : 0);
     micDb = rms > 0 ? static_cast<float>(20.0 * log10(rms / 32768.0)) : -120.0f;
+    lastMean = mean;
+    lastMin = minSample;
+    lastMax = maxSample;
+    lastSamples = samples;
     if (maxSample == minSample) {
         // A real microphone always has some noise. Allow a few windows (start-up) before saying so.
         if (++silentWindows >= 3) {
@@ -219,7 +262,15 @@ void readMic() {
     int16_t buf[256];
     size_t bytes = 0;
     // Timeout 0: take only what is already there
-    while (i2s_read(MIC_PORT, buf, sizeof(buf), &bytes, 0) == ESP_OK && bytes > 0) {
+    for (;;) {
+        esp_err_t result = i2s_read(MIC_PORT, buf, sizeof(buf), &bytes, 0);
+        i2sReads++;
+        if (result != ESP_OK) {
+            i2sErrors++;
+            break;
+        }
+        if (bytes == 0) break;
+        i2sBytes += bytes;
         size_t n = bytes / sizeof(int16_t);
         for (size_t i = 0; i < n; i++) {
             int16_t s = buf[i];
@@ -284,7 +335,7 @@ void maintain() {
         if (static_cast<long>(millis() - toneUntil) >= 0) {
             toneUntil = 0;
             i2s_zero_dma_buffer(SPEAKER_PORT);
-            LOG_INFO("Testtoon klaar");
+            LOGC_INFO(contract::COMPONENT_SPEAKER, "Testtoon klaar");
         } else {
             writeTone();
         }
@@ -300,7 +351,7 @@ bool playTestTone(int seconds) {
     phase = 0;
     toneUntil = millis() + static_cast<unsigned long>(seconds) * 1000UL;
     if (toneUntil == 0) toneUntil = 1;
-    LOG_INFO("Testtoon %d s", seconds);
+    LOGC_INFO(contract::COMPONENT_SPEAKER, "Testtoon %d s", seconds);
     writeTone();
     return true;
 }
@@ -308,6 +359,60 @@ bool playTestTone(int seconds) {
 size_t measurements(contract::Measurement* out, size_t max) {
     size_t n = 0;
     if (n < max) out[n++] = {contract::MEASURE_MIC_DB, micDb};
+    return n;
+}
+
+size_t micDiag(contract::DiagField* out, size_t max) {
+    // Text for the diag message; valid until the next call (the diag module publishes right away)
+    static char channel[2];
+    static char probeText[2][80];
+    channel[0] = micChannel;
+    channel[1] = '\0';
+    for (int t = 0; t < 2; t++) {
+        const Probe& p = probes[t];
+        if (!p.ran) {
+            snprintf(probeText[t], sizeof(probeText[t]), "nog niet gedaan");
+            continue;
+        }
+        char l[12], r[12];
+        p.left.describe(l, sizeof(l), 'L');
+        p.right.describe(r, sizeof(r), 'R');
+        snprintf(probeText[t], sizeof(probeText[t]), "CLK %d DATA %d: %s %s, klok %d, data %d wisselingen", p.clk,
+                 p.data, l, r, p.clkToggles, p.dataToggles);
+    }
+    const auto range = [](const Channel& c) { return c.min > c.max ? NAN : static_cast<double>(c.max - c.min); };
+    contract::DiagField fields[] = {
+        {"running", micOk ? 1.0 : 0.0, nullptr},
+        {"clk_pin", micClk < 0 ? NAN : static_cast<double>(micClk), nullptr},
+        {"data_pin", micData < 0 ? NAN : static_cast<double>(micData), nullptr},
+        {"channel", 0, channel},
+        {"swapped", micSwapped ? 1.0 : 0.0, nullptr},
+        {"level_dbfs", micDb, nullptr},
+        {"mean", lastMean, nullptr},
+        {"min", lastSamples ? static_cast<double>(lastMin) : NAN, nullptr},
+        {"max", lastSamples ? static_cast<double>(lastMax) : NAN, nullptr},
+        {"window_samples", static_cast<double>(lastSamples), nullptr},
+        {"silent_windows", static_cast<double>(silentWindows), nullptr},
+        {"i2s_reads", static_cast<double>(i2sReads), nullptr},
+        {"i2s_errors", static_cast<double>(i2sErrors), nullptr},
+        {"i2s_bytes", static_cast<double>(i2sBytes), nullptr},
+        {"probes", static_cast<double>(probeRuns), nullptr},
+        {"last_probe_s", probeRuns ? (millis() - lastProbeAt) / 1000.0 : NAN, nullptr},
+        {"probe_1", 0, probeText[0]},
+        {"probe_1_l_range", probes[0].ran ? range(probes[0].left) : NAN, nullptr},
+        {"probe_1_r_range", probes[0].ran ? range(probes[0].right) : NAN, nullptr},
+        {"probe_1_clk_toggles", probes[0].ran ? probes[0].clkToggles : NAN, nullptr},
+        {"probe_1_data_toggles", probes[0].ran ? probes[0].dataToggles : NAN, nullptr},
+        {"probe_2", 0, probeText[1]},
+        {"probe_2_l_range", probes[1].ran ? range(probes[1].left) : NAN, nullptr},
+        {"probe_2_r_range", probes[1].ran ? range(probes[1].right) : NAN, nullptr},
+        {"probe_2_clk_toggles", probes[1].ran ? probes[1].clkToggles : NAN, nullptr},
+        {"probe_2_data_toggles", probes[1].ran ? probes[1].dataToggles : NAN, nullptr},
+    };
+    size_t n = 0;
+    for (const auto& field : fields) {
+        if (n < max) out[n++] = field;
+    }
     return n;
 }
 

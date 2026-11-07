@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "diag.h"
 #include "gps_test.h"
 #include "led_ring.h"
 #include "live_stream.h"
@@ -48,6 +49,8 @@ void handle(const char* json, size_t len) {
         led_ring::runTest(cmd.testSeconds);
     } else if (strcmp(cmd.name, contract::CMD_TEST_GPS) == 0) {
         gps_test::start(cmd.testMinutes);
+    } else if (strcmp(cmd.name, contract::CMD_DIAG) == 0) {
+        diag::start(cmd.diagComponent, cmd.diagSeconds);
     } else if (strcmp(cmd.name, contract::CMD_TEST_SPEAKER) == 0) {
         if (!audio::playTestTone(cmd.testSeconds)) {
             LOG_WARN("Commando test_speaker geweigerd: de speaker is niet gestart");

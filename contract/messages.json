@@ -11,16 +11,18 @@
     "ack": { "direction": "device_to_backend", "qos": 1, "retain": false, "description": "Antwoord op een commando" },
     "cmd": { "direction": "backend_to_device", "qos": 1, "retain": false, "description": "Commando voor het apparaat" },
     "live": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Live metingen tijdens `live`, niet opgeslagen" },
-    "components": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Status per onderdeel (sensoren, led-ring, speaker, …), bij elke verbinding en bij elke verandering" }
+    "components": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Status per onderdeel (sensoren, led-ring, speaker, …), bij elke verbinding en bij elke verandering" },
+    "diag": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Diagnose van één onderdeel tijdens `diag`, elke seconde; niet opgeslagen (alleen in het berichtenlogboek)" }
   },
   "messages": {
     "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans); de sleutels van de onderdelen staan in measurements" },
     "status": { "v": "int", "state": "online | offline" },
     "info": { "v": "int", "firmware": "string", "board": "string", "ip": "string, optioneel", "reset_reason": "string, optioneel (een van reset_reasons)" },
-    "log": { "v": "int", "level": "debug | info | warn | error", "msg": "string" },
+    "log": { "v": "int", "level": "debug | info | warn | error", "msg": "string", "component": "string, optioneel (een van component_ids): het onderdeel waar de regel over gaat" },
     "ack": { "v": "int", "id": "string (id van het commando)", "ok": "bool", "error": "string, alleen bij ok=false" },
     "cmd": { "v": "int", "id": "string (uniek per commando)", "name": "string (een van commands)", "args": "object" },
     "live": { "v": "int", "uptime_ms": "int", "data": "object met metingen (zelfde vorm als telemetry)" },
+    "diag": { "v": "int", "component": "string (een van diag_components)", "uptime_ms": "int", "data": "object: per sleutel een getal, tekst, bool of lijst met tekst; nooit een positie (privacy)" },
     "components": { "v": "int", "components": "object: per onderdeel (sleutel uit component_ids) {\"state\": een van component_states, \"detail\": string, optioneel: toelichting, bij missing of error de oorzaak}" }
   },
   "states": ["online", "offline"],
@@ -47,6 +49,10 @@
     "keypad_key": "0 = geen, 1–4 = ingedrukte knop, keypad",
     "keypad_mv": "spanning op de keypad-pin in mV, keypad",
     "button_pressed": "bool, button"
+  },
+  "diag_components": {
+    "gps": "I2C-status, satellieten (gebruikt en in zicht), fix, UTC-tijd en de NMEA-zinnen zonder positie: breedte, lengte, hoogte, snelheid en koers haalt het apparaat zelf weg",
+    "microphone": "pinvolgorde en kanaal, niveau, gemiddelde (DC) en min/max per venster, I2S-tellers en de volledige uitslag van de laatste proef"
   },
   "commands": {
     "blink": {
@@ -75,6 +81,13 @@
     "test_gps": {
       "description": "Satelliettest voor buiten, ook zonder wifi: led 1 rood, een groene led per gebruikte satelliet (hooguit 7); stopt na de duur of met de duimknop; minutes 0 stopt. De uitslag komt in detail van gps",
       "args": { "minutes": { "type": "int", "min": 0, "max": 60, "default": 15 } }
+    },
+    "diag": {
+      "description": "Stuurt elke seconde een diag-bericht over één onderdeel (een van diag_components), tot de duur om is; seconds 0 stopt",
+      "args": {
+        "component": { "type": "string", "enum": ["gps", "microphone"] },
+        "seconds": { "type": "int", "min": 0, "max": 600, "default": 120 }
+      }
     }
   },
   "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable"]

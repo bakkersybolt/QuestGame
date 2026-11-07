@@ -41,6 +41,12 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
         # lets only a known device publish on its own topics, so the device lookup is not needed either.
         await hub.publish(event | {"uptime_ms": message.uptime_ms, "data": message.data})
         return
+    if isinstance(message, contract.Diag):
+        # Diagnosis of one part (Debug tab): like live, passed on without any database work
+        await hub.publish(
+            event | {"component": message.component, "uptime_ms": message.uptime_ms, "data": message.data}
+        )
+        return
 
     device = await session.scalar(select(Device).where(Device.device_id == device_id))
     if device is None:
@@ -77,7 +83,7 @@ async def handle_device_message(session: AsyncSession, hub: Hub, topic: str, pay
         event |= {"components": components}
     elif isinstance(message, contract.Log):
         # Logs are not stored: they are for watching live (frontend, `appcreator dev`)
-        event |= {"level": message.level, "msg": message.msg}
+        event |= {"level": message.level, "msg": message.msg, "component": message.component}
     elif isinstance(message, contract.Ack):
         command = await session.get(Command, message.id)
         if command is None or command.device_pk != device.id:

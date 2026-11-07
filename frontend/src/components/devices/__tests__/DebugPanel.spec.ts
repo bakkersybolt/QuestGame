@@ -112,4 +112,18 @@ describe('DebugPanel', () => {
     await wrapper.get('[data-testid=debug-test-gps]').trigger('click')
     expect(wrapper.emitted('test')).toEqual([['test_gps']])
   })
+
+  it('shows the diagnosis of the GPS and passes its command on', async () => {
+    const diag = makeRaw('diag', { component: 'gps', uptime_ms: 1, data: { sats_used: 2, nmea: [] } })
+    const wrapper = await mountPanel([diag])
+    expect(wrapper.find('[data-testid=diag-gps]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid=debug-part-gps]').trigger('click')
+    expect(wrapper.get('[data-testid=diag-value-sats_used]').text()).toBe('2')
+    await wrapper.get('[data-testid=diag-start-gps]').trigger('click')
+    expect(wrapper.emitted('command')).toEqual([['diag', { component: 'gps', seconds: 120 }]])
+
+    await wrapper.get('[data-testid=debug-part-imu]').trigger('click')
+    expect(wrapper.find('[data-testid^=diag-]').exists()).toBe(false)
+  })
 })

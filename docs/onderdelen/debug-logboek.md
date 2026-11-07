@@ -27,6 +27,13 @@ Elk bericht op een apparaattopic komt ook ruw in een logboek in het geheugen van
   - onderdelen die veranderd zijn in `components`;
   - woorden in een logregel.
 
+## Diagnose van GPS en microfoon
+
+Kies je op de Debug-tab de GPS of de microfoon, dan zet **Diagnose aan** het commando `diag` voor 2 minuten aan (`DiagCard.vue`, hulpfuncties in `frontend/src/lib/diag.ts`). De controller stuurt dan elke seconde een `diag`-bericht.
+
+- **GPS:** stand van de I2C-bus, het id van de module, satellieten gebruikt en in zicht, fix, HDOP, UTC-tijd en de NMEA-zinnen. Een lopende UTC-tijd zonder satellieten betekent dat de module werkt maar niets ontvangt. De positie haalt de firmware er zelf uit (`firmware/lib/nmea`).
+- **Microfoon:** de pinnen en het kanaal, niveau, gemiddelde en min/max per venster, de tellers van I2S en de volledige uitslag van beide proeven (klok- en datawisselingen).
+
 ## Beheer en valkuilen
 
 - Zie je een bericht in de firmwarelog maar niet hier? Dan kwam het niet bij de broker aan (wifi, MQTT-verbinding) of op een topic buiten het contract.
