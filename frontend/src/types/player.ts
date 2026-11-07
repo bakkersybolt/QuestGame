@@ -23,6 +23,10 @@ export type MeterState = Schemas['MeterState']
 export type Quest = Schemas['QuestRead']
 export type PlayerMessage = Schemas['PlayerMessageRead']
 export type ConsoleDevice = Schemas['ConsoleDevice']
+/** Whether the log of the communicator is coming in (#2 "Log komt binnen"). */
+export type ConsoleSync = Schemas['ConsoleSync']
+/** The step of the open quest in the series after the first contact (1-based), or null outside the series. */
+export type ConsoleSeries = Schemas['ConsoleSeries']
 
 /** #11: places without address or coordinates; the map itself is `GET /play-area/map.svg`. */
 export type PlayerMap = Schemas['PlayerMapRead']
