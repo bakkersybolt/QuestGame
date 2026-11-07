@@ -45,9 +45,12 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 | :--- | :--- | :--- |
 | Net gekoppeld, eerste opdracht open | Melding "Energie laag! Communicatie-energie laag! Laad op door buiten te rennen." met de opdracht ("Ren 3 keer kort, telkens 20 tellen. Neem alleen je communicator mee.") | "Ik ga rennen!" sluit de melding |
 | Opdracht open, melding gesloten | Actieknop toont de opdracht; tekst "Neem je communicator mee naar buiten" | Actieknop opent de opdracht opnieuw |
-| Log komt binnen of wordt berekend | "Wachten op de communicator…" met het laatste contact | |
-| Opdracht deels gehaald | De meter stijgt; nieuwe melding met de vervolgopdracht ("Nog 1 keer rennen!") | "Ik ga rennen!" |
-| Eerste contact (energie ≥ 35%) | Wian flitst online en krijgt zijn naam, het videoscherm ruist even, het halve bericht verschijnt; de actieknop wordt "Verder opladen" | "Verder opladen" toont de volgende opdracht (na de PoC-onboarding: volgt) |
+| Communicator buiten bereik (`waiting`) | "Wachten op de communicator…" met het laatste contact | |
+| Log komt binnen (`receiving`, `sync.receiving`: een rondje is `receiving`) | Zandloper met "Log komt binnen…", "Je communicator vertelt wat hij buiten heeft gemeten." en het laatste contact; de melding blijft dicht | |
+| Opdracht deels gehaald (`partial`) | De meter stijgt; melding "Deels gehaald!" ("Goed gedaan! Je communicator laadde op tot 25%. Er ontbreekt nog een stukje.") met de vervolgopdracht ("Nog 1 keer rennen! …") | "Ik ga rennen!" |
+| Eerste contact (`first_contact`, zolang het bericht `onboarding_first_contact` ongelezen is) | Het maatje flitst een paar keer online en krijgt zijn naam, het videoscherm ruist ~3 s met "Beeldoproep van Wian… verbinding verbroken", daarna verschijnen het halve bericht (▒) en de knop; met `prefers-reduced-motion` direct de eindstand | "Verder opladen" markeert beide berichten gelezen |
+| Verder opladen (`charging`, een opdracht uit de reeks) | Melding "Verder opladen" ("Laad je communicator verder op. Opdracht N van 3.") met de opdracht; de actieknop heet "Verder opladen" | "Ik ga naar buiten!" / "Ik ga rennen!" |
+| Volledig opgeladen (`fully_charged`, 100% en geen opdracht) | Het heldere bericht van het maatje; rechts "Volledig opgeladen" ("Wian hoort je nu goed. Lees het nieuwe bericht.") | (wat daarna komt: sprint 8) |
 
 - **Fouten:** de communicator is lang niet gezien → in de bovenbalk "Geen netwerk"; laden mislukt → de gewone foutmelding met "Opnieuw".
 - **Toegang:** speler en beheerder (de beheerder ziet de beheerbovenbalk erboven).
@@ -117,9 +120,9 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 
 - **Route:** `/rondjes`
 - **Doel:** alle buiten-periodes overzien die de backend uit het log afleidde.
-- **Inhoud:** een tabel (`GET /outings`, gepagineerd): datum, duur, tijd buiten, aantal renstukken, de quest en gehaald of niet.
-- **Acties:** een klik op een rij opent #7.
-- **Toestanden:** leeg → "Nog geen rondjes; ga eerst naar buiten met de controller".
+- **Inhoud:** een tabel (`GET /outings`, 20 per pagina, "Vorige"/"Volgende"): datum (met het apparaat), duur, tijd buiten, aantal renstukken, de quest en het resultaat ("Gehaald", "Deels (67%)", "Niet gehaald", "Geen opdracht", of de status). Op een telefoon vallen duur, tijd buiten en quest weg. Met `?device=<id>` alleen de rondjes van dat apparaat ("Alleen …", "Alle rondjes"); #9 linkt hierheen met "Rondjes van dit apparaat".
+- **Acties:** een klik op een rij opent #7. Live: een nieuw of veranderd rondje (`outing` op `/devices/stream`) herlaadt de eerste pagina.
+- **Toestanden:** leeg → "Nog geen rondjes; ga eerst naar buiten met de controller"; laden mislukt → foutmelding met "Opnieuw".
 - **Toegang:** beheerder.
 
 ### #7 Rondje
@@ -130,8 +133,11 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
   - het resultaat per eis van de quest: gevraagd, gemeten en gehaald;
   - een tijdlijn per minuut met de activiteit (stil, lopen of rennen) en de buiten-score;
   - de renstukken met begin en duur.
-- **Acties:** "Opnieuw berekenen" (`POST /outings/{id}/evaluate`).
-- **Toestanden:** status `receiving` → "Stukken komen binnen (N ontvangen)", live bijgewerkt.
+  - kerncijfers: duur, tijd buiten, stappen en energie (`+20%`);
+  - de tijdlijn als gestapelde balken (stil, lopen, rennen in seconden per minuut) met een lijn voor de buiten-score (vanaf 0,50 = buiten);
+  - de renstukken met "telt mee" of "te kort".
+- **Acties:** "Opnieuw berekenen" (`POST /outings/{id}/evaluate`, toast "Opnieuw berekend"; de energie verandert niet). "Rondjes" terug naar #6.
+- **Toestanden:** status `receiving` → "Stukken komen binnen (N ontvangen)", live bijgewerkt (`/devices/stream`), en "Opnieuw berekenen" staat uit; zonder weer → "Zonder weergegevens berekend"; zonder opdracht → "Geen opdracht"; bestaat niet → "Dit rondje bestaat niet meer." met "Terug naar Rondjes"; een 409 bij opnieuw berekenen → toast "Dit rondje loopt nog. Wacht tot alle stukken binnen zijn."
 - **Toegang:** beheerder.
 
 ### #8 Instellingen

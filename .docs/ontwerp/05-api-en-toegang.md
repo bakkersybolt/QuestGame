@@ -63,7 +63,7 @@ Rol: speler en beheerder. Altijd de speler uit het cookie (de beheerder: de ene 
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
-| GET | /console | 409 "Nog geen communicator gekoppeld" zolang er niemand gekoppeld is. Alles voor het controlescherm: `comm_energy`, de wachters (element, status, naam als `revealed_at` gevuld), de meters (stand en, als ze werken, de laatste waarde uit de telemetrie), de open opdracht, de laatste 20 berichten, en de communicator (online, laatste contact) |
+| GET | /console | 409 "Nog geen communicator gekoppeld" zolang er niemand gekoppeld is. Alles voor het controlescherm: `comm_energy`, de wachters (element, status, naam als `revealed_at` gevuld), de meters (stand en, als ze werken, de laatste waarde uit de telemetrie), de open opdracht (met `parent_quest_id`), de laatste 20 berichten, en de communicator (online, laatste contact). Sinds sprint 6 ook `sync` (`receiving` zolang een rondje van de communicator `receiving` is, `chunks_pending` = de ontvangen stukken van dat rondje, gelijk aan #7, en `last_chunk_at`), `series` (`{step, total}` van de reeks na het eerste contact, of `null`) en `fully_charged` (100% en geen open opdracht) |
 | POST | /messages/{id}/read | Een bericht als gelezen markeren; 204 zonder body, 404 als het bericht niet bestaat of van een ander is |
 | GET | /player-map | De plekken (naam, soort, afstand en richting vanaf de basis; geen adres of coördinaten) en de kleur van het laatste beeld uit Overzij (afgeleid van de energie). 409 zonder veelhoek. De kaart zelf is `GET /play-area/map.svg`, die de speler ook mag ophalen; voor de speler zonder adres (`aria-label` "Kaart van je erf") |
 | WS | /console/stream | Alleen een seintje `{"type": "console"}`: direct na het openen, na koppelen, ontkoppelen en reset, na het lezen van een bericht, en bij online/offline of nieuwe telemetrie van de gekoppelde communicator. De frontend haalt dan `GET /console` opnieuw op (één bron van waarheid) |
@@ -84,11 +84,11 @@ Rol: speler en beheerder. Altijd de speler uit het cookie (de beheerder: de ene 
 
 | Methode | Pad | Doel |
 | :--- | :--- | :--- |
-| GET | /outings | De rondjes, nieuwste eerst, met het resultaat; pagineren met `limit` (max 100) en `offset` |
-| GET | /outings/{id} | Eén rondje met het resultaat en een tijdlijn (activiteit en buiten-score per minuut) |
-| POST | /outings/{id}/evaluate | Opnieuw berekenen, bijv. na het aanpassen van de formule |
+| GET | /outings | De rondjes, nieuwste eerst (`started_at`, dan `id` aflopend), met het resultaat; pagineren met `limit` (standaard 20, max 100) en `offset`; filter `device=<device_id>`. Antwoord `{items, total}` |
+| GET | /outings/{id} | Eén rondje met het resultaat, de opdracht, `chunks_received` en een tijdlijn (activiteit en buiten-score per minuut) |
+| POST | /outings/{id}/evaluate | Opnieuw berekenen, bijv. na het aanpassen van de formule; verandert alleen de meting, `fraction` en `passed`, nooit de energie of de opdracht. Antwoord: het rondje |
 
-De logstukken zelf komen binnen via MQTT, niet via de REST-API.
+Alleen de beheerder (403 voor de speler). De logstukken zelf komen binnen via MQTT (`log_chunk`), niet via de REST-API. Live: `{"type":"outing","device_id","outing_id","status","chunks_received"}` op `/devices/stream` na elk opgeslagen stuk en elke statuswissel.
 
 ## Communicator (beheer)
 
@@ -113,7 +113,7 @@ De drie kompas-endpoints zijn alleen voor de beheerder (403 voor de speler). Het
 
 ## Wat er al is
 
-De bestaande endpoints onder `/devices` (lijst, aanmaken, verwijderen, wachtwoord vernieuwen, metingen, commando's) blijven, nu achter het wachtwoord. Live updates lopen via de bestaande WebSocket `/devices/stream`, uitgebreid met berichten van het type `outing` (stuk binnen, rondje berekend) en `quest` (bevestigd door de controller).
+De bestaande endpoints onder `/devices` (lijst, aanmaken, verwijderen, wachtwoord vernieuwen, metingen, commando's) blijven, nu achter het wachtwoord. Live updates lopen via de bestaande WebSocket `/devices/stream`, uitgebreid met berichten van het type `outing` (stuk binnen, rondje berekend; sprint 6) en `log_chunk` (een stuk binnen, met `duplicate`).
 
 ## Bewust weggelaten
 
@@ -133,7 +133,10 @@ Speelvelden of spelers aanmaken en verwijderen: er is er telkens één.
 | 409 | Een testopdracht zonder gekoppelde communicator | "Er is geen communicator gekoppeld." |
 | 404 | Een testopdracht naar een plek die niet bestaat of verborgen is | "Deze plek bestaat niet meer." |
 | 404 | Het kompas instellen van een apparaat dat niet bestaat | "Dit apparaat bestaat niet meer." |
-| 404 | Hoofdstuk, quest, plek, erf-onderdeel, luchtfoto of rondje bestaat niet | "Niet gevonden" |
+| 404 | Hoofdstuk, quest, plek, erf-onderdeel of luchtfoto bestaat niet | "Niet gevonden" |
+| 404 | `GET /outings/{id}` of `POST /outings/{id}/evaluate` voor een rondje dat niet bestaat | "Dit rondje bestaat niet meer." (#7 met "Terug naar Rondjes"; bij opnieuw berekenen een toast) |
+| 409 | Opnieuw berekenen terwijl het rondje nog `receiving` is | "Dit rondje loopt nog. Wacht tot alle stukken binnen zijn." (toast; de knop staat dan ook uit) |
+| 422 | `GET /outings` met `limit` > 100 of `offset` < 0 | "Controleer de invoer" (de frontend stuurt alleen geldige waarden) |
 | 409 | Voorstel maken, de kaart opvragen of een doel, onderdeel of luchtfoto toevoegen zonder veelhoek | "Teken eerst je speelveld" |
 | 409 | Een luchtfoto scannen die nog niet is uitgelijnd | "Leg de luchtfoto eerst op de goede plek" |
 | 409 | Nieuw hoofdstuk terwijl er nog een quest `open` of `sent` staat | "Maak eerst de huidige quest af" |
@@ -151,3 +154,5 @@ Speelvelden of spelers aanmaken en verwijderen: er is er telkens één.
 | 502 | De PDOK-luchtfoto kan niet worden opgehaald (sprint 3) | "De luchtfoto kon niet worden opgehaald, upload er zelf een" |
 | 502 | Claude geeft bij de scan geen bruikbaar antwoord (sprint 3) | "De foto kon niet worden gescand, probeer het later opnieuw" |
 | 503 | De controller is offline bij versturen | "De controller is niet verbonden" |
+| — | Open-Meteo faalt (10 s) bij het berekenen van een rondje | Geen fout: de score zonder weer; #7 toont "Zonder weergegevens berekend" |
+| — | Een ongeldig logstuk (MQTT) | Geen bevestiging; een waarschuwing in de backendlog |

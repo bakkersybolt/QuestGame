@@ -184,38 +184,42 @@ Statussen en overgangen: `open` → `completed` (alles gehaald) of `partial` (de
 
 ## log_sessions
 
-Het continue log van de communicator, per opstart.
+Het continue log van de communicator, per opstart (sprint 6, migratie `0008_outings`).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | device_pk | FK → devices | ja | |
-| session_id | string(36) | ja | Gemaakt door de communicator bij het opstarten; uniek per apparaat |
-| started_at | datetime | ja | Volgens de klok van de communicator |
-| last_line_at | datetime | nee | Tijdstempel van de laatste ontvangen regel |
+| session_id | string(36) | ja | Gemaakt door de communicator bij het opstarten (8 hextekens); uniek per apparaat `(device_pk, session_id)` |
+| boot_epoch | bigint | nee | Unix-seconden van de opstart; leeg zolang de communicator nooit NTP had (die stukken tellen niet mee voor rondjes). Een later stuk met tijd vult hem aan |
+| started_at | datetime | nee | De eerste regel van het log (`boot_epoch` + `start_ms`); leeg zonder tijd |
+| last_line_at | datetime | nee | Tijdstempel van de laatste ontvangen regel; leeg zonder tijd |
 
 ## log_chunks
 
-De logstukken zoals de communicator ze stuurt.
+De logstukken zoals de communicator ze stuurt (één minuut per stuk; formaat in `03-hardware-en-koppeling.md`).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
 | log_session_id | FK → log_sessions | ja | |
-| seq | int | ja | Uniek per sessie; een dubbel stuk wordt genegeerd |
-| lines | JSON | ja | Regels met tijdstempel: `activity` en `steps` per seconde, buiten-signalen per 10 s, batterij per 60 s |
+| seq | int | ja | Uniek per sessie `(log_session_id, seq)`; een dubbel stuk wordt niet opnieuw opgeslagen, wel opnieuw bevestigd |
+| start_ms | bigint | ja | Uptime van de eerste seconde |
+| payload | JSON | ja | Het ruwe bericht (`activity`, `steps`, `signals`), zoals ontvangen |
+| received_at | datetime | ja | Wanneer het binnenkwam (index; opruimen na `LOG_KEEP_DAYS`). Geen `created_at`/`updated_at` |
 
 ## outings
 
-Een **buiten-periode**: door de backend uit het log afgeleid (niet door de communicator gestart).
+Een **buiten-periode** (rondje): door de backend uit het log afgeleid (niet door de communicator gestart).
 
 | Veld | Type | Verplicht | Opmerking |
 | :--- | :--- | :--- | :--- |
-| device_pk | FK → devices | ja | |
-| quest_id | FK → quests | nee | De opdracht die tijdens de periode openstond |
-| started_at | datetime | ja | Eerste minuut met een buiten-score boven de drempel |
-| ended_at | datetime | nee | Leeg zolang de periode mogelijk nog doorloopt (er komen nog stukken) |
-| status | string(16) | ja | `open` (kan nog groeien) → `closed` (afgesloten, bijv. 5 minuten binnen of wifi thuis) → `evaluated` |
+| device_pk | FK → devices | ja | Index `(device_pk, started_at)` |
+| log_session_id | FK → log_sessions | nee | De sessie waaruit het rondje komt; loskoppelen bij verwijderen |
+| quest_id | FK → quests | nee | De opdracht die openstond toen de rij werd gemaakt (de simulator stuurt tijden in het verleden, dus geen vergelijking met `quests.created_at`) |
+| started_at | datetime | ja | De eerste buitenminuut (score ≥ 0,5) |
+| ended_at | datetime | nee | De laatste buitenminuut; leeg zolang het rondje `receiving` is |
+| status | string(16) | ja | `receiving` (stukken komen nog binnen, kan groeien) → `closed` (afgesloten, wordt berekend) → `evaluated` |
 
-Een periode kan opnieuw worden berekend (`evaluated` → `evaluated`), bijv. na het aanpassen van de formule.
+Regels: gaten van hooguit 2 binnenminuten horen erbij. Het rondje sluit na 5 binnenminuten op rij (`OUTING_CLOSE_INDOOR_MINUTES`), als er na meer dan 2 binnenminuten weer een buitenminuut komt (die begint een nieuw rondje), bij een sessiewissel, of als het laatste stuk meer dan 10 minuten geleden binnenkwam. Een rondje van minder dan 2 buitenminuten krijgt geen rij; een `receiving`-rondje dat bij een nieuwe berekening geen buitenminuten meer heeft, wordt verwijderd. Een rondje kan opnieuw worden berekend (`evaluated` → `evaluated`, `POST /outings/{id}/evaluate`); dat verandert alleen de meting, `fraction` en `passed`, nooit de energie.
 
 ## outing_results
 
@@ -226,10 +230,13 @@ Wat de backend uit een buiten-periode berekende (1 op 1).
 | outing_id | FK → outings | ja | Uniek |
 | outdoor_seconds | int | ja | Tijd buiten volgens de buiten-score |
 | steps | int | ja | Stappen in de periode |
-| runs | JSON | ja | Lijst van renstukken, per stuk begin en duur in seconden |
+| runs | JSON | ja | Alle renstukken `[{start_s, duration_s}]` (seconden vanaf het begin van het rondje); een renstuk telt mee voor `run_intervals` als het ≥ `seconds` − 2 duurt |
 | passed | bool | nee | Leeg als er geen opdracht openstond |
-| energy_gained | int | ja | Opgeteld bij `players.comm_energy` |
-| details | JSON | ja | Per eis van de opdracht: gevraagd, gemeten en gehaald |
+| fraction | float | nee | Gehaald deel 0–1 (naar rato); leeg zonder opdracht |
+| energy_gained | int | ja | `round(energy_reward × fraction)` (half naar boven, deels hooguit beloning − 1), opgeteld bij `players.comm_energy` (hooguit 100); alleen bij de eerste beoordeling |
+| details | JSON | ja | Per eis: `{requirement, asked, measured, met}` |
+| timeline | JSON | ja | Per minuut `{minute, activity: {s, w, r}, outdoor_score}`, zodat #7 niet opnieuw rekent |
+| weather_used | bool | ja | `false` als Open-Meteo geen weer gaf: de score telt dan alleen satellieten en wifi |
 
 ## raw_recordings
 
@@ -251,7 +258,7 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 | `run_intervals` | `runs` 1–5, `seconds` 10–60 | `activity` = `run` |
 | `stand_still` | `seconds` 10–120, optioneel `place_id` | `activity` = `still` (de plek pas na de PoC met GPS) |
 | `be_outside` | `minutes` 5–60 | buiten-score |
-| `go_to_place` | `place_id` verplicht, `radius_m` 5–30 (standaard 10) | GPS op de communicator: binnen `radius_m` van de plek (beoordelen volgt in sprint 6). Instructie "Ga naar {plek}. Volg het licht van je communicator.", beloning 10 |
+| `go_to_place` | `place_id` verplicht, `radius_m` 5–30 (standaard 10) | GPS op de communicator: de kleinste `target_distance_m` in het rondje ≤ `radius_m` (sprint 6). Instructie "Ga naar {plek}. Volg het licht van je communicator.", beloning 10 |
 
 ## Relaties
 
@@ -268,6 +275,7 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 | chapters | quests | één-op-één (optioneel) | loskoppelen |
 | quests | quests (`parent_quest_id`) | één-op-veel | loskoppelen |
 | quests | outings | één-op-veel | loskoppelen |
+| log_sessions | outings | één-op-veel | loskoppelen (`log_session_id` leeg) |
 | devices | log_sessions | één-op-veel | meeverwijderen |
 | log_sessions | log_chunks | één-op-veel | meeverwijderen |
 | devices | outings | één-op-veel | meeverwijderen |
@@ -276,7 +284,7 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 
 ## Bewaren
 
-- `log_chunks` en `raw_recordings` worden na 30 dagen opgeruimd (instelling, zoals `TELEMETRY_KEEP_DAYS`).
+- `log_chunks` worden na 30 dagen opgeruimd (`LOG_KEEP_DAYS`, in dezelfde lus als de telemetrie); `raw_recordings` straks ook. `log_sessions` en de rondjes blijven.
 - `outings`, `outing_results`, `chapters`, `quests`, `messages` en de stand van speler, wachters en meters blijven bewaard.
 
 ## Historie
