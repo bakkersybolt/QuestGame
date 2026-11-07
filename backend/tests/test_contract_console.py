@@ -1,6 +1,8 @@
 """Contract of GET /api/v1/console, POST /api/v1/messages/{id}/read and WS /api/v1/console/stream (owner:
 track B): the success cases and the rows of the error code table (409, 404, 401, 4401)."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -11,11 +13,14 @@ from app.core.security import SESSION_COOKIE
 from app.db.session import get_db
 from app.iot.service import get_iot
 from app.main import app
+from app.models.log import LogChunk
 from app.models.message import Message
 from app.models.player import Player
+from app.models.quest import Quest, QuestSource, QuestStatus
 from app.services.player_setup import ensure_player
+from app.services.quest_catalog import ONBOARDING_SERIES
 from tests.conftest import player_cookie
-from tests.factories import make_linked_player
+from tests.factories import make_linked_player, make_log_session
 
 ENDPOINTS = [
     ("GET", "/api/v1/console"),
@@ -45,11 +50,41 @@ async def test_console_for_the_linked_player(player_client, db):
 
 
 async def test_console_has_the_sync_series_and_fully_charged_fields(player_client, db):
-    # Values of the sprint 6 foundation (nothing received, no series): track B fills them in
+    # Right after linking: nothing received, the first quest is not part of the series, not fully charged
     await make_linked_player(db, player=await db.get(Player, player_client.player_id))
     body = (await player_client.get("/api/v1/console")).json()
     assert body["sync"] == {"receiving": False, "chunks_pending": 0, "last_chunk_at": None}
     assert body["series"] is None
+    assert body["fully_charged"] is False
+
+
+async def test_console_in_the_series_with_a_log_coming_in(player_client, db):
+    player, device = await make_linked_player(db, player=await db.get(Player, player_client.player_id))
+    first = await db.scalar(select(Quest).where(Quest.status == QuestStatus.OPEN))
+    first.status = QuestStatus.COMPLETED
+    step = ONBOARDING_SERIES[1]
+    db.add(
+        Quest(
+            player_id=player.id,
+            source=QuestSource.ONBOARDING,
+            quest_type=step.quest_type,
+            params=dict(step.params),
+            instruction=step.instruction,
+            energy_reward=step.energy_reward,
+            status=QuestStatus.OPEN,
+        )
+    )
+    session = await make_log_session(db, device)
+    received_at = datetime.now(UTC) - timedelta(seconds=30)
+    db.add(LogChunk(log_session_id=session.id, seq=0, start_ms=4000, payload={}, received_at=received_at))
+    await db.commit()
+
+    body = (await player_client.get("/api/v1/console")).json()
+    assert body["sync"]["receiving"] is True
+    assert body["sync"]["chunks_pending"] == 1
+    assert body["sync"]["last_chunk_at"].endswith("Z")
+    assert body["series"] == {"step": 2, "total": 3}
+    assert body["quest"]["parent_quest_id"] is None
     assert body["fully_charged"] is False
 
 

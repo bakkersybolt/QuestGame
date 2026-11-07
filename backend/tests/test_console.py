@@ -15,18 +15,23 @@ from app.iot.service import get_iot
 from app.main import app
 from app.models.device import Telemetry
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
+from app.models.log import LogChunk, LogSession
 from app.models.message import Message
 from app.models.meter import Meter, MeterKey, MeterState
+from app.models.outing import OutingStatus
 from app.models.player import Player
-from app.models.quest import Quest, QuestStatus
+from app.models.quest import Quest, QuestSource, QuestStatus
 from app.services.console import build_console_read
 from app.services.console_events import console_listener, listener_count, notify_console
+from app.services.quest_catalog import ONBOARDING_SERIES
 from tests.conftest import player_cookie
 from tests.factories import (
     ENERGY_LOW_TEXT,
     LINKED_AT,
     make_device,
     make_linked_player,
+    make_log_session,
+    make_outing,
     make_player,
 )
 
@@ -186,6 +191,160 @@ async def test_admin_sees_the_one_player(player_client, client, db):
     await linked(db, player_client)
     body = (await client.get(API)).json()
     assert body["player"]["id"] == player_client.player_id
+
+
+# --- sync, series and fully_charged (sprint 6) --------------------------------------------------------------
+
+# The afternoon session: boot at 13:59:56 UTC, chunk i starts at uptime 4 s + i minutes (14:00 + i)
+AFTERNOON = datetime(2026, 11, 7, 14, 0, tzinfo=UTC)
+
+
+async def add_chunks(db, session: LogSession, seqs: range, received_at: datetime) -> None:
+    db.add_all(
+        LogChunk(
+            log_session_id=session.id,
+            seq=seq,
+            start_ms=4000 + seq * 60_000,
+            payload={},
+            received_at=received_at,
+        )
+        for seq in seqs
+    )
+    await db.commit()
+
+
+async def test_sync_without_any_log(db):
+    player, _ = await linked(db)
+    sync = (await build_console_read(db, player.id, now=NOW)).sync
+    assert sync.model_dump() == {"receiving": False, "chunks_pending": 0, "last_chunk_at": None}
+
+
+async def test_sync_while_an_outing_is_receiving(db):
+    player, device = await linked(db)
+    session = await make_log_session(db, device)
+    # 14 chunks (14:00-14:13); the outing starts at 14:10, so chunks 10-13 belong to it
+    await add_chunks(db, session, range(14), received_at=NOW - timedelta(minutes=20))
+    await make_outing(db, device, log_session=session, status=OutingStatus.RECEIVING)
+
+    sync = (await build_console_read(db, player.id, now=NOW)).sync
+    assert sync.receiving is True
+    assert sync.chunks_pending == 4
+    assert sync.last_chunk_at == NOW - timedelta(minutes=20)
+
+
+async def test_sync_with_recent_chunks_but_no_outing(db):
+    player, device = await linked(db)
+    session = await make_log_session(db, device)
+    await add_chunks(db, session, range(5), received_at=NOW - timedelta(hours=1))
+    await add_chunks(db, session, range(5, 8), received_at=NOW - timedelta(minutes=1))
+
+    sync = (await build_console_read(db, player.id, now=NOW)).sync
+    assert sync.receiving is True
+    assert sync.chunks_pending == 3
+    assert sync.last_chunk_at == NOW - timedelta(minutes=1)
+
+
+async def test_sync_after_the_log_is_in(db):
+    player, device = await linked(db)
+    session = await make_log_session(db, device)
+    await add_chunks(db, session, range(28), received_at=NOW - timedelta(minutes=10))
+    await make_outing(db, device, log_session=session, status=OutingStatus.EVALUATED)
+
+    sync = (await build_console_read(db, player.id, now=NOW)).sync
+    assert sync.model_dump() == {
+        "receiving": False,
+        "chunks_pending": 0,
+        "last_chunk_at": NOW - timedelta(minutes=10),
+    }
+
+
+async def test_sync_ignores_other_devices(db):
+    player, _ = await linked(db)
+    other = await make_device(db, "comm-2")
+    session = await make_log_session(db, other)
+    await add_chunks(db, session, range(3), received_at=NOW)
+    await make_outing(db, other, log_session=session, status=OutingStatus.RECEIVING)
+
+    sync = (await build_console_read(db, player.id, now=NOW)).sync
+    assert sync.model_dump() == {"receiving": False, "chunks_pending": 0, "last_chunk_at": None}
+
+
+async def give(db, player, step: int, **fields) -> Quest:
+    """Completes the open quest and opens step `step` (1-based) of the series."""
+    current = await db.scalar(select(Quest).where(Quest.status == QuestStatus.OPEN))
+    current.status = QuestStatus.COMPLETED
+    series = ONBOARDING_SERIES[step - 1]
+    quest = Quest(
+        player_id=player.id,
+        source=QuestSource.ONBOARDING,
+        quest_type=series.quest_type,
+        params=dict(series.params),
+        instruction=series.instruction,
+        energy_reward=series.energy_reward,
+        status=QuestStatus.OPEN,
+        **fields,
+    )
+    db.add(quest)
+    await db.commit()
+    return quest
+
+
+async def test_series_is_null_for_the_first_quest(db):
+    player, _ = await linked(db)
+    assert (await build_console_read(db, player.id, now=NOW)).series is None
+
+
+@pytest.mark.parametrize("step", [1, 2, 3])
+async def test_series_step_of_the_open_quest(db, step):
+    player, _ = await linked(db)
+    await give(db, player, step)
+    series = (await build_console_read(db, player.id, now=NOW)).series
+    assert series.model_dump() == {"step": step, "total": 3}
+
+
+async def test_series_step_of_a_follow_up(db):
+    player, _ = await linked(db)
+    step_1 = await give(db, player, 1)
+    step_1.status = QuestStatus.PARTIAL
+    db.add(
+        Quest(
+            player_id=player.id,
+            source=QuestSource.FOLLOW_UP,
+            parent_quest_id=step_1.id,
+            quest_type="be_outside",
+            params={"minutes": 5},
+            instruction="Nog 5 minuten buiten!",
+            energy_reward=12,
+            status=QuestStatus.OPEN,
+        )
+    )
+    await db.commit()
+    read = await build_console_read(db, player.id, now=NOW)
+    assert read.series.model_dump() == {"step": 1, "total": 3}
+    assert read.quest.parent_quest_id == step_1.id
+
+
+async def test_fully_charged_at_100_without_a_quest(db):
+    player, _ = await linked(db)
+    quest = await db.scalar(select(Quest))
+    quest.status = QuestStatus.COMPLETED
+    player.comm_energy = 100
+    await db.commit()
+    read = await build_console_read(db, player.id, now=NOW)
+    assert read.fully_charged is True
+    assert read.series is None
+
+
+async def test_not_fully_charged_below_100_or_with_a_quest(db):
+    player, _ = await linked(db)
+    player.comm_energy = 100
+    await db.commit()
+    assert (await build_console_read(db, player.id, now=NOW)).fully_charged is False
+    quest = await db.scalar(select(Quest))
+    quest.status = QuestStatus.COMPLETED
+    player.comm_energy = 99
+    await db.commit()
+    assert (await build_console_read(db, player.id, now=NOW)).fully_charged is False
 
 
 # --- POST /messages/{id}/read ----------------------------------------------------------------------------
