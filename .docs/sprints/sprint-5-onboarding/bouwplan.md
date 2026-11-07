@@ -185,6 +185,11 @@ stroom opnieuw. Stroom C (buiten, energie, eerste contact) is sprint 6.
   zet `comm_energy` 5, `onboarded_at` leeg, ontkoppelt de communicator(s) en zet hun `mode` op `unlinked` (retained);
   de code blijft staan.
 - **Duimknop:** doet niets in deze sprint (`.docs/open-vragen/knop-op-controller.md`).
+- **Foutteksten (herzien in fase 1):** `useApiError`/`useFormFeedback` tonen nooit de backend-`detail`. Elke rij
+  "backend: …" in de foutcodetabel geeft het scherm zelf door via `messages` per status, met dezelfde Nederlandse
+  tekst (de backend houdt de tekst als constante). Geldt voor player-login 404/429, 403, messages-read 404,
+  login-code 404/409 en unlink 404. Track C en D doen dit in hun schermen.
+- **WebSocket 4403 (fase 1):** een speler op `/devices/stream` krijgt sluitcode 4403 (aanvulling op de foutcodetabel).
 
 ## Fase 1 – Fundament (sequentieel)
 
@@ -375,3 +380,68 @@ en op het bord bevestigen dat `mode` aankomt.
   knipperen en "Niet verbonden. Log in."; code kiezen op #9; QR-link op de tablet openen (`/c/<id>`) → code → kop grijs
   met "Verbonden. Energie laag."; herstarten → grijs, geen stem; "Onboarding opnieuw starten" → rood en de stem.
 - Documentatie (skill `documentatie`, "Bijwerken na een sprint") en het sprintverslag.
+
+## Stand na fase 1 (Fundament) – klaar
+
+Commits `335292e`…`a95e8e2` op `sprint/5-onboarding`. Laatste volledige `pytest` (657) en `npm run test` (461) op `41ce504`.
+
+### Besluiten
+- Foutteksten en 4403: zie "Besluiten" (herzien in fase 1).
+- `publish_mode(broker, device) -> bool` krijgt de broker mee (tracks geven `iot.broker`/`get_iot().broker` door).
+- `players.buddy_element` is nullable tot de eerste koppeling; `quests.chapter_id` ontbreekt tot sprint 8.
+- `player-login`, `reset-onboarding` en `messages/{id}/read` geven 204 zonder body.
+
+### Datamodel
+- Migratie `0006_onboarding`: `players`, `guardians`, `meters`, `messages` (tabel van de speler), `quests`;
+  `devices.login_code` (uniek), `devices.player_id`, `devices.mode`.
+- Enums: `DeviceMode`, `GuardianElement`, `GuardianStatus`, `MeterKey`, `MeterState`, `MessageKind`, `QuestSource`,
+  `QuestStatus`, `QuestType`. Questcatalogus: `backend/app/services/quest_catalog.py`.
+- `ensure_player`/`get_player` in `backend/app/services/player_setup.py` (bij het opstarten).
+
+### Backend
+- `backend/app/iot/service.py`: `publish_mode`, `publish_all_modes` (na elke brokerverbinding), `sync_backend_role`.
+  `dynsec`: apparaat leest eigen `mode`, backend publiceert op `+/mode`.
+- `backend/app/core/security.py`: `make_session_token(password, role, player_id)`, `read_session`, `Session`, `Role`,
+  `KeyedThrottle` en `player_login_throttle` (rem per communicator, voor track A).
+- `backend/app/api/deps.py`: `current_session`, `require_auth`, `require_admin`, `require_player_or_admin` (alias
+  `PlayerId`), `websocket_admin`, `websocket_player_id`, `not_built()`.
+- Stubs voor de tracks: `services/onboarding.py` (`link_device(db, device, player) -> None`,
+  `reset_onboarding(db, player) -> list[Device]`), `services/console.py` (`build_console_read(db, player_id) ->
+  ConsoleRead`, `NoLinkedDeviceError`), `services/console_events.py` (`notify_console(player_id)`, no-op).
+- Schemas: `schemas/player.py`, `schemas/console.py` (berichtschema heet `PlayerMessageRead`; `MeterRead.value` is
+  getal of tekst), `schemas/player_map.py`, `schemas/auth.py` (`role`), `schemas/device.py` (`login_code`, `player_id`, `mode`).
+- Tests: `test_roles.py`, `test_device_mode.py`, `test_player_setup.py`, de vijf `test_contract_*` (501 plus 401/403/422).
+  `conftest.py`: fake broker registreert publishes, fixture `player_client`, helper `player_cookie()`.
+  `factories.py`: `make_player`, `make_device`, `make_linked_player`.
+
+### API
+- Stubs (501): `POST /auth/player-login`, `GET`/`PUT /player`, `POST /player/reset-onboarding`, `GET /console`,
+  `POST /messages/{id}/read`, WS `/console/stream` (4401 werkt al), `GET /player-map`, `PUT /devices/{id}/login-code`,
+  `POST /devices/{id}/unlink`. Alle bestaande routers `require_admin`; `GET /play-area/map.svg` ook voor de speler.
+
+### Frontend
+- `stores/auth.ts` (`role`, `playerLogin`), `router/guard.ts`, `router/routes.ts` (`/`, `/c/:deviceId`, `/start`,
+  `/kaart`, `/instellingen`); lege views `views/player/{ConnectView,ConsoleView,PlayerMapView,StartView}.vue` en
+  `views/SettingsView.vue`. `AdventureView` weg. `App.vue`: geen balk voor de speler; menu "Controlescherm", "Instellingen".
+- `api.ts` stuurt bij een 401 van player-login niet door (foute code).
+- Fixtures `frontend/src/test/fixtures/console.ts`: `consoleFirstQuest`, `consoleOnTheWay`, `consoleWaiting`,
+  `consoleNotLinked`, `playerMapReady`, `playerMapNotReady`, `deviceLinked`, `deviceWithoutCode`, `playerNew`,
+  `playerOnboarded`, `metersAtStart`. Types gegenereerd.
+- Geen nieuwe shadcn-componenten nodig (dialog, alert-dialog, form, input, card, badge, sheet bestaan).
+- Help: stubs `speler/{verbinden,controlescherm,kaart}`, `beheer/instellingen`, `apparaten/koppeling`; categorieën
+  `speler` en `beheer`. Docs: stubs `docs/onderdelen/onboarding.md`, `docs/onderdelen/stem.md` in de index.
+
+### Firmware en tools
+- Contract: topic `mode`, `modes`, `phrases`, `play_phrase`, `not_found` (backend `contract.py`, firmware `contract.h`/
+  `messages.*` met `parseMode`, `isMode`, `isPhrase`).
+- Firmware 0.4.2: `board_build.filesystem = littlefs`; `mqtt_link` geeft `mode` aan een callback; `main.cpp` logt
+  `mode=<waarde>`. `commands.cpp`: `play_phrase` antwoordt voorlopig `not_found` (track E vervangt dit).
+- Simulator: logt `mode`; `play_phrase` voorlopig `not_found`.
+- Rooktest (stop 1): OTA naar `firebeetle`; `mode=low_energy` kwam binnen, ook na herstart (retained); teruggezet op `unlinked`.
+
+### Todo's
+- Opgelost: `.todos/backend/tests/migratietests-zonder-omgevingsvariabele.md`.
+- Nieuw: `.todos/backend/app/api/v1/endpoints/retained-mode-wissen-bij-verwijderen.md`.
+
+### Nog open
+- De hoofd-`backend/.env` heeft geen `TEST_DATABASE_URL`: de pre-commit-hook slaat daar de Postgres-migratietests over.
