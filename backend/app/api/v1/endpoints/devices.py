@@ -2,11 +2,9 @@
 
 import re
 import secrets
-import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect, status
-from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
@@ -32,6 +30,7 @@ from app.schemas.device import (
 from app.services import onboarding
 from app.services.compass import device_read
 from app.services.console_events import notify_console
+from app.services.device_commands import InvalidCommandArgsError, UnknownCommandError, send_device_command
 
 router = APIRouter()
 # The contract for the frontend (which commands exist and their arguments), under /api/v1/contract
@@ -287,32 +286,11 @@ async def list_commands(device_id: str, db: DbSession, limit: Annotated[int, Que
 async def send_command(device_id: str, payload: CommandCreate, db: DbSession, iot: Iot):
     """Sends a command; the device confirms with an ack (status becomes acked or failed, live via /stream)."""
     device = await _get_device(db, device_id)
-    args_model = contract.COMMAND_ARGS.get(payload.name)
-    if args_model is None:
-        known = ", ".join(sorted(contract.COMMAND_ARGS))
-        raise HTTPException(422, f"Onbekend commando '{payload.name}' ({known})")
     try:
-        args = args_model.model_validate(payload.args).model_dump()
-    except ValidationError as error:
-        raise HTTPException(422, error.errors(include_url=False)) from error
-
-    command = Command(
-        id=str(uuid.uuid4()),
-        device_pk=device.id,
-        name=payload.name,
-        args=args,
-        status="sent",
-        created_at=utcnow(),
-    )
-    # Stored before sending: a fast device can answer before this request is finished
-    db.add(command)
-    await db.commit()
-    message = contract.Command(v=contract.VERSION, id=command.id, name=command.name, args=args)
-    try:
-        await iot.broker.send_command(device_id, message)
+        return await send_device_command(db, iot, device, payload.name, payload.args)
+    except UnknownCommandError as error:
+        raise HTTPException(422, str(error)) from error
+    except InvalidCommandArgsError as error:
+        raise HTTPException(422, error.errors) from error
     except BrokerUnavailable as error:
-        command.status, command.error = "failed", "broker_unavailable"
-        await db.commit()
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BROKER_DOWN) from error
-    await db.refresh(command)
-    return command
