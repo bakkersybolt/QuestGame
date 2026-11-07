@@ -18,10 +18,9 @@ import {
 import { computed } from 'vue'
 
 import { Button } from '@/components/ui/button'
+import { PARTS, type TestCommand } from '@/lib/deviceParts'
 import { timeAgo } from '@/lib/time'
 import { COMPONENT_IDS, type ComponentId, type Components, type Measurement } from '@/types/device'
-
-type TestCommand = 'test_led_ring' | 'test_speaker' | 'test_gps'
 
 const props = defineProps<{
   components: Components | null | undefined
@@ -34,56 +33,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ test: [command: TestCommand] }>()
-
-interface Value {
-  key: string
-  format: (value: Measurement) => string
-}
-
-const number = (digits: number, unit: string) => (value: Measurement) =>
-  typeof value === 'number'
-    ? `${value.toLocaleString('nl-NL', { maximumFractionDigits: digits, minimumFractionDigits: digits })} ${unit}`.trim()
-    : String(value)
-
-const PARTS: Record<ComponentId, { label: string; values: Value[]; test?: TestCommand }> = {
-  imu: {
-    label: 'Beweging',
-    values: [
-      { key: 'steps', format: number(0, 'stappen') },
-      { key: 'accel_g', format: number(2, 'g') },
-    ],
-  },
-  compass: { label: 'Kompas', values: [{ key: 'heading_deg', format: number(0, '°') }] },
-  climate: {
-    label: 'Temperatuur en vocht',
-    values: [
-      { key: 'temp_c', format: number(1, '°C') },
-      { key: 'humidity', format: number(0, '%') },
-    ],
-  },
-  gps: { label: 'GPS', values: [{ key: 'gps_sats', format: number(0, 'satellieten') }], test: 'test_gps' },
-  battery: {
-    label: 'Batterij',
-    values: [
-      { key: 'battery_pct', format: number(0, '%') },
-      { key: 'battery_v', format: number(2, 'V') },
-    ],
-  },
-  camera: { label: 'Camera', values: [] },
-  storage: { label: 'microSD', values: [] },
-  microphone: { label: 'Microfoon', values: [{ key: 'mic_db', format: number(0, 'dB') }] },
-  speaker: { label: 'Speaker', values: [], test: 'test_speaker' },
-  led_ring: { label: 'Led-ring', values: [], test: 'test_led_ring' },
-  keypad: {
-    label: 'Keypad',
-    values: [
-      { key: 'keypad_key', format: (v) => (v === 0 ? 'geen toets' : `toets ${String(v)}`) },
-      { key: 'keypad_mv', format: number(0, 'mV') },
-    ],
-  },
-  // Telemetry sends a boolean, the live stream 0/1
-  button: { label: 'Duimknop', values: [{ key: 'button_pressed', format: (v) => (v ? 'ingedrukt' : 'los') }] },
-}
 
 const TEST_LABEL: Record<TestCommand, string> = {
   test_led_ring: 'Laten draaien',

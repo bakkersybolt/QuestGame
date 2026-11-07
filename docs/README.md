@@ -22,5 +22,6 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe formulieren fouten tonen en opslaan bevestigen | [onderdelen/formulieren.md](onderdelen/formulieren.md) |
 | Hoe de ESP32's met de backend praten (broker, contract, accounts) | [onderdelen/koppeling.md](onderdelen/koppeling.md) |
 | Hoe de firmware in elkaar zit en hoe ik flash | [onderdelen/firmware.md](onderdelen/firmware.md) |
+| Hoe ik zie welke berichten van en naar een controller gaan (Debug-tab) | [onderdelen/debug-logboek.md](onderdelen/debug-logboek.md) |
 
 Nieuwe onderdelen (inloggen, een koppeling, een rekenregel) krijgen een eigen bestand in `onderdelen/` volgens het sjabloon van de skill `documentatie`.

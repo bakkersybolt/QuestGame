@@ -132,6 +132,24 @@ export type DeviceEvent =
   | (EventBase & { type: 'log'; level: LogLevel; msg: string })
   | (EventBase & { type: 'ack'; command_id: string; name: string; ok: boolean; error: string | null })
   | (EventBase & { type: 'components'; components: Components })
+  | ({ type: 'raw' } & RawMessage)
 
 export type LiveEvent = Extract<DeviceEvent, { type: 'live' }>
 export type InfoEvent = Extract<DeviceEvent, { type: 'info' }>
+
+/** One raw MQTT message from the journal of the backend (`/devices/{id}/messages`, live as event `raw`). */
+export interface RawMessage {
+  seq: number
+  at: string
+  device_id: string
+  /** in = from the controller, out = to the controller */
+  direction: 'in' | 'out'
+  topic: string
+  kind: string | null
+  size: number
+  raw: string
+  /** The JSON of the payload, also when the contract rejects it; null if it is no JSON. */
+  parsed: unknown
+  valid: boolean
+  error: string | null
+}
