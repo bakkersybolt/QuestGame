@@ -51,6 +51,11 @@ bool configured = false;
 bool mqttStarted = false;
 unsigned long lastTelemetry = 0;
 bool inputChanged = false;
+
+// The mode of the communicator (retained topic `mode`); the head and the voice follow it in a later step
+void onMode(const char* mode) {
+    LOG_INFO("mode=%s", mode);
+}
 // A press is sent at once, but at most this often (a held key or bouncing must not flood the broker)
 constexpr unsigned long INPUT_TELEMETRY_GAP_MS = 250;
 
@@ -131,9 +136,11 @@ void loop() {
 
     wifi_link::maintain();
     if (wifi_link::connected() && !mqttStarted) {
+        mqtt_link::onMode(onMode);
         mqtt_link::begin(config);
         mqttStarted = true;
     }
+    mqtt_link::maintain();
     time_sync::maintain();
     ota_link::maintain();  // an incoming update runs inside this call (blocks until done or failed)
     broker_discovery::maintain(config);

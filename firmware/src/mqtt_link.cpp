@@ -37,6 +37,13 @@ char password[80];
 char deviceId[40];
 char statusTopic[96];
 char cmdTopic[96];
+char modeTopic[96];
+
+// The last received mode, set in the esp-mqtt task and read in the main loop
+portMUX_TYPE modeLock = portMUX_INITIALIZER_UNLOCKED;
+char pendingMode[16];
+volatile bool modePending = false;
+ModeHandler modeHandler = nullptr;
 char offlinePayload[48];
 
 // Runs in the esp-mqtt task: only fixed buffers and values that are safe to read from another task
@@ -55,17 +62,40 @@ void onConnected() {
         Serial.println("[error] info-bericht past niet in de buffer, niet verstuurd");
     }
     esp_mqtt_client_subscribe(client, cmdTopic, 1);
+    esp_mqtt_client_subscribe(client, modeTopic, 1);
     LOG_INFO("MQTT verbonden met %s", uri);
 }
 
+bool isTopic(esp_mqtt_event_handle_t event, const char* topic) {
+    return event->topic_len == static_cast<int>(strlen(topic)) && strncmp(event->topic, topic, event->topic_len) == 0;
+}
+
+void handleMode(esp_mqtt_event_handle_t event) {
+    char mode[sizeof(pendingMode)];
+    contract::ParseResult result = contract::parseMode(event->data, event->data_len, mode, sizeof(mode));
+    if (result != contract::ParseResult::Ok) {
+        Serial.printf("[warn] Ongeldige mode genegeerd (%s)\n", contract::errorCode(result));
+        return;
+    }
+    portENTER_CRITICAL(&modeLock);
+    strncpy(pendingMode, mode, sizeof(pendingMode));
+    modePending = true;
+    portEXIT_CRITICAL(&modeLock);
+}
+
 void onData(esp_mqtt_event_handle_t event) {
-    // Only complete, small messages on our own cmd topic; esp-mqtt splits larger ones into chunks
-    if (event->topic_len != static_cast<int>(strlen(cmdTopic)) || strncmp(event->topic, cmdTopic, event->topic_len) != 0) {
+    // Only complete, small messages on our own cmd and mode topics; esp-mqtt splits larger ones into chunks
+    bool isMode = isTopic(event, modeTopic);
+    if (!isMode && !isTopic(event, cmdTopic)) {
         return;
     }
     if (event->current_data_offset != 0 || event->data_len != event->total_data_len ||
         event->data_len >= static_cast<int>(MAX_COMMAND_LEN)) {
         Serial.println("[warn] Commando te groot, genegeerd");
+        return;
+    }
+    if (isMode) {
+        handleMode(event);
         return;
     }
     IncomingCommand cmd;
@@ -126,6 +156,7 @@ void begin(const DeviceConfig& cfg) {
     copy(clientId, sizeof(clientId), cfg.deviceId);
     contract::buildTopic(statusTopic, sizeof(statusTopic), deviceId, contract::KIND_STATUS);
     contract::buildTopic(cmdTopic, sizeof(cmdTopic), deviceId, contract::KIND_CMD);
+    contract::buildTopic(modeTopic, sizeof(modeTopic), deviceId, contract::KIND_MODE);
     contract::buildStatus(offlinePayload, sizeof(offlinePayload), contract::STATE_OFFLINE);
 
     commandQueue = xQueueCreate(4, sizeof(IncomingCommand));
@@ -193,6 +224,24 @@ bool publish(const char* kind, const char* payload, int qos, bool retain) {
         return false;
     }
     return esp_mqtt_client_publish(client, topic, payload, 0, qos, retain ? 1 : 0) >= 0;
+}
+
+void onMode(ModeHandler handler) {
+    modeHandler = handler;
+}
+
+void maintain() {
+    if (!modePending) {
+        return;
+    }
+    char mode[sizeof(pendingMode)];
+    portENTER_CRITICAL(&modeLock);
+    memcpy(mode, pendingMode, sizeof(mode));
+    modePending = false;
+    portEXIT_CRITICAL(&modeLock);
+    if (modeHandler) {
+        modeHandler(mode);
+    }
 }
 
 bool popCommand(char* buf, size_t size, size_t& len) {

@@ -21,7 +21,7 @@ Elke module doet één taak en blokkeert nooit; `src/main.cpp` roept ze aan vanu
 | `serial_console` | Instellen via USB (`tools/provision_device.py`), `hello` en fabrieksinstellingen |
 | `ble_provisioning` | Instellen via BLE; staat uit tot het ontwerp erom vraagt |
 | `wifi_link` | Wifi, opnieuw verbinden met oplopende pauze |
-| `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden |
+| `mqtt_link` | Broker (esp-mqtt): last will, TLS, wachtrij voor commando's, `info` met IP en opstartreden; leest het retained topic `mode` en geeft het in de hoofdlus aan een callback (`main.cpp` logt `mode=<waarde>`) |
 | `broker_discovery` | Alleen `env:dev`: broker zoeken via mDNS als het opgeslagen adres niet werkt |
 | `commands` | Commando uitvoeren (`blink`, `ping`, `live`, `test_led_ring`, `test_speaker`, `test_gps`, `diag`) en een ack sturen; `live` tijdens een update krijgt de fout `busy` |
 | `live_stream` | Live metingen op `live` (1–10 Hz, hooguit 300 s); stopt vanzelf, pauzeert tijdens OTA |

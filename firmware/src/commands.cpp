@@ -51,6 +51,11 @@ void handle(const char* json, size_t len) {
         gps_test::start(cmd.testMinutes);
     } else if (strcmp(cmd.name, contract::CMD_DIAG) == 0) {
         diag::start(cmd.diagComponent, cmd.diagSeconds);
+    } else if (strcmp(cmd.name, contract::CMD_PLAY_PHRASE) == 0) {
+        // The voice (WAV files on LittleFS) is not built yet: answer as for a missing file
+        LOG_WARN("Commando play_phrase '%s': nog geen stem in deze firmware", cmd.phrase);
+        ack(cmd.id, false, contract::ERROR_NOT_FOUND);
+        return;
     } else if (strcmp(cmd.name, contract::CMD_TEST_SPEAKER) == 0) {
         if (!audio::playTestTone(cmd.testSeconds)) {
             LOG_WARN("Commando test_speaker geweigerd: de speaker is niet gestart");
