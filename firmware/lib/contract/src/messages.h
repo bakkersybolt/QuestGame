@@ -71,12 +71,24 @@ struct Command {
     int testMinutes;  // test_gps (0 = stop)
     char diagComponent[16];  // diag: one of the DIAG_COMPONENT_* ids
     int diagSeconds;         // diag (0 = stop)
+    char phrase[32];         // play_phrase: one of the PHRASE_* keys
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };
 
 /** Parses a cmd message. With an error, `out.id` is still filled when the message had one (for the ack). */
 ParseResult parseCommand(const char* json, size_t len, Command& out);
+
+/** True for one of the MODE_* values. */
+bool isMode(const char* value);
+/** True for one of the PHRASE_* keys. */
+bool isPhrase(const char* key);
+
+/**
+ * Parses a message on the topic `mode` into `out` (one of the MODE_*). InvalidArgs for an unknown mode; `out`
+ * is then empty.
+ */
+ParseResult parseMode(const char* json, size_t len, char* out, size_t size);
 
 /** True for a part that can send a diag message (DIAG_COMPONENT_*). */
 bool isDiagComponent(const char* id);

@@ -25,7 +25,7 @@ De ESP32's en de backend praten alleen via de MQTT-broker Mosquitto, volgens het
 | 4 | De backend leest alle apparaattopics, slaat metingen, `info` en acks op en stuurt elk bericht live naar de frontend | `app/iot/handlers.py`, WebSocket `/api/v1/devices/stream` |
 | 5 | Een commando gaat via `POST /api/v1/devices/<id>/commands` naar `devices/<id>/cmd`; het apparaat antwoordt met een ack | `endpoints/devices.py`, `firmware/src/commands.cpp` |
 
-Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
+Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd|mode>`. Elk bericht heeft het veld `v` (versie van het contract); berichten met een andere versie negeert de backend.
 
 ## Commando's en wat de backend bewaart
 
@@ -42,12 +42,14 @@ Topics: `devices/<device_id>/<telemetry|status|info|log|ack|live|components|cmd>
 | `test_gps` (`minutes` 0–60, standaard 15, `0` stopt) | doorsturen; de uitslag komt later in `components` (`detail` van `gps`) |
 | `diag` (`component` `gps` of `microphone`, `seconds` 0–600, standaard 120, `0` stopt) | doorsturen; het apparaat stuurt elke seconde een bericht op `diag` |
 | `diag` (topic, QoS 0) | alleen doorsturen als event `{type: "diag", component, uptime_ms, data}` en in het berichtenlogboek; geen database |
+| `mode` (backend → apparaat, retained, QoS 1) | `devices.mode` (`unlinked`, `low_energy`, `connected`) publiceren met `publish_mode` na elke wijziging en na elke verbinding; het apparaat logt `mode=<waarde>` |
+| `play_phrase` (`phrase` uit `phrases`) | doorsturen; de stem komt in sprint 5 (track E), tot dan antwoorden firmware en simulator `not_found` |
 
 De sleutels van de sensorwaarden in de telemetrie (`temp_c`, `battery_pct`, `gps_sats`, …) staan onder `measurements` in het contract.
 
 Elk bericht komt ook ruw in een logboek voor de tab **Debug**: zie [Berichtenlogboek](debug-logboek.md).
 
-Na elke (her)verbinding met de broker vult de backend de rol van elk bestaand apparaat aan met de rechten voor alle topics uit het contract (`sync_device_roles` in `app/iot/service.py`). Zo mag een apparaat dat vóór een nieuw topic is aangemaakt, er ook op publiceren.
+Na elke (her)verbinding met de broker vult de backend de rol van elk bestaand apparaat aan met de rechten voor alle topics uit het contract (`sync_device_roles` in `app/iot/service.py`). Zo mag een apparaat dat vóór een nieuw topic is aangemaakt, er ook op publiceren. Daarna publiceert ze de `mode` van elk apparaat opnieuw.
 
 ## Lokaal en in productie
 

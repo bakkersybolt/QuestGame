@@ -12,7 +12,8 @@
     "cmd": { "direction": "backend_to_device", "qos": 1, "retain": false, "description": "Commando voor het apparaat" },
     "live": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Live metingen tijdens `live`, niet opgeslagen" },
     "components": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Status per onderdeel (sensoren, led-ring, speaker, …), bij elke verbinding en bij elke verandering" },
-    "diag": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Diagnose van één onderdeel tijdens `diag`, elke seconde; niet opgeslagen (alleen in het berichtenlogboek)" }
+    "diag": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Diagnose van één onderdeel tijdens `diag`, elke seconde; niet opgeslagen (alleen in het berichtenlogboek)" },
+    "mode": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "De toestand voor de kop en de stem (een van modes); de backend publiceert hem retained bij elke wijziging en bij het opstarten, dus het apparaat krijgt hem na elke (her)verbinding" }
   },
   "messages": {
     "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans); de sleutels van de onderdelen staan in measurements" },
@@ -23,11 +24,17 @@
     "cmd": { "v": "int", "id": "string (uniek per commando)", "name": "string (een van commands)", "args": "object" },
     "live": { "v": "int", "uptime_ms": "int", "data": "object met metingen (zelfde vorm als telemetry)" },
     "diag": { "v": "int", "component": "string (een van diag_components)", "uptime_ms": "int", "data": "object: per sleutel een getal, tekst, bool of lijst met tekst; nooit een positie (privacy)" },
+    "mode": { "v": "int", "mode": "string (een van modes)" },
     "components": { "v": "int", "components": "object: per onderdeel (sleutel uit component_ids) {\"state\": een van component_states, \"detail\": string, optioneel: toelichting, bij missing of error de oorzaak}" }
   },
   "states": ["online", "offline"],
   "log_levels": ["debug", "info", "warn", "error"],
   "reset_reasons": ["power_on", "software", "panic", "watchdog", "brownout", "deep_sleep", "ota_rollback", "unknown"],
+  "modes": {
+    "unlinked": "nog niet gekoppeld aan een speler: kop rood knipperend, zin not_connected_log_in; standaard, ook zonder bewaarde waarde",
+    "low_energy": "gekoppeld, communicatie-energie laag: kop rustig grijs, zin connected_low_energy bij de wisseling",
+    "connected": "gekoppeld met genoeg energie (later): kop zacht wit"
+  },
   "component_ids": ["imu", "compass", "climate", "gps", "battery", "camera", "storage", "microphone", "speaker", "led_ring", "keypad", "button"],
   "component_states": {
     "ok": "gevonden en werkt",
@@ -53,6 +60,10 @@
   "diag_components": {
     "gps": "I2C-status, satellieten (gebruikt en in zicht), fix, UTC-tijd en de NMEA-zinnen zonder positie: breedte, lengte, hoogte, snelheid en koers haalt het apparaat zelf weg",
     "microphone": "pinvolgorde en kanaal, niveau, gemiddelde (DC) en min/max per venster, I2S-tellers en de volledige uitslag van de laatste proef"
+  },
+  "phrases": {
+    "not_connected_log_in": "Niet verbonden. Log in.",
+    "connected_low_energy": "Verbonden. Energie laag."
   },
   "commands": {
     "blink": {
@@ -88,7 +99,11 @@
         "component": { "type": "string", "enum": ["gps", "microphone"] },
         "seconds": { "type": "int", "min": 0, "max": 600, "default": 120 }
       }
+    },
+    "play_phrase": {
+      "description": "Speelt een vaste zin (een sleutel uit phrases) af als WAV uit het bestandssysteem; ontbreekt het bestand, dan een korte piep en de fout not_found",
+      "args": { "phrase": { "type": "string", "enum": ["not_connected_log_in", "connected_low_energy"] } }
     }
   },
-  "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable"]
+  "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable", "not_found"]
 }

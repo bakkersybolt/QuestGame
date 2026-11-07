@@ -184,6 +184,37 @@ static void test_parse_diag() {
         parse("{\"v\":1,\"id\":\"d\",\"name\":\"diag\",\"args\":{\"component\":\"gps\",\"seconds\":601}}", cmd));
 }
 
+static void test_parse_play_phrase() {
+    Command cmd;
+    TEST_ASSERT_EQUAL(ParseResult::Ok,
+                      parse("{\"v\":1,\"id\":\"p\",\"name\":\"play_phrase\",\"args\":{\"phrase\":\"connected_low_energy\"}}",
+                            cmd));
+    TEST_ASSERT_EQUAL_STRING(PHRASE_CONNECTED_LOW_ENERGY, cmd.phrase);
+    // Unknown phrase, no phrase
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs,
+                      parse("{\"v\":1,\"id\":\"p\",\"name\":\"play_phrase\",\"args\":{\"phrase\":\"hallo\"}}", cmd));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parse("{\"v\":1,\"id\":\"p\",\"name\":\"play_phrase\"}", cmd));
+    TEST_ASSERT_EQUAL_STRING(ERROR_NOT_FOUND, "not_found");
+}
+
+static void test_parse_mode() {
+    char mode[16];
+    const char* low = "{\"v\":1,\"mode\":\"low_energy\"}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseMode(low, strlen(low), mode, sizeof(mode)));
+    TEST_ASSERT_EQUAL_STRING(MODE_LOW_ENERGY, mode);
+    const char* unlinked = "{\"v\":1,\"mode\":\"unlinked\"}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseMode(unlinked, strlen(unlinked), mode, sizeof(mode)));
+    TEST_ASSERT_EQUAL_STRING(MODE_UNLINKED, mode);
+    TEST_ASSERT_TRUE(isMode(MODE_CONNECTED));
+    // Unknown mode, other version, no JSON: out stays empty
+    const char* unknown = "{\"v\":1,\"mode\":\"sleeping\"}";
+    TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseMode(unknown, strlen(unknown), mode, sizeof(mode)));
+    TEST_ASSERT_EQUAL_STRING("", mode);
+    const char* v2 = "{\"v\":2,\"mode\":\"unlinked\"}";
+    TEST_ASSERT_EQUAL(ParseResult::UnsupportedVersion, parseMode(v2, strlen(v2), mode, sizeof(mode)));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parseMode("nee", 3, mode, sizeof(mode)));
+}
+
 static void test_build_diag_and_log_component() {
     char buf[512];
     const char* lines[] = {"$GPGSV,1,1,01,05,40,083,30*45"};
@@ -243,6 +274,8 @@ int main() {
     RUN_TEST(test_parse_test_commands);
     RUN_TEST(test_parse_test_gps);
     RUN_TEST(test_parse_diag);
+    RUN_TEST(test_parse_play_phrase);
+    RUN_TEST(test_parse_mode);
     RUN_TEST(test_build_diag_and_log_component);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);

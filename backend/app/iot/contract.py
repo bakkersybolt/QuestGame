@@ -20,6 +20,7 @@ KIND_CMD = "cmd"
 KIND_LIVE = "live"
 KIND_COMPONENTS = "components"
 KIND_DIAG = "diag"
+KIND_MODE = "mode"
 
 # Published by the devices (the backend subscribes to these), with their QoS
 DEVICE_KINDS = {
@@ -33,6 +34,23 @@ DEVICE_KINDS = {
     KIND_DIAG: 0,
 }
 CMD_QOS = 1
+# Published by the backend, retained: a device gets the last value after every (re)connect
+MODE_QOS = 1
+MODE_RETAIN = True
+
+# The state of a communicator for its head and voice (modes in the contract); devices.mode holds the last sent
+MODE_UNLINKED = "unlinked"  # not linked to a player yet: head blinks red, "Niet verbonden. Log in."
+MODE_LOW_ENERGY = "low_energy"  # linked, low communication energy: head calm grey
+MODE_CONNECTED = "connected"  # linked with enough energy (later): head soft white
+MODES = (MODE_UNLINKED, MODE_LOW_ENERGY, MODE_CONNECTED)
+
+# Fixed sentences of the communicator: key -> text (phrases in the contract); WAV files on the device
+PHRASE_NOT_CONNECTED_LOG_IN = "not_connected_log_in"
+PHRASE_CONNECTED_LOW_ENERGY = "connected_low_energy"
+PHRASES = {
+    PHRASE_NOT_CONNECTED_LOG_IN: "Niet verbonden. Log in.",
+    PHRASE_CONNECTED_LOW_ENERGY: "Verbonden. Energie laag.",
+}
 
 STATE_ONLINE = "online"
 STATE_OFFLINE = "offline"
@@ -127,17 +145,21 @@ DIAG_SECONDS_DEFAULT = 120
 # Parts that can send a diag message (diag_components in the contract)
 DIAG_COMPONENTS = ("gps", "microphone")
 
+CMD_PLAY_PHRASE = "play_phrase"
+
 ERROR_UNKNOWN_COMMAND = "unknown_command"
 ERROR_INVALID_ARGS = "invalid_args"
 ERROR_UNSUPPORTED_VERSION = "unsupported_version"
 ERROR_BUSY = "busy"  # e.g. live while an OTA update runs
 ERROR_SENSOR_UNAVAILABLE = "sensor_unavailable"  # the part of a test command did not start
+ERROR_NOT_FOUND = "not_found"  # play_phrase: the WAV file of the phrase is not on the device
 ERRORS = (
     ERROR_UNKNOWN_COMMAND,
     ERROR_INVALID_ARGS,
     ERROR_UNSUPPORTED_VERSION,
     ERROR_BUSY,
     ERROR_SENSOR_UNAVAILABLE,
+    ERROR_NOT_FOUND,
 )
 
 DEVICE_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{1,31}$"
@@ -230,6 +252,12 @@ class Diag(Message):
     data: dict[str, DiagValue] = Field(max_length=64)
 
 
+class Mode(Message):
+    """Backend -> device on the retained topic `mode`."""
+
+    mode: Literal["unlinked", "low_energy", "connected"]
+
+
 class Command(Message):
     id: str
     name: str
@@ -282,6 +310,10 @@ class DiagArgs(BaseModel):
     seconds: int = Field(default=DIAG_SECONDS_DEFAULT, ge=DIAG_SECONDS_MIN, le=DIAG_SECONDS_MAX)
 
 
+class PlayPhraseArgs(BaseModel):
+    phrase: Literal["not_connected_log_in", "connected_low_energy"]
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
@@ -291,4 +323,5 @@ COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_TEST_SPEAKER: TestSpeakerArgs,
     CMD_TEST_GPS: TestGpsArgs,
     CMD_DIAG: DiagArgs,
+    CMD_PLAY_PHRASE: PlayPhraseArgs,
 }
