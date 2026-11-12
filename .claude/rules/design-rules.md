@@ -80,3 +80,7 @@ Verandert een regel bewust, pas dan dit bestand én `design-guard.json` aan.
 - Bekijk elk nieuw of gewijzigd scherm op 390 px (telefoon) en 1280 px (desktop) breed, in het donkere én het lichte thema: niets valt buiten beeld, niets overlapt, knoppen zijn te raken, alles is leesbaar.
 - Probeer een nieuwe uitstraling eerst in de ontwerpomgeving (`/_ontwerp`, alleen in `npm run dev`, map `frontend/src/design/`); daar zit ook een themaknop.
 - `cd frontend && npm run lint && npm run build && npm run test` slaagt, inclusief de stijlbewaking.
+
+## Paneelstijl (spelerschermen van de communicator)
+
+De schermen #10, #2 en #11 gebruiken de paneelstijl uit `frontend/src/assets/brand/panel.css` (besluit onboarding, 2026-11-12): `panel-scene`, `MetalPlate` (`components/player/`), `panel-label`, `panel-bezel` + `panel-glass` met `panel-screen-amber` (berichten) of `panel-screen-green` (displays), `panel-key` (`-red`, `-green`, `-main`), `panel-lamp`, `panel-dial` en `panel-defect`. Deze stijl is een apparaat en volgt het thema niet; de kleuren staan alleen in `panel.css`.

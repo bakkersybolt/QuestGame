@@ -30,13 +30,10 @@ describe('ConnectView (#10)', () => {
     vi.useRealTimers()
   })
 
-  it('shows the communicator, the explanation and an empty code', async () => {
+  it('shows only the keypad and an empty code (sketch 1b)', async () => {
     const { wrapper } = await mountConnect()
-    expect(wrapper.text()).toContain('Communicator gevonden')
-    expect(wrapper.text()).toContain('Draai de schroefdop eraf.')
-    expect(wrapper.text()).toContain('Geen code? Vraag het aan wie je communicator bewaart.')
-    expect(wrapper.text()).toContain('Niet verbonden')
-    expect(wrapper.get('[data-testid=communicator-figure]').attributes('data-mode')).toBe('unlinked')
+    expect(wrapper.find('[data-testid=keypad]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid=communicator-figure]').exists()).toBe(false)
     expect(boxes(wrapper)).toEqual(['', '', '', ''])
     expect(wrapper.get('[data-testid=connect-submit]').attributes('disabled')).toBeDefined()
     wrapper.unmount()

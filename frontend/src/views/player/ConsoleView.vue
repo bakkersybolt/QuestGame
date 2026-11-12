@@ -15,8 +15,11 @@
  * - `first_quest` (alert "Ik ga rennen!"), `waiting` (alert closed and the communicator out of reach),
  *   `charging` (a quest of the series after the first contact: the action button is "Verder opladen"),
  *   `on_the_way` (alert closed: "Neem je communicator mee naar buiten").
+ *
+ * Panel style (sketch 3b): metal plates with the guardians in portholes, the video screen and the message terminal
+ * in the middle, the energy meter on the right; below the dials, the lamps, the key "Kaart" and the red main key.
  */
-import { BatteryFull, Map as MapIcon, RefreshCw, WifiLow, WifiOff, Wifi } from '@lucide/vue'
+import { Map as MapIcon, RefreshCw } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -26,6 +29,7 @@ import ConsoleVideo from '@/components/player/ConsoleVideo.vue'
 import ConsoleWaiting from '@/components/player/ConsoleWaiting.vue'
 import EnergyGauge from '@/components/player/EnergyGauge.vue'
 import GuardianAvatar from '@/components/player/GuardianAvatar.vue'
+import MetalPlate from '@/components/player/MetalPlate.vue'
 import MeterDial from '@/components/player/MeterDial.vue'
 import PlayerTopBar from '@/components/player/PlayerTopBar.vue'
 import QuestAlert from '@/components/player/QuestAlert.vue'
@@ -210,7 +214,8 @@ async function continueCharging(): Promise<void> {
 }
 
 const connection = computed(() => (data.value ? connectionLevel(energy.value, data.value.device) : 'none'))
-const ConnectionIcon = computed(() => ({ none: WifiOff, weak: WifiLow, good: Wifi })[connection.value])
+/** The dome buttons in the top bar: one lit per guardian online, plus the communicator itself. */
+const litDomes = computed(() => 1 + guardians.value.filter((g) => g.status === 'online').length)
 
 const dials = computed(() => (data.value?.meters ?? []).filter((m): m is Meter & { key: DialKey } => isDialKey(m.key)))
 
@@ -236,31 +241,34 @@ async function go(): Promise<void> {
     data-testid="console-view"
     :data-state="state"
     :data-socket-status="socketStatus"
-    class="bg-background text-foreground flex w-full flex-col gap-6 p-4 lg:p-8"
+    class="panel-scene flex min-h-dvh w-full flex-col gap-5 p-4 lg:p-8"
   >
-    <PlayerTopBar title="Wachtersnet" :rank="data?.rank">
+    <PlayerTopBar title="Wachtersnet" subtitle="Controlepaneel" :rank="data?.rank">
       <template #start>
-        <div
-          v-if="data"
-          class="bg-card border-accent/60 flex items-center gap-3 rounded-full border-2 px-4 py-2 text-lg font-extrabold"
-          :data-connection="connection"
-          data-testid="console-connection"
-        >
-          <component
-            :is="ConnectionIcon"
-            :class="connection === 'good' ? 'text-highlight' : 'text-muted-foreground'"
-            class="size-6"
-            aria-hidden="true"
-          />
-          <span>{{ CONNECTION_LABELS[connection] }}</span>
+        <span
+          v-for="i in 5"
+          :key="i"
+          class="panel-dome"
+          :class="{ 'panel-dome-off': i > litDomes }"
+          aria-hidden="true"
+        />
+      </template>
+      <template #display>
+        <div v-if="data" class="panel-bezel p-1.5">
+          <div class="panel-glass panel-screen-amber flex gap-2 px-3.5 py-1.5 text-xl uppercase sm:text-2xl">
+            <span :class="{ 'panel-blink': connection !== 'good' }" aria-hidden="true">●</span>
+            <span :data-connection="connection" data-testid="console-connection">{{
+              CONNECTION_LABELS[connection]
+            }}</span>
+          </div>
         </div>
       </template>
     </PlayerTopBar>
 
-    <div v-if="state === 'loading'" class="grid flex-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)_12rem]">
-      <Skeleton class="h-96 rounded-2xl" />
-      <Skeleton class="h-96 rounded-2xl" />
-      <Skeleton class="h-96 rounded-2xl" />
+    <div v-if="state === 'loading'" class="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-[14rem_minmax(0,1fr)_13rem]">
+      <Skeleton class="h-96 rounded-xl" />
+      <Skeleton class="h-96 rounded-xl" />
+      <Skeleton class="h-96 rounded-xl" />
     </div>
 
     <Alert v-else-if="state === 'error'" variant="destructive" class="mx-auto max-w-xl p-4" data-testid="console-error">
@@ -289,83 +297,91 @@ async function go(): Promise<void> {
       </AlertDescription>
     </Alert>
 
-    <div v-else-if="data" class="grid flex-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)_12rem]">
-      <section
-        class="bg-card border-accent/60 flex flex-col gap-4 rounded-2xl border-2 p-4"
-        aria-labelledby="console-guardians"
-      >
-        <h2 id="console-guardians" class="font-heading text-highlight text-xl font-black tracking-wide">Wachters</h2>
-        <ul class="grid grid-cols-2 gap-4 lg:grid-cols-1">
-          <li v-for="guardian in guardians" :key="guardian.element">
-            <GuardianAvatar :guardian="guardian" />
-          </li>
-        </ul>
-      </section>
+    <template v-else-if="data">
+      <div class="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-[14rem_minmax(0,1fr)_13rem]">
+        <MetalPlate as="section" class="flex flex-col gap-3 px-4 py-4" aria-labelledby="console-guardians">
+          <h2 id="console-guardians" class="panel-label text-center text-xl">Wachters</h2>
+          <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-1">
+            <li v-for="guardian in guardians" :key="guardian.element">
+              <GuardianAvatar :guardian="guardian" />
+            </li>
+          </ul>
+        </MetalPlate>
 
-      <div class="flex min-w-0 flex-col gap-5">
-        <ConsoleVideo :mode="videoMode" :text="videoText" />
-
-        <div class="flex flex-wrap gap-3 pt-2 pr-2">
-          <MeterDial v-for="meter in dials" :key="meter.key" :meter="meter" />
-          <ConsoleLamps :meters="data.meters" class="min-w-64" />
+        <div class="flex min-w-0 flex-col gap-4">
+          <ConsoleVideo :mode="videoMode" :text="videoText" />
+          <ConsoleMessages :messages="messages" :guardians="data.guardians" />
         </div>
 
-        <ConsoleMessages :messages="messages" :guardians="data.guardians" />
+        <EnergyGauge :energy="energy" class="min-h-80" />
       </div>
 
-      <div class="flex flex-col gap-5">
-        <EnergyGauge :energy="energy" class="min-h-80 flex-1" />
-        <RouterLink
-          :to="{ name: 'player-map' }"
-          class="bg-card border-accent/60 hover:bg-muted font-heading flex h-20 items-center justify-center gap-3 rounded-xl border-2 text-2xl font-black tracking-wide shadow-md"
-          data-testid="console-map-link"
-        >
-          <MapIcon class="text-highlight size-7" aria-hidden="true" />
-          Kaart
-        </RouterLink>
-        <template v-if="state === 'first_contact'">
-          <Button
-            v-if="contactRevealed"
-            size="lg"
-            class="font-heading border-accent h-16 border-2 text-xl font-black tracking-wide whitespace-normal"
-            :disabled="marking"
-            data-testid="console-continue"
-            @click="continueCharging"
-          >
-            Verder opladen
-          </Button>
-          <p v-else class="text-center text-lg leading-snug font-bold" role="status" data-testid="console-incoming">
-            Er komt iets binnen…
-          </p>
-        </template>
-        <ConsoleWaiting
-          v-else-if="state === 'receiving'"
-          receiving
-          :last-seen-at="data.sync.last_chunk_at ?? data.device.last_seen_at"
-        />
-        <div
-          v-else-if="state === 'fully_charged'"
-          class="bg-card border-accent flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center shadow-md"
-          data-testid="console-fully-charged"
-        >
-          <BatteryFull class="text-highlight size-9" aria-hidden="true" />
-          <p class="font-heading text-highlight text-xl font-black tracking-wide">Volledig opgeladen</p>
-          <p class="text-base leading-snug">{{ buddyName }} hoort je nu goed. Lees het nieuwe bericht.</p>
-        </div>
-        <template v-else-if="quest && dismissed">
-          <ConsoleWaiting v-if="waiting" :last-seen-at="data.device.last_seen_at" />
-          <p v-else class="text-center text-lg leading-snug font-bold" data-testid="console-on-the-way">
-            Neem je communicator mee naar buiten
-          </p>
-          <Button
-            size="lg"
-            class="font-heading border-accent h-16 border-2 text-xl font-black tracking-wide whitespace-normal"
-            data-testid="console-quest-button"
-            @click="reopened = true"
-          >
-            {{ series ? 'Verder opladen' : 'Opdracht' }}
-          </Button>
-        </template>
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-[auto_minmax(0,1fr)_19rem]">
+        <MetalPlate class="flex min-w-0 flex-wrap items-center justify-around gap-x-3 gap-y-5 px-4 pt-5 pb-4">
+          <MeterDial v-for="meter in dials" :key="meter.key" :meter="meter" />
+        </MetalPlate>
+
+        <MetalPlate class="flex items-center justify-center px-5 py-5">
+          <ConsoleLamps :meters="data.meters" class="w-full" />
+        </MetalPlate>
+
+        <MetalPlate screws="diagonal" class="flex flex-col justify-center gap-4 p-4">
+          <RouterLink :to="{ name: 'player-map' }" class="panel-key h-16 text-2xl" data-testid="console-map-link">
+            <MapIcon class="size-7" :stroke-width="2.2" aria-hidden="true" />
+            Kaart
+          </RouterLink>
+          <template v-if="state === 'first_contact'">
+            <button
+              v-if="contactRevealed"
+              type="button"
+              class="panel-key panel-key-main min-h-24 py-2 text-3xl"
+              :disabled="marking"
+              data-testid="console-continue"
+              @click="continueCharging"
+            >
+              Verder opladen
+            </button>
+            <div v-else class="panel-bezel">
+              <p
+                class="panel-glass panel-screen-amber px-3 py-2.5 text-center text-xl"
+                role="status"
+                data-testid="console-incoming"
+              >
+                Er komt iets binnen…
+              </p>
+            </div>
+          </template>
+          <ConsoleWaiting
+            v-else-if="state === 'receiving'"
+            receiving
+            :last-seen-at="data.sync.last_chunk_at ?? data.device.last_seen_at"
+          />
+          <div v-else-if="state === 'fully_charged'" class="panel-bezel" data-testid="console-fully-charged">
+            <div class="panel-glass panel-screen-gold flex flex-col gap-1 px-3 py-2.5 text-center">
+              <p class="text-2xl uppercase">Volledig opgeladen</p>
+              <p class="text-lg leading-snug">{{ buddyName }} hoort je nu goed. Lees het nieuwe bericht.</p>
+            </div>
+          </div>
+          <template v-else-if="quest && dismissed">
+            <ConsoleWaiting v-if="waiting" :last-seen-at="data.device.last_seen_at" />
+            <div v-else class="panel-bezel">
+              <p
+                class="panel-glass panel-screen-amber px-3 py-2.5 text-center text-xl leading-snug"
+                data-testid="console-on-the-way"
+              >
+                Neem je communicator mee naar buiten
+              </p>
+            </div>
+            <button
+              type="button"
+              class="panel-key panel-key-main min-h-24 py-2 text-3xl"
+              data-testid="console-quest-button"
+              @click="reopened = true"
+            >
+              {{ series ? 'Verder opladen' : 'Opdracht' }}
+            </button>
+          </template>
+        </MetalPlate>
       </div>
 
       <QuestAlert
@@ -377,6 +393,6 @@ async function go(): Promise<void> {
         :low-energy="lowEnergy"
         @go="go"
       />
-    </div>
+    </template>
   </section>
 </template>

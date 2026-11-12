@@ -4,15 +4,14 @@
  * digits under the screw cap on the own keypad (also with the keyboard) and connects. Error code table (sprint 5):
  * a wrong code (401) shakes the boxes and empties them, without text; 404 and 429 show the Dutch text of the
  * table (the screen passes it itself, Besluit "Foutteksten"); success → #2.
+ * Panel style (sketch 1b): only the keypad on a metal plate, with the digits in a green display.
  */
-import { Delete, Volume2, WifiOff } from '@lucide/vue'
+import { Check, Delete } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import CommunicatorFigure from '@/components/player/CommunicatorFigure.vue'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import MetalPlate from '@/components/player/MetalPlate.vue'
 import { apiErrorMessage, apiErrorStatus } from '@/composables/useApiError'
 import { useAuthStore } from '@/stores/auth'
 
@@ -84,42 +83,11 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 </script>
 
 <template>
-  <section
-    data-testid="connect-view"
-    class="bg-background text-foreground flex w-full flex-col gap-6 p-4 lg:gap-8 lg:p-10"
-  >
-    <header class="flex min-h-16 flex-wrap items-center justify-between gap-3">
-      <div
-        class="bg-card border-accent/60 flex items-center gap-3 rounded-full border-2 px-4 py-2 text-lg font-extrabold"
-      >
-        <span class="bg-primary blink size-4 rounded-full shadow-md" aria-hidden="true" />
-        <WifiOff class="size-6" aria-hidden="true" />
-        <span>Niet verbonden</span>
-      </div>
-      <div class="font-heading text-highlight text-2xl font-black tracking-wide">Communicator</div>
-    </header>
-
-    <div class="grid flex-1 items-center gap-8 lg:grid-cols-[17rem_minmax(0,24rem)_minmax(0,1fr)] lg:gap-12">
-      <div class="hidden flex-col items-center gap-5 lg:flex">
-        <CommunicatorFigure mode="unlinked" :size="150" />
-        <div class="bg-card border-accent/60 rounded-2xl border-2 px-5 py-4 text-center">
-          <div class="text-muted-foreground mb-1 flex items-center justify-center gap-2 text-base font-bold">
-            <Volume2 class="size-5" aria-hidden="true" />
-            <span>De communicator zegt:</span>
-          </div>
-          <span class="text-xl font-extrabold">“Niet verbonden. Log in.”</span>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-6">
-        <h1 class="font-heading text-highlight text-4xl leading-tight font-black tracking-wide md:text-5xl">
-          Communicator gevonden
-        </h1>
-        <p class="text-xl leading-relaxed md:text-2xl">
-          Draai de schroefdop eraf. Tik de <strong>4 cijfers</strong> in die je daar ziet.
-        </p>
+  <section data-testid="connect-view" class="panel-scene flex min-h-dvh w-full items-center justify-center p-4 sm:p-10">
+    <MetalPlate class="flex w-full max-w-[31rem] flex-col gap-6 px-6 py-8 sm:gap-8 sm:px-11 sm:py-10">
+      <div class="panel-bezel">
         <div
-          class="flex gap-3 md:gap-4"
+          class="panel-glass panel-glass-green flex justify-between gap-2 px-3 py-3 sm:px-4 sm:py-4"
           :class="{ shake: shaking }"
           role="group"
           aria-label="Code van 4 cijfers"
@@ -129,85 +97,82 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
           <div
             v-for="i in CODE_LENGTH"
             :key="i"
-            class="font-heading flex h-24 w-18 items-end justify-center rounded-2xl border-2 pb-3 text-5xl font-black md:h-26 md:w-21"
-            :class="
-              digits[i - 1] !== undefined
-                ? 'bg-accent text-accent-foreground border-accent items-center pb-0'
-                : i - 1 === digits.length
-                  ? 'bg-card border-accent ring-accent/30 ring-4'
-                  : 'bg-card border-accent/40'
-            "
+            class="panel-screen-green digit flex aspect-[3/4] w-[22%] items-center justify-center rounded-md text-6xl sm:text-7xl"
+            :class="{ empty: digits[i - 1] === undefined && i - 1 !== digits.length }"
             data-testid="code-box"
           >
             <template v-if="digits[i - 1] !== undefined">{{ digits[i - 1] }}</template>
-            <span v-else-if="i - 1 === digits.length" class="bg-accent blink h-1.5 w-10 rounded" aria-hidden="true" />
+            <span v-else class="underscore" :class="{ 'panel-cursor': i - 1 === digits.length }" aria-hidden="true" />
           </div>
         </div>
-        <span class="sr-only" aria-live="polite">{{ digits.length }} van de 4 cijfers ingevuld</span>
-        <Alert v-if="error" variant="destructive" class="p-4" data-testid="connect-error">
-          <AlertDescription class="text-lg font-bold">{{ error }}</AlertDescription>
-        </Alert>
-        <p class="text-muted-foreground text-lg">Geen code? Vraag het aan wie je communicator bewaart.</p>
+      </div>
+      <span class="sr-only" aria-live="polite">{{ digits.length }} van de 4 cijfers ingevuld</span>
+      <div v-if="error" class="panel-bezel" role="alert">
+        <div class="panel-glass panel-screen-amber prompt px-4 py-3 text-xl leading-snug" data-testid="connect-error">
+          {{ error }}
+        </div>
       </div>
 
-      <div class="flex flex-col justify-end gap-5">
-        <div class="grid grid-cols-3 gap-3 md:gap-4" data-testid="keypad">
-          <Button
-            v-for="key in KEYS"
-            :key="key"
-            variant="outline"
-            class="border-accent/60 dark:border-accent/60 h-18 rounded-xl border-2 text-3xl font-black shadow-md"
-            :disabled="busy || complete"
-            :data-testid="`key-${key}`"
-            @click="press(key)"
-          >
-            {{ key }}
-          </Button>
-          <Button
-            variant="outline"
-            class="text-muted-foreground h-18 rounded-xl border-2 text-xl font-extrabold shadow-md [&_svg:not([class*=size-])]:size-6"
-            aria-label="Wissen"
-            :disabled="busy || digits.length === 0"
-            data-testid="key-erase"
-            @click="erase"
-          >
-            <Delete aria-hidden="true" /> Wis
-          </Button>
-          <Button
-            variant="outline"
-            class="border-accent/60 dark:border-accent/60 h-18 rounded-xl border-2 text-3xl font-black shadow-md"
-            :disabled="busy || complete"
-            data-testid="key-0"
-            @click="press('0')"
-          >
-            0
-          </Button>
-        </div>
-        <Button
-          class="font-heading border-accent h-24 rounded-xl border-2 text-3xl font-black tracking-wide shadow-md"
+      <div class="grid grid-cols-3 gap-5 sm:gap-6" data-testid="keypad">
+        <button
+          v-for="key in KEYS"
+          :key="key"
+          type="button"
+          class="panel-key h-18 text-5xl sm:h-23"
+          :disabled="busy || complete"
+          :data-testid="`key-${key}`"
+          @click="press(key)"
+        >
+          {{ key }}
+        </button>
+        <button
+          type="button"
+          class="panel-key panel-key-red h-18 sm:h-23"
+          aria-label="Wissen"
+          :disabled="busy || digits.length === 0"
+          data-testid="key-erase"
+          @click="erase"
+        >
+          <Delete class="size-10" :stroke-width="2.4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="panel-key h-18 text-5xl sm:h-23"
+          :disabled="busy || complete"
+          data-testid="key-0"
+          @click="press('0')"
+        >
+          0
+        </button>
+        <button
+          type="button"
+          class="panel-key panel-key-green h-18 sm:h-23"
+          :aria-label="busy ? 'Verbinden…' : 'Verbinden'"
           :disabled="!complete || busy"
           data-testid="connect-submit"
           @click="connect"
         >
-          {{ busy ? 'Verbinden…' : 'Verbinden' }}
-        </Button>
+          <Check class="size-11" :stroke-width="3" aria-hidden="true" />
+        </button>
       </div>
-    </div>
+    </MetalPlate>
   </section>
 </template>
 
 <style scoped>
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
+.digit {
+  background: rgb(124 255 154 / 0.06);
+  box-shadow: inset 0 0 0 2px rgb(124 255 154 / 0.18);
 }
-.blink {
-  animation: blink 1.1s ease-in-out infinite;
+.prompt::before {
+  content: '> ';
+}
+.underscore::before {
+  content: '_';
+}
+.digit.empty {
+  opacity: 0.15;
+  text-shadow: none;
 }
 @keyframes shake {
   0%,
@@ -227,7 +192,6 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
   animation: shake 0.45s ease-in-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .blink,
   .shake {
     animation: none;
   }

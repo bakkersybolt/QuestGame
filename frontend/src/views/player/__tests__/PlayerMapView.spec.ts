@@ -52,7 +52,21 @@ describe('PlayerMapView (#11)', () => {
     )
     const { wrapper } = await mountMap()
     expect(wrapper.get('[data-testid=player-map-overzij-text]').text()).toBe('nog grauw')
+    expect(wrapper.find('[data-testid=player-map-overzij-image]').exists()).toBe(false)
+    await wrapper.get('[data-testid=player-map-overzij-key]').trigger('click')
+    expect(wrapper.get('[data-testid=player-map-overzij-key]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-testid=player-map-overzij-image]').attributes('style')).toContain('grayscale(0.95)')
+    wrapper.unmount()
+  })
+
+  it('shows the distance and direction of the chosen place on the status line', async () => {
+    answer(
+      () => Promise.resolve({ data: playerMapReady }),
+      () => Promise.resolve({ data: mapSvgSample }),
+    )
+    const { wrapper } = await mountMap()
+    await wrapper.get('[data-testid=player-map-places] button').trigger('click')
+    expect(wrapper.get('[data-testid=player-map-status]').text()).toContain('De grote eik · 26 m noord')
     wrapper.unmount()
   })
 

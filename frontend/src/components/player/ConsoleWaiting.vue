@@ -11,19 +11,19 @@ withDefaults(defineProps<{ lastSeenAt: string | null; receiving?: boolean }>(), 
 </script>
 
 <template>
-  <div
-    class="bg-card border-accent/60 flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center"
-    role="status"
-    data-testid="console-waiting"
-    :data-receiving="receiving"
-  >
-    <Hourglass class="text-highlight size-8 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
-    <p class="text-lg leading-tight font-black">
-      {{ receiving ? 'Log komt binnen…' : 'Wachten op de communicator…' }}
-    </p>
-    <p v-if="receiving" class="text-base leading-snug">Je communicator vertelt wat hij buiten heeft gemeten.</p>
-    <p class="text-muted-foreground text-sm" data-testid="console-last-contact">
-      Laatste contact: {{ lastSeenAt ? clockTime(lastSeenAt) : 'nog nooit' }}
-    </p>
+  <div class="panel-bezel" role="status" data-testid="console-waiting" :data-receiving="receiving">
+    <div class="panel-glass panel-screen-amber flex flex-col gap-1 px-3 py-2.5 text-center text-lg leading-snug">
+      <p class="text-xl">
+        <Hourglass
+          class="mr-1 inline size-5 animate-pulse align-[-2px] motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        {{ receiving ? 'Log komt binnen…' : 'Wachten op de communicator…' }}
+      </p>
+      <p v-if="receiving">Je communicator vertelt wat hij buiten heeft gemeten.</p>
+      <p class="panel-screen-amber-dim text-base" data-testid="console-last-contact">
+        Laatste contact: {{ lastSeenAt ? clockTime(lastSeenAt) : 'nog nooit' }}
+      </p>
+    </div>
   </div>
 </template>
