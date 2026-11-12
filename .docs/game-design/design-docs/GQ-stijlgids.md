@@ -1,12 +1,13 @@
 ---
-bijgewerkt: 2026-10-28
+bijgewerkt: 2026-11-12
 besluiten:
   - .docs/game-design/brainstorm/visuele-stijl/besluit.md
+  - .docs/game-design/brainstorm/onboarding/besluit.md
 ---
 
 # GQ-stijlgids
 
-Versie: 1.0, vastgesteld op 2026-10-28
+Versie: 1.1, bijgewerkt op 2026-11-12 (schermen van de communicator: realistisch controlepaneel)
 Gekozen richting: **B · Runen van Overzij** (meer World of Warcraft, met de elementkleuren van Ninjago)
 Gevoel in één zin: een oude, warme wereld van brons, steen, leer en perkament, die grijs begint en kleur terugkrijgt.
 
@@ -110,6 +111,48 @@ Kleurcodes per personage staan op het personageblad.
 - **Vaste plekken:** terug linksboven, rang/titel en menu rechtsboven, hoofdknop rechtsonder (binnen bereik van de duim).
 - **Kindvriendelijk:** tikvlakken minstens 64 × 64 px met 24 px tussenruimte, tekst minstens 24 px, één hoofdactie per scherm, kleur nooit als enig signaal.
 
+## Schermen van de communicator: realistisch controlepaneel
+
+Vastgesteld op 2026-11-12. De schermen die bij de communicator horen (inloggen, het controlepaneel van het wachtersnet, de kaart) zien eruit als een **echt apparaat**: een controlepaneel van licht, versleten metaal. De wachters, Overzij en de personagebladen blijven in de stijl "Runen van Overzij". Voorbeelden: `brainstorm/onboarding/schermen/` (1b, 3b, 4b).
+
+### Tokens
+
+| Token | Waarde | Gebruik |
+| :--- | :--- | :--- |
+| `--gq-paneel-achtergrond` | `#2A2D2E` | Ruimte achter de platen |
+| `--gq-metaal` | `#DFE2E1` → `#C9CDCC` → `#B7BBBA` | Metalen plaat (verloop schuin van licht naar donker), met fijne krasjes en wat vuil |
+| `--gq-metaal-rand` | `#8D9291`, schaduw `#6F7473` | Rand en dikte van een plaat |
+| `--gq-etiket` | `#3B3F3E` | Ingestempelde labels op metaal |
+| `--gq-scherm-rand` | `#4B4F50` → `#2B2E2F` | Donkere rand rond een ingebouwd scherm |
+| `--gq-glas` | `#06090C` | Schermglas, met scanlijnen |
+| `--gq-amber` | `#FFC15A` | Tekst op een scherm: berichten, status |
+| `--gq-display-groen` | `#8CFFA6` | Groene displays: de code bij het inloggen, de regel onder de kaart, lampjes die aan zijn |
+| `--gq-knop` | `#5A5F60` → `#33373A` | Gewone drukknop |
+| `--gq-knop-rood` | `#E94A33` → `#B0200F` → `#6E1006` | Hoofdknop en koepelknoppen |
+| `--gq-knop-groen` | `#2F8A4A` → `#124722` | Bevestigen (vinkje) |
+| `--gq-monitor` | `#D8D3C4` → `#A9A392` | Beige kast van het oude beeldscherm (kaart) |
+| `--gq-defect` | `#9E2410` | Labeltje "DEFECT" bij een meter die gerepareerd moet worden |
+
+Elementkleuren en goud blijven gelden (bijvoorbeeld lavendel voor Wian, goud voor de energiemeter).
+
+### Letters
+- **Etiketten en knoppen:** Barlow Condensed 700/800, hoofdletters, iets gespatieerd. Minstens 15 px voor kleine labels, 22 px+ voor knoppen.
+- **Tekst op schermen:** Share Tech Mono, 20–22 px (berichten), tot 72 px (cijfers in het display).
+
+### Onderdelen
+- **Plaat:** metaal met een schroef in de hoeken, afgeronde hoeken (10 px), een harde rand en een lichte schaduw.
+- **Ingebouwd scherm:** donkere rand met schroeven, glas met scanlijnen; berichten in amber met een knipperende cursor.
+- **Oud beeldscherm (kaart):** dikke beige kast, bol glas met donkere hoeken, scanlijnen en licht flikkeren; een aan-lampje en twee draaiknoppen eronder.
+- **Wijzerplaat:** crèmekleurige plaat in een donkere ring. Werkt de meter nog niet, dan staat de naald stil en hangt er een rood "DEFECT"-labeltje aan (ook op de kaart).
+- **Lampje:** ingebouwd met een metalen ring; aan = gloeit, uit = donker. Altijd met een label en ✓, ✕ of ~ erbij, zodat kleur niet het enige signaal is.
+- **Knoppen:** alleen fysieke knoppen (drukknop, koepelknop, toets) die zichtbaar indrukken. Geen uitschuifpanelen of zwevende vensters.
+- **Wachter:** portret in een rond patrijspoortje; slapend = donker glas, online = de kleur van de wachter, flikkerend bij een zwakke verbinding.
+- **Inloggen:** alleen het numpad en het groene display, zonder andere tekst.
+
+### Afwijkingen van de basisregels
+- Op deze schermen mag het glas van een scherm bijna zwart zijn (`--gq-glas`); contouren van personages blijven donkerbruin.
+- De kindvriendelijke regels blijven gelden: tikvlakken minstens 64 × 64 px, één hoofdactie per scherm, kleur nooit als enig signaal.
+
 ## De Grauwte
 
 - Wat slaapt, vergeten of nog niet bevrijd is, is **grijs** (`--gq-grauwte` en grijstinten). Een slapende wachter is helemaal grijs; zijn uitvindersding is dof.
@@ -127,4 +170,5 @@ Kleurcodes per personage staan op het personageblad.
 
 ## Wijzigingen
 
+- 1.1 (2026-11-12): schermen van de communicator worden een realistisch metalen controlepaneel (onboarding-besluit).
 - 1.0 (2026-10-28): eerste versie. Stijl B gekozen; de vijf wachters vastgelegd; water = `#2F86DA`, wind = `#B98CEA`.
