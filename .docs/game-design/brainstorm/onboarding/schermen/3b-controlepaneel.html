@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1180">
+<title>QuestGame · Controlepaneel (3b)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&amp;family=Share+Tech+Mono&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes flits{0%,55%,100%{opacity:.3}8%,22%,38%{opacity:1}15%,30%{opacity:.45}}
+@keyframes knipper{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes ruis{0%{transform:translate(0,0)}25%{transform:translate(-8px,4px)}50%{transform:translate(6px,-6px)}75%{transform:translate(-4px,-2px)}100%{transform:translate(0,0)}}
+.flits{animation:flits 3s linear infinite}
+.knipper{animation:knipper 1.2s ease-in-out infinite}
+.ruis{animation:ruis .25s steps(2) infinite}
+.plaat{position:relative;border-radius:10px;background:linear-gradient(160deg,#dfe2e1 0%,#c9cdcc 45%,#b7bbba 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(0,0,0,.18),0 0 0 2px #8d9291,0 3px 0 2px #6f7473}
+.plaat::before{content:"";position:absolute;inset:0;border-radius:10px;background:repeating-linear-gradient(97deg,rgba(255,255,255,.09) 0 2px,rgba(0,0,0,.035) 2px 5px);pointer-events:none}
+.schroef{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4f5f4,#9ea3a2 60%,#6c7170);box-shadow:0 1px 1px rgba(0,0,0,.5)}
+.schroef::after{content:"";position:absolute;left:2px;right:2px;top:5px;height:2px;background:#5b605f;transform:rotate(35deg)}
+.lo{left:8px;top:8px}.ro{right:8px;top:8px}.lb{left:8px;bottom:8px}.rb{right:8px;bottom:8px}
+.etiket{font-family:'Barlow Condensed',sans-serif;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#3b3f3e;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.rand{border-radius:12px;background:linear-gradient(180deg,#4b4f50,#2b2e2f);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 2px 0 rgba(255,255,255,.5),0 0 0 2px #7d8281}
+.glas{border-radius:8px;background:#06090c;box-shadow:inset 0 0 24px rgba(0,0,0,.9),inset 0 0 0 2px #000}
+.lijnen{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px);pointer-events:none;border-radius:8px}
+.koepel{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb3a6 0%,#e0321e 35%,#8f150b 75%,#4d0904 100%);box-shadow:0 0 0 4px #9aa09f,0 0 0 6px #5c6160,0 4px 6px rgba(0,0,0,.5)}
+.lamp{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 4px #a5aaa9,0 0 0 6px #5c6160,inset 0 -3px 6px rgba(0,0,0,.45)}
+</style>
+<style>html,body{background:#111}body>div{margin:0 auto}</style>
+</head>
+<body>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; padding: 40px; position: relative; overflow: hidden; background: #2a2d2e; font-family: 'Barlow Condensed', sans-serif; color: #2b2e2d; display: flex; flex-direction: column; gap: 20px">
+  <svg width="1180" height="820" aria-hidden="true" style="position: absolute; left: 0; top: 0; opacity: .55; mix-blend-mode: multiply; pointer-events: none"><filter id="vuil"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="11"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 .35  0 0 0 0 .33  0 0 0 0 .3  0 0 0 .9 -.25"></feColorMatrix></filter><rect width="1180" height="820" filter="url(#vuil)"></rect></svg>
+
+  <div style="height: 84px; display: flex; gap: 20px; position: relative">
+    <div class="plaat" style="width: 300px; display: flex; align-items: center; justify-content: center; gap: 22px">
+      <span class="schroef lo"></span><span class="schroef rb"></span>
+      <span class="koepel"></span><span class="koepel"></span><span class="koepel"></span><span class="koepel" style="filter: saturate(.2) brightness(.8)"></span><span class="koepel" style="filter: saturate(.2) brightness(.8)"></span>
+    </div>
+    <div class="plaat" style="flex-grow: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 26px">
+      <span class="schroef lo"></span><span class="schroef ro"></span><span class="schroef lb"></span><span class="schroef rb"></span>
+      <div>
+        <div class="etiket" style="font-size: 30px; line-height: 1">Wachtersnet</div>
+        <div class="etiket" style="font-size: 16px; color: #5b605f">Controlepaneel · eenheid 05</div>
+      </div>
+      <div class="rand" style="padding: 6px">
+        <div class="glas" style="position: relative; padding: 6px 14px; font-family: 'Share Tech Mono', monospace; font-size: 22px; color: #FFC15A; text-shadow: 0 0 8px rgba(255,193,90,.8)"><span class="knipper">●</span> VERBINDING ZWAK<span class="lijnen"></span></div>
+      </div>
+    </div>
+    <div class="plaat" style="width: 300px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 22px; box-sizing: border-box">
+      <span class="schroef lo"></span><span class="schroef lb"></span>
+      <div style="padding: 8px 14px; border-radius: 6px; background: linear-gradient(180deg,#7c8180,#5f6463); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 rgba(255,255,255,.6)"><span class="etiket" style="font-size: 20px; color: #f1f2f1; text-shadow: 0 -1px 0 rgba(0,0,0,.5)">Nieuwe wachter</span></div>
+      <button type="button" aria-label="Menu" style="width: 64px; height: 64px; border-radius: 10px; border: 0; background: linear-gradient(180deg,#5a5f60,#33373a); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 4px 0 #1f2223, 0 0 0 3px #8d9291; display: flex; align-items: center; justify-content: center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#e8eae9" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <div style="height: 420px; display: flex; gap: 20px; position: relative">
+    <div class="plaat" style="width: 220px; box-sizing: border-box; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px">
+      <span class="schroef lo"></span><span class="schroef ro"></span><span class="schroef lb"></span><span class="schroef rb"></span>
+      <div class="etiket" style="font-size: 20px; text-align: center">Wachters</div>
+      <div style="display: flex; align-items: center; gap: 12px; height: 82px">
+        <div class="rand flits" style="width: 72px; height: 72px; border-radius: 50%; padding: 5px; box-sizing: border-box; flex-shrink: 0">
+          <div class="glas" style="width: 100%; height: 100%; border-radius: 50%; position: relative; overflow: hidden; background: radial-gradient(circle at 50% 40%, #60438D, #1b1230)">
+            <svg width="62" height="62" viewBox="8 8 62 62" role="img" aria-label="Wian, wachter van de wind, knippert online"><path d="M14 72a25 18 0 0 1 50 0" fill="#B98CEA"></path><circle cx="39" cy="37" r="15" fill="#B98562"></circle><path d="M23 34c0-12 10-17 19-16 8 1 14 6 15 13-6-3-10-5-17-3-7 2-11 4-17 6z" fill="#3F271E"></path><circle cx="32" cy="26" r="5" fill="#68B1C7" stroke="#B48044" stroke-width="2.5"></circle><circle cx="45" cy="25" r="5" fill="#68B1C7" stroke="#B48044" stroke-width="2.5"></circle><circle cx="34" cy="39" r="2.2" fill="#140B06"></circle><circle cx="45" cy="39" r="2.2" fill="#140B06"></circle><path d="M35 45q4 3 8 0" fill="none" stroke="#140B06" stroke-width="2" stroke-linecap="round"></path></svg>
+            <span class="lijnen" style="border-radius: 50%"></span>
+          </div>
+        </div>
+        <div><div class="etiket" style="font-size: 22px; color: #3a2a5a">Wian</div><div class="flits" style="font-family: 'Share Tech Mono', monospace; font-size: 17px; color: #4b2f7a">● online…</div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; height: 82px">
+        <div class="rand" style="width: 72px; height: 72px; border-radius: 50%; padding: 5px; box-sizing: border-box; flex-shrink: 0"><div class="glas" style="width: 100%; height: 100%; border-radius: 50%; position: relative"><span class="lijnen" style="border-radius: 50%"></span></div></div>
+        <div><div class="etiket" style="font-size: 22px; color: #5b605f">IJs</div><div style="font-family: 'Share Tech Mono', monospace; font-size: 17px; color: #5b605f">○ offline</div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; height: 82px">
+        <div class="rand" style="width: 72px; height: 72px; border-radius: 50%; padding: 5px; box-sizing: border-box; flex-shrink: 0"><div class="glas" style="width: 100%; height: 100%; border-radius: 50%; position: relative"><span class="lijnen" style="border-radius: 50%"></span></div></div>
+        <div><div class="etiket" style="font-size: 22px; color: #5b605f">Water</div><div style="font-family: 'Share Tech Mono', monospace; font-size: 17px; color: #5b605f">○ offline</div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; height: 82px">
+        <div class="rand" style="width: 72px; height: 72px; border-radius: 50%; padding: 5px; box-sizing: border-box; flex-shrink: 0"><div class="glas" style="width: 100%; height: 100%; border-radius: 50%; position: relative"><span class="lijnen" style="border-radius: 50%"></span></div></div>
+        <div><div class="etiket" style="font-size: 22px; color: #5b605f">Vuur</div><div style="font-family: 'Share Tech Mono', monospace; font-size: 17px; color: #5b605f">○ offline</div></div>
+      </div>
+    </div>
+
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+      <div class="rand" style="height: 250px; padding: 12px; box-sizing: border-box; position: relative">
+        <span class="schroef lo" style="left: 10px; top: 10px"></span><span class="schroef ro" style="right: 10px; top: 10px"></span><span class="schroef lb" style="left: 10px; bottom: 10px"></span><span class="schroef rb" style="right: 10px; bottom: 10px"></span>
+        <div class="glas" style="position: relative; width: 100%; height: 100%; overflow: hidden; margin: 0 auto; max-width: 560px">
+          <svg class="ruis" width="620" height="260" aria-hidden="true" style="position: absolute; left: -20px; top: -20px; opacity: .55"><filter id="sneeuw"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="5"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter><rect width="620" height="260" filter="url(#sneeuw)"></rect></svg>
+          <div class="flits" style="position: absolute; inset: 0; background: radial-gradient(38% 55% at 50% 48%, rgba(185,140,234,.6), rgba(96,67,141,0) 72%)"></div>
+          <div style="position: absolute; left: 12px; top: 10px; font-family: 'Share Tech Mono', monospace; font-size: 17px; color: #E4CBFF">● REC · BEELDOPROEP · WIAN</div>
+          <div style="position: absolute; left: 0; right: 0; bottom: 14px; text-align: center"><span style="padding: 6px 14px; background: rgba(0,0,0,.75); font-family: 'Share Tech Mono', monospace; font-size: 22px; color: #FFC15A">VERBINDING VERBROKEN</span></div>
+          <span class="lijnen"></span>
+        </div>
+      </div>
+      <div class="rand" style="flex-grow: 1; padding: 10px; box-sizing: border-box">
+        <div class="glas" style="position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 10px 16px; font-family: 'Share Tech Mono', monospace; color: #FFC15A; text-shadow: 0 0 6px rgba(255,193,90,.55); font-size: 20px; line-height: 1.32">
+          <div style="font-size: 16px; color: #c99a4a">&gt; BERICHT VAN: WIAN · 37% ONTVANGEN</div>
+          <div>Nieuwe wachter… ben jij d▒▒▒? De Grauwte heeft toe▒▒slagen. De verbind▒▒▒▒ werkt niet goed. Laad je communicator hel▒▒▒ op. Ik stuur snel een nieuw ber▒▒▒▒<span class="knipper">_</span></div>
+          <span class="lijnen"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="plaat" style="width: 220px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+      <span class="schroef lo"></span><span class="schroef ro"></span><span class="schroef lb"></span><span class="schroef rb"></span>
+      <div class="etiket" style="font-size: 19px; text-align: center; line-height: 1.05">Communicatie-<br>energie</div>
+      <div class="rand" style="flex-grow: 1; width: 92px; padding: 8px; box-sizing: border-box">
+        <div class="glas" style="height: 100%; padding: 7px; box-sizing: border-box; display: flex; flex-direction: column-reverse; gap: 5px; position: relative">
+          <div style="flex: 1; border-radius: 3px; background: #F4BF3F; box-shadow: 0 0 10px #F4BF3F"></div>
+          <div style="flex: 1; border-radius: 3px; background: #F4BF3F; box-shadow: 0 0 10px #F4BF3F"></div>
+          <div style="flex: 1; border-radius: 3px; background: #F4BF3F; box-shadow: 0 0 10px #F4BF3F"></div>
+          <div class="knipper" style="flex: 1; border-radius: 3px; background: #F4BF3F; box-shadow: 0 0 10px #F4BF3F"></div>
+          <div style="flex: 1; border-radius: 3px; background: #2a2416"></div>
+          <div style="flex: 1; border-radius: 3px; background: #2a2416"></div>
+          <div style="flex: 1; border-radius: 3px; background: #2a2416"></div>
+          <div style="flex: 1; border-radius: 3px; background: #2a2416"></div>
+          <div style="flex: 1; border-radius: 3px; background: #2a2416"></div>
+          <div style="flex: 1; border-radius: 3px; background: #2a2416"></div>
+          <span class="lijnen"></span>
+        </div>
+      </div>
+      <div class="rand" style="padding: 5px"><div class="glas" style="padding: 2px 16px; font-family: 'Share Tech Mono', monospace; font-size: 30px; color: #F4BF3F; text-shadow: 0 0 8px rgba(244,191,63,.8)">35%</div></div>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; display: flex; gap: 20px; position: relative">
+    <div class="plaat" style="width: 422px; box-sizing: border-box; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center">
+      <span class="schroef lo"></span><span class="schroef ro"></span><span class="schroef lb"></span><span class="schroef rb"></span>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative">
+        <div class="rand" style="width: 104px; height: 104px; border-radius: 50%; padding: 7px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6f3ea, #d4cfc2); box-shadow: inset 0 3px 8px rgba(0,0,0,.5)">
+          <svg width="90" height="90" viewBox="0 0 90 90" role="img" aria-label="Temperatuurmeter, defect"><path d="M18 62 A32 32 0 1 1 72 62" fill="none" stroke="#3b3f3e" stroke-width="2"></path><path d="M18 62 A32 32 0 0 1 16 38" fill="none" stroke="#3F7C9C" stroke-width="5"></path><path d="M74 38 A32 32 0 0 1 72 62" fill="none" stroke="#9E2410" stroke-width="5"></path><path d="M45 46 L24 60" stroke="#7a7f7e" stroke-width="3" stroke-linecap="round"></path><circle cx="45" cy="46" r="4" fill="#3b3f3e"></circle><text x="45" y="76" text-anchor="middle" font-family="Share Tech Mono, monospace" font-size="11" fill="#5b605f">– – °C</text></svg>
+        </div></div>
+        <div class="etiket" style="font-size: 17px">Temperatuur</div>
+        <span style="position: absolute; top: -4px; right: -10px; padding: 2px 6px; border-radius: 4px; background: #9E2410; color: #fff; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: 1px; transform: rotate(8deg); box-shadow: 0 2px 3px rgba(0,0,0,.4)">DEFECT</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative">
+        <div class="rand" style="width: 104px; height: 104px; border-radius: 50%; padding: 7px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6f3ea, #d4cfc2); box-shadow: inset 0 3px 8px rgba(0,0,0,.5)">
+          <svg width="90" height="90" viewBox="0 0 90 90" role="img" aria-label="Kompas, defect"><circle cx="45" cy="45" r="32" fill="none" stroke="#3b3f3e" stroke-width="2"></circle><path d="M45 13v7M45 70v7M13 45h7M70 45h7" stroke="#3b3f3e" stroke-width="3"></path><text x="45" y="30" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="13" fill="#9E2410">N</text><g transform="rotate(128 45 45)"><path d="M45 24 L50 45 L45 66 L40 45z" fill="#7a7f7e" stroke="#3b3f3e" stroke-width="1.5"></path></g><circle cx="45" cy="45" r="3.5" fill="#3b3f3e"></circle></svg>
+        </div></div>
+        <div class="etiket" style="font-size: 17px">Kompas</div>
+        <span style="position: absolute; top: -4px; right: -10px; padding: 2px 6px; border-radius: 4px; background: #9E2410; color: #fff; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: 1px; transform: rotate(-6deg); box-shadow: 0 2px 3px rgba(0,0,0,.4)">DEFECT</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <div class="rand" style="width: 104px; height: 104px; border-radius: 50%; padding: 7px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6f3ea, #d4cfc2); box-shadow: inset 0 3px 8px rgba(0,0,0,.5)">
+          <svg width="90" height="90" viewBox="0 0 90 90" role="img" aria-label="Batterij van de communicator, 80 procent"><path d="M18 62 A32 32 0 1 1 72 62" fill="none" stroke="#3b3f3e" stroke-width="2"></path><path d="M18 62 A32 32 0 0 1 22 26" fill="none" stroke="#9E2410" stroke-width="5"></path><path d="M45 46 L66 30" stroke="#1f2223" stroke-width="3" stroke-linecap="round"></path><circle cx="45" cy="46" r="4" fill="#3b3f3e"></circle><text x="45" y="76" text-anchor="middle" font-family="Share Tech Mono, monospace" font-size="12" fill="#1f2223">80%</text></svg>
+        </div></div>
+        <div class="etiket" style="font-size: 17px">Batterij</div>
+      </div>
+    </div>
+
+    <div class="plaat" style="flex-grow: 1; box-sizing: border-box; padding: 18px 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; align-content: center; justify-items: center">
+      <span class="schroef lo"></span><span class="schroef ro"></span><span class="schroef lb"></span><span class="schroef rb"></span>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="lamp flits" style="background: radial-gradient(circle at 40% 35%, #fff1c9, #FFC15A 45%, #a86d12); box-shadow: 0 0 0 4px #a5aaa9, 0 0 0 6px #5c6160, 0 0 16px #FFC15A"></span><span class="etiket" style="font-size: 15px">Verbinding ~</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="lamp" style="background: radial-gradient(circle at 40% 35%, #fff6d6, #F4BF3F 45%, #9a6d0e); box-shadow: 0 0 0 4px #a5aaa9, 0 0 0 6px #5c6160, 0 0 16px #F4BF3F"></span><span class="etiket" style="font-size: 15px">Beweging ✓</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="lamp" style="background: radial-gradient(circle at 40% 35%, #8a8f8e, #4a4e4d 60%, #2b2e2d)"></span><span class="etiket" style="font-size: 15px; color: #5b605f">Plaats ✕</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="lamp" style="background: radial-gradient(circle at 40% 35%, #8a8f8e, #4a4e4d 60%, #2b2e2d)"></span><span class="etiket" style="font-size: 15px; color: #5b605f">Licht ✕</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="lamp" style="background: radial-gradient(circle at 40% 35%, #8a8f8e, #4a4e4d 60%, #2b2e2d)"></span><span class="etiket" style="font-size: 15px; color: #5b605f">Microfoon ✕</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="lamp" style="background: radial-gradient(circle at 40% 35%, #8a8f8e, #4a4e4d 60%, #2b2e2d)"></span><span class="etiket" style="font-size: 15px; color: #5b605f">Camera ✕</span></div>
+    </div>
+
+    <div class="plaat" style="width: 308px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 16px; justify-content: center">
+      <span class="schroef lo"></span><span class="schroef rb"></span>
+      <button type="button" style="height: 64px; border-radius: 10px; border: 0; background: linear-gradient(180deg,#5a5f60,#33373a); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 5px 0 #1f2223, 0 0 0 3px #8d9291; display: flex; align-items: center; justify-content: center; gap: 12px">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#e8eae9" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path><path d="M9 4v14M15 6v14"></path></svg>
+        <span class="etiket" style="font-size: 26px; color: #f1f2f1; text-shadow: 0 -1px 0 rgba(0,0,0,.5)">Kaart</span>
+      </button>
+      <button type="button" style="height: 100px; border-radius: 12px; border: 0; background: radial-gradient(120% 90% at 50% 20%, #e94a33 0%, #b0200f 55%, #6e1006 100%); box-shadow: inset 0 3px 0 rgba(255,255,255,.35), inset 0 -4px 0 rgba(0,0,0,.3), 0 6px 0 #3d0903, 0 0 0 4px #9aa09f, 0 0 0 7px #5c6160">
+        <span class="etiket" style="font-size: 32px; color: #ffffff; text-shadow: 0 -1px 0 rgba(0,0,0,.5)">Verder opladen</span>
+      </button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

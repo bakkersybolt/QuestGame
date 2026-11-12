@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1180">
+<title>QuestGame · Inloggen (1b)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&amp;family=Share+Tech+Mono&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes knipper{0%,100%{opacity:1}50%{opacity:0}}
+.knipper{animation:knipper 1s steps(1) infinite}
+.plaat{position:relative;border-radius:14px;background:linear-gradient(160deg,#dfe2e1 0%,#c9cdcc 45%,#b7bbba 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(0,0,0,.18),0 0 0 2px #8d9291,0 4px 0 2px #6f7473,0 18px 40px rgba(0,0,0,.55)}
+.plaat::before{content:"";position:absolute;inset:0;border-radius:14px;background:repeating-linear-gradient(97deg,rgba(255,255,255,.09) 0 2px,rgba(0,0,0,.035) 2px 5px);pointer-events:none}
+.schroef{position:absolute;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4f5f4,#9ea3a2 60%,#6c7170);box-shadow:0 1px 1px rgba(0,0,0,.5)}
+.schroef::after{content:"";position:absolute;left:2px;right:2px;top:6px;height:2px;background:#5b605f;transform:rotate(35deg)}
+.lo{left:12px;top:12px}.ro{right:12px;top:12px}.lb{left:12px;bottom:12px}.rb{right:12px;bottom:12px}
+.rand{border-radius:12px;background:linear-gradient(180deg,#4b4f50,#2b2e2f);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 2px 0 rgba(255,255,255,.5),0 0 0 2px #7d8281}
+.lijnen{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 2px,transparent 2px 4px);pointer-events:none;border-radius:8px}
+.toets{height:92px;border-radius:12px;border:0;background:linear-gradient(180deg,#5d6264 0%,#3c4043 55%,#2c2f31 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.25),inset 0 -3px 0 rgba(0,0,0,.35),0 6px 0 #1a1c1d,0 0 0 3px #8d9291,0 0 0 5px #6f7473;color:#eef0ef;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:48px;text-shadow:0 -1px 0 rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+.cijfer{width:72px;height:96px;border-radius:6px;background:rgba(124,255,154,.06);box-shadow:inset 0 0 0 2px rgba(124,255,154,.18);display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:72px;color:#8CFFA6;text-shadow:0 0 10px rgba(124,255,154,.9),0 0 24px rgba(124,255,154,.45)}
+</style>
+<style>html,body{background:#111}body>div{margin:0 auto}</style>
+</head>
+<body>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; padding: 40px; position: relative; overflow: hidden; background: radial-gradient(70% 70% at 50% 45%, #3a3e40 0%, #1e2122 100%); display: flex; align-items: center; justify-content: center">
+  <svg width="1180" height="820" aria-hidden="true" style="position: absolute; left: 0; top: 0; opacity: .45; mix-blend-mode: multiply; pointer-events: none"><filter id="vuil"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="11"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 .35  0 0 0 0 .33  0 0 0 0 .3  0 0 0 .9 -.25"></feColorMatrix></filter><rect width="1180" height="820" filter="url(#vuil)"></rect></svg>
+
+  <div class="plaat" style="width: 500px; height: 720px; box-sizing: border-box; padding: 40px 44px; display: flex; flex-direction: column; gap: 32px">
+    <span class="schroef lo"></span><span class="schroef ro"></span><span class="schroef lb"></span><span class="schroef rb"></span>
+
+    <div class="rand" style="padding: 12px">
+      <div role="group" aria-label="Ingetikte code: 3, 7, nog twee cijfers" style="position: relative; border-radius: 8px; background: radial-gradient(120% 120% at 50% 40%, #0f2a18 0%, #061309 100%); box-shadow: inset 0 0 26px rgba(0,0,0,.9); padding: 16px 18px; display: flex; justify-content: space-between">
+        <div class="cijfer">3</div>
+        <div class="cijfer">7</div>
+        <div class="cijfer"><span class="knipper">_</span></div>
+        <div class="cijfer" style="color: rgba(140,255,166,.15); text-shadow: none">_</div>
+        <span class="lijnen"></span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+      <button type="button" class="toets">1</button>
+      <button type="button" class="toets">2</button>
+      <button type="button" class="toets">3</button>
+      <button type="button" class="toets">4</button>
+      <button type="button" class="toets">5</button>
+      <button type="button" class="toets">6</button>
+      <button type="button" class="toets">7</button>
+      <button type="button" class="toets">8</button>
+      <button type="button" class="toets">9</button>
+      <button type="button" class="toets" aria-label="Wissen" style="background: linear-gradient(180deg,#8a2a1c 0%,#6a1a10 55%,#4d1109 100%)">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"></path><path d="M17 9l-6 6M11 9l6 6"></path></svg>
+      </button>
+      <button type="button" class="toets">0</button>
+      <button type="button" class="toets" aria-label="Verbinden" style="background: linear-gradient(180deg,#2f8a4a 0%,#1d6634 55%,#124722 100%)">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"></path></svg>
+      </button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

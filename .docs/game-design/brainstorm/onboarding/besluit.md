@@ -1,17 +1,21 @@
 ---
 aangemaakt: 2026-10-30
+bijgewerkt: 2026-11-12
 status: besloten
 onderwerp: het inleidingsverhaal (onboarding) tot en met de eerste opdracht
 herziet:
   - .docs/game-design/brainstorm/beloning/besluit.md (luidspreker werkt vanaf het begin)
   - .docs/game-design/design-docs/verhaal.md (rol van de wachters en van de speler)
   - .docs/game-design/brainstorm/grote-verhaal/besluit.md (de kaart is in kleur; de Grauwte zit in de beelden uit Overzij)
+  - .docs/game-design/design-docs/GQ-stijlgids.md (schermen van de communicator: realistisch metalen controlepaneel)
 schetsen:
   - https://claude.ai/artifact/AcxifNp9pjSyaUuSBrvXPw
+  - .docs/game-design/brainstorm/onboarding/schermen/ (1b, 3b en 4b als losse pagina's)
 vastgelegd_in:
   - .docs/game-design/game-bible.md
   - .docs/game-design/design-docs/verhaal.md
   - .docs/game-design/design-docs/voortgang-en-beloning.md
+  - .docs/game-design/design-docs/GQ-stijlgids.md
 ---
 
 # Het inleidingsverhaal: besluit
@@ -57,7 +61,26 @@ Stap 1 tot en met 9 is het eerste deel om in de PoC te testen.
 - De Grauwte blijkt alleen uit wat er **vanuit Overzij** binnenkomt: de **beelden en foto's** die de wachters meesturen zijn grijs en grauw. Ze worden **mooier en kleuriger** naarmate de speler opdrachten haalt.
 - Zo kan de speler meteen vergelijken: hier kleur, daar grijs, op precies dezelfde plek.
 
-### Communicatie-energie
+### Stijl van de schermen: realistisch controlepaneel (2026-11-12, definitief)
+Het spel wordt **realistischer**. De schermen van de communicator zien eruit als een **controlepaneel van licht, versleten metaal**, als een echt apparaat.
+
+- **Paneel:** losse metalen platen met schroeven, krassen en wat vuil; namen en labels als ingestempelde etiketten.
+- **Schermen:** ingebouwd in een donkere rand, met scanlijnen. Tekst op een scherm staat in een terminalletter: **amber** voor berichten, **groen** voor displays.
+- **Bediening:** alleen **fysieke knoppen** (drukknoppen, koepelknoppen, toetsen), geen uitschuifpanelen of zwevende vensters.
+- **Meters en lampjes:** echte **wijzerplaten** en **ingebouwde lampjes** met een metalen ring. Een meter die nog gerepareerd moet worden krijgt een rood **DEFECT**-labeltje; dat geldt ook op de kaart.
+- **De wachters** staan als portret in ronde **patrijspoortjes**, in hun eigen stijl uit de personagebladen.
+
+De drie gekozen schermen (schetsen op het ontwerpbord):
+
+| Scherm | Schets | Wat erop staat |
+| :--- | :--- | :--- |
+| Inloggen | 1b | Alleen een **numpad** op een metalen plaat, met de cijfers in een **groen display**. Geen afbeelding van de communicator en geen andere tekst. Wissen = rode toets met pijl, verbinden = groene toets met vinkje. |
+| Controlepaneel | 3b | Bovenin rode koepelknoppen, de naam "Wachtersnet" en een display met de verbinding. Links de wachters in patrijspoortjes, midden het videoscherm en de berichtenterminal, rechts de meter voor communicatie-energie. Onderin kompas, temperatuur en batterij, zes lampjes en de knoppen "Kaart" en de grote rode hoofdknop. |
+| Kaart | 4b | De kaart (in kleur) op een **ouderwets beeldscherm**: beige kast, bol glas, scanlijnen en flikkering. Rechts kompas en temperatuur, een knop per plek met een lampje (de gekozen plek licht op het scherm op), in- en uitzoomen en een knop "Overzij" voor het grijze beeld van die plek. |
+
+Dit **herziet de stijlgids** "Runen van Overzij" voor de schermen van de communicator. De wachters, Overzij en de personagebladen blijven in die stijl.
+
+### Communicatie-energie### Communicatie-energie
 - Eén meter voor **communicatie-energie**, los van de energie per element (aanname, nog te bevestigen).
 - Lage energie verklaart waarom de wachters offline zijn en waarom video en berichten haperen.
 
@@ -82,6 +105,7 @@ Stap 1 tot en met 9 is het eerste deel om in de PoC te testen.
 - **Herziet het beloningsbesluit:** de luidspreker is geen functie meer die je vrijspeelt.
 - **Herziet `design-docs/verhaal.md`:** de wachters zijn de opleiders van de speler; de speler is de nieuwe wachter.
 - **Herziet het grote-verhaalbesluit:** de game-map begint niet grijs. De kaart is in kleur; de beelden uit Overzij zijn grijs en kleuren in.
+- **Herziet de stijlgids:** de schermen van de communicator worden een realistisch metalen controlepaneel (zie `design-docs/GQ-stijlgids.md`, versie 1.1).
 - **Schermen:** een inlogscherm met een code van 4 cijfers, een controlescherm (video, berichten, kaart, wachters, energiemeter) en een kaartscherm.
 
 ## Input voor Claude Code
@@ -94,6 +118,7 @@ Stap 1 tot en met 9 is het eerste deel om in de PoC te testen.
 - De kaart van het erf is in kleur. Beelden uit Overzij hebben een kleurniveau dat oploopt met de voortgang.
 
 ## Open vragen
+- Geldt de metalen stijl ook voor schermen buiten de communicator, zoals het logboek en de beelden uit Overzij?
 - Welke meters en lampjes werken bij de start, en welke reparatie maakt welke meter weer actief?
 - Wat de kop van de communicator doet na het inloggen (voorstel: rustig grijs met een zwak gouden randje).
 - Is communicatie-energie echt één meter, los van de energie per element?
