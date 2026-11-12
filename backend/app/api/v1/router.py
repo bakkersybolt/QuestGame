@@ -11,8 +11,10 @@ from app.api.v1.endpoints import (
     play_area_map,
     player,
     player_map,
+    test_mode,
     yard_features,
 )
+from app.core.config import settings
 
 # Everything except /health and /auth/* needs the session cookie (when APP_PASSWORD is set).
 # Admin routes: a player cookie gives 403. Player routes (console, map, player): the player and the admin;
@@ -40,3 +42,6 @@ api_router.include_router(console.router, tags=["Console"], dependencies=player_
 api_router.include_router(
     player_map.router, prefix="/player-map", tags=["Player"], dependencies=player_or_admin
 )
+# Test mode (a simulated communicator, see app/testmode/): only in development, never in production
+if settings.DEBUG:
+    api_router.include_router(test_mode.router, prefix="/test-mode", tags=["Test mode"], dependencies=admin)

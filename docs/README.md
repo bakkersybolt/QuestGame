@@ -28,5 +28,6 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe het kompas op de led-ring werkt (stand, doel van de quest, testopdracht) | [onderdelen/kompas.md](onderdelen/kompas.md) |
 | Hoe de communicator zijn logboek in stukken stuurt en de backend ze bevestigt | [onderdelen/logboek.md](onderdelen/logboek.md) |
 | Hoe de backend rondjes buiten knipt, de buiten-score berekent en een rondje beoordeelt | [onderdelen/rondjes.md](onderdelen/rondjes.md) |
+| Hoe ik de game speel zonder communicator (test-modus, paneel rechts) | [onderdelen/test-modus.md](onderdelen/test-modus.md) |
 
 Nieuwe onderdelen (inloggen, een koppeling, een rekenregel) krijgen een eigen bestand in `onderdelen/` volgens het sjabloon van de skill `documentatie`.
