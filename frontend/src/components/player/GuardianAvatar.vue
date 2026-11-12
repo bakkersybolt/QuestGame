@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A guardian on #2: offline grey with only the symbol of its element; online in the element color, with its name
- * once revealed (`name` is null until `revealed_at`).
+ * A guardian on #2 in a round porthole (panel style, sketch 3b): offline dark glass; online a lit porthole with the
+ * portrait in the element color, with its name once revealed (`name` is null until `revealed_at`).
  */
 import { computed } from 'vue'
 
@@ -12,7 +12,7 @@ import { ELEMENT_COLORS, ELEMENT_GUARDIAN, ELEMENT_LABELS } from './consoleDispl
 const props = withDefaults(defineProps<{ guardian: Guardian; size?: number }>(), { size: 72 })
 
 const online = computed(() => props.guardian.status === 'online')
-const color = computed(() => (online.value ? ELEMENT_COLORS[props.guardian.element] : 'var(--muted-foreground)'))
+const color = computed(() => ELEMENT_COLORS[props.guardian.element])
 const label = computed(() => `${ELEMENT_GUARDIAN[props.guardian.element]}, ${online.value ? 'online' : 'offline'}`)
 const title = computed(() => props.guardian.name ?? ELEMENT_LABELS[props.guardian.element])
 
@@ -27,32 +27,35 @@ const SYMBOLS: Record<Guardian['element'], string> = {
 
 <template>
   <div class="flex items-center gap-3" :data-testid="`guardian-${guardian.element}`" :data-status="guardian.status">
-    <svg :width="size" :height="size" viewBox="0 0 78 78" role="img" :aria-label="label" class="shrink-0">
-      <circle
-        cx="39"
-        cy="39"
-        r="36"
-        :class="online ? 'fill-card' : 'fill-muted'"
-        :style="{ stroke: color }"
-        stroke-width="3"
-      />
-      <circle cx="39" cy="33" r="15" :style="{ fill: color }" :opacity="online ? 1 : 0.6" />
-      <path d="M14 66a25 18 0 0 1 50 0" :style="{ fill: color }" :opacity="online ? 1 : 0.6" />
-      <circle cx="62" cy="62" r="13" class="fill-card" :style="{ stroke: color }" stroke-width="2.5" />
-      <path
-        :d="SYMBOLS[guardian.element]"
-        fill="none"
-        :style="{ stroke: color }"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
+    <div class="panel-bezel shrink-0 rounded-full p-1.5" :style="{ width: `${size}px`, height: `${size}px` }">
+      <div
+        class="panel-glass size-full rounded-full"
+        :class="{ 'panel-porthole-online': online }"
+        role="img"
+        :aria-label="label"
+      >
+        <svg v-if="online" class="size-full" viewBox="0 0 78 78" aria-hidden="true">
+          <path d="M14 76a25 18 0 0 1 50 0" :style="{ fill: color }" />
+          <circle cx="39" cy="38" r="15" :style="{ fill: color }" opacity="0.85" />
+          <path
+            :d="SYMBOLS[guardian.element]"
+            transform="translate(-23 -2)"
+            fill="none"
+            :style="{ stroke: color }"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
+    </div>
     <div class="min-w-0">
-      <div class="truncate text-lg font-extrabold" :class="online ? 'text-foreground' : 'text-muted-foreground'">
+      <div class="panel-label truncate text-2xl leading-tight" :class="{ 'panel-label-muted': !online }">
         {{ title }}
       </div>
-      <div class="text-muted-foreground text-base">{{ online ? '● online' : '○ offline' }}</div>
+      <div class="panel-mono panel-label-muted text-base">
+        {{ online ? '● online' : '○ offline' }}
+      </div>
     </div>
   </div>
 </template>

@@ -1,0 +1,498 @@
+/*
+ * Panel style of the communicator screens (#10 Verbinden, #2 Controlescherm, #11 Kaart), after the sketches 1b, 3b
+ * and 4b in `.docs/game-design/brainstorm/onboarding/schermen/` (Besluit "Stijl van de schermen: realistisch
+ * controlepaneel", 2026-11-12): plates of light, worn metal with screws, stamped labels, screens in a dark bezel with
+ * scanlines (amber for messages, green for displays), physical keys, dials and lamps with a metal ring.
+ *
+ * It is a physical device, so it looks the same in the light and the dark theme: the colors live here as fixed
+ * `--panel-*` tokens. Components use the `panel-*` classes below, never the colors themselves.
+ */
+:root {
+  --panel-font-label: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;
+  --panel-font-screen: 'Share Tech Mono', ui-monospace, monospace;
+
+  --panel-scene: #2a2d2e;
+  --panel-metal-hi: #dfe2e1;
+  --panel-metal: #c9cdcc;
+  --panel-metal-lo: #b7bbba;
+  --panel-metal-edge: #8d9291;
+  --panel-metal-shadow: #6f7473;
+  --panel-ring: #a5aaa9;
+  --panel-ring-dark: #5c6160;
+  --panel-ink: #3b3f3e;
+  --panel-ink-muted: #5b605f;
+  --panel-key-hi: #5d6264;
+  --panel-key: #3c4043;
+  --panel-key-lo: #2c2f31;
+  --panel-key-base: #1a1c1d;
+  --panel-key-ink: #eef0ef;
+  --panel-red: #b0200f;
+  --panel-red-hi: #e94a33;
+  --panel-red-lo: #6e1006;
+  --panel-defect: #9e2410;
+  --panel-green-key: #1d6634;
+  --panel-amber: #ffc15a;
+  --panel-amber-dim: #c99a4a;
+  --panel-gold: #f4bf3f;
+  --panel-gold-off: #2a2416;
+  --panel-green: #8cffa6;
+  --panel-glass: #06090c;
+  --panel-dial-face: #f6f3ea;
+  --panel-dial-face-lo: #d4cfc2;
+  --panel-crt-case: #c3bdac;
+  --panel-crt-case-hi: #d8d3c4;
+  --panel-crt-case-lo: #a9a392;
+  --panel-crt-edge: #8a8574;
+  --panel-crt-ink: #5e594b;
+  --panel-buddy-glow: #b98cea;
+}
+
+@layer components {
+  .panel-scene {
+    position: relative;
+    isolation: isolate;
+    background: var(--panel-scene);
+    color: var(--panel-ink);
+    font-family: var(--panel-font-label);
+  }
+  /* Dirt over the whole scene. */
+  .panel-scene::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.35;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.35), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgb(0 0 0 / 0.3), transparent 45%),
+      repeating-linear-gradient(45deg, rgb(0 0 0 / 0.04) 0 1px, transparent 1px 3px);
+  }
+
+  /* A metal plate. */
+  .panel-plate {
+    position: relative;
+    isolation: isolate;
+    border-radius: 10px;
+    background: linear-gradient(160deg, var(--panel-metal-hi) 0%, var(--panel-metal) 45%, var(--panel-metal-lo) 100%);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.7),
+      inset 0 -2px 0 rgb(0 0 0 / 0.18),
+      0 0 0 2px var(--panel-metal-edge),
+      0 3px 0 2px var(--panel-metal-shadow);
+  }
+  .panel-plate::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: repeating-linear-gradient(97deg, rgb(255 255 255 / 0.09) 0 2px, rgb(0 0 0 / 0.035) 2px 5px);
+  }
+  .panel-screw {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f4f5f4, #9ea3a2 60%, #6c7170);
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+    pointer-events: none;
+  }
+  .panel-screw::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 5px;
+    height: 2px;
+    background: var(--panel-ink-muted);
+    transform: rotate(35deg);
+  }
+
+  /* Stamped label on the metal. */
+  .panel-label {
+    font-family: var(--panel-font-label);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--panel-ink);
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+  .panel-label-muted {
+    color: var(--panel-ink-muted);
+  }
+  .panel-tag {
+    display: inline-block;
+    padding: 0.4rem 0.8rem;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #7c8180, #5f6463);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 1px 0 rgb(255 255 255 / 0.6);
+    color: #f1f2f1;
+    text-shadow: 0 -1px 0 rgb(0 0 0 / 0.5);
+  }
+  .panel-defect {
+    position: absolute;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--panel-defect);
+    color: #fff;
+    font-family: var(--panel-font-label);
+    font-weight: 800;
+    font-size: 0.875rem;
+    letter-spacing: 0.06em;
+    box-shadow: 0 2px 3px rgb(0 0 0 / 0.4);
+  }
+
+  /* A screen: a dark bezel around glass with scanlines. */
+  .panel-bezel {
+    position: relative;
+    border-radius: 12px;
+    padding: 10px;
+    background: linear-gradient(180deg, #4b4f50, #2b2e2f);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.18),
+      0 2px 0 rgb(255 255 255 / 0.5),
+      0 0 0 2px #7d8281;
+  }
+  .panel-glass {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--panel-glass);
+    box-shadow:
+      inset 0 0 24px rgb(0 0 0 / 0.9),
+      inset 0 0 0 2px #000;
+  }
+  .panel-glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.32) 0 2px, transparent 2px 4px);
+  }
+  .panel-glass-green {
+    background: radial-gradient(120% 120% at 50% 40%, #0f2a18 0%, #061309 100%);
+  }
+  .panel-screen-amber {
+    font-family: var(--panel-font-screen);
+    color: var(--panel-amber);
+    text-shadow: 0 0 6px rgb(255 193 90 / 0.55);
+  }
+  .panel-screen-amber-dim {
+    color: var(--panel-amber-dim);
+  }
+  .panel-screen-green {
+    font-family: var(--panel-font-screen);
+    color: var(--panel-green);
+    text-shadow: 0 0 8px rgb(140 255 166 / 0.8);
+  }
+  .panel-screen-gold {
+    font-family: var(--panel-font-screen);
+    color: var(--panel-gold);
+    text-shadow: 0 0 8px rgb(244 191 63 / 0.8);
+  }
+
+  /* A physical key. */
+  .panel-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    border: 0;
+    border-radius: 10px;
+    padding: 0 1rem;
+    cursor: pointer;
+    background: linear-gradient(180deg, var(--panel-key-hi) 0%, var(--panel-key) 55%, var(--panel-key-lo) 100%);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.25),
+      inset 0 -3px 0 rgb(0 0 0 / 0.35),
+      0 5px 0 var(--panel-key-base),
+      0 0 0 3px var(--panel-metal-edge);
+    color: var(--panel-key-ink);
+    font-family: var(--panel-font-label);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-shadow: 0 -1px 0 rgb(0 0 0 / 0.6);
+    text-decoration: none;
+    transition:
+      transform 80ms,
+      box-shadow 80ms;
+  }
+  .panel-key:active:not(:disabled),
+  .panel-key[aria-pressed='true'],
+  .panel-key[aria-current='page'] {
+    transform: translateY(4px);
+    box-shadow:
+      inset 0 3px 6px rgb(0 0 0 / 0.5),
+      0 1px 0 var(--panel-key-base),
+      0 0 0 3px var(--panel-metal-edge);
+  }
+  .panel-key:focus-visible {
+    outline: 3px solid var(--panel-amber);
+    outline-offset: 4px;
+  }
+  .panel-key:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  .panel-key-red {
+    background: linear-gradient(180deg, #8a2a1c 0%, #6a1a10 55%, #4d1109 100%);
+  }
+  .panel-key-green {
+    background: linear-gradient(180deg, #2f8a4a 0%, var(--panel-green-key) 55%, #124722 100%);
+  }
+  /* The big red main button. */
+  .panel-key-main {
+    border-radius: 12px;
+    background: radial-gradient(
+      120% 90% at 50% 20%,
+      var(--panel-red-hi) 0%,
+      var(--panel-red) 55%,
+      var(--panel-red-lo) 100%
+    );
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.35),
+      inset 0 -4px 0 rgb(0 0 0 / 0.3),
+      0 6px 0 #3d0903,
+      0 0 0 4px #9aa09f,
+      0 0 0 7px var(--panel-ring-dark);
+    color: #fff;
+  }
+
+  /* Red dome buttons (decoration in the top bar). */
+  .panel-dome {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: radial-gradient(circle at 35% 30%, #ffb3a6 0%, #e0321e 35%, #8f150b 75%, #4d0904 100%);
+    box-shadow:
+      0 0 0 4px #9aa09f,
+      0 0 0 6px var(--panel-ring-dark),
+      0 4px 6px rgb(0 0 0 / 0.5);
+  }
+  .panel-dome-off {
+    filter: saturate(0.2) brightness(0.8);
+  }
+
+  /* A lamp with a metal ring. */
+  .panel-lamp {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: radial-gradient(circle at 40% 35%, #8a8f8e, #4a4e4d 60%, #2b2e2d);
+    box-shadow:
+      0 0 0 4px var(--panel-ring),
+      0 0 0 6px var(--panel-ring-dark),
+      inset 0 -3px 6px rgb(0 0 0 / 0.45);
+  }
+  .panel-lamp-sm {
+    width: 18px;
+    height: 18px;
+    box-shadow:
+      0 0 0 3px var(--panel-ring),
+      0 0 0 4px var(--panel-ring-dark);
+  }
+  .panel-lamp-gold {
+    background: radial-gradient(circle at 40% 35%, #fff6d6, var(--panel-gold) 45%, #9a6d0e);
+    box-shadow:
+      0 0 0 4px var(--panel-ring),
+      0 0 0 6px var(--panel-ring-dark),
+      0 0 16px var(--panel-gold);
+  }
+  .panel-lamp-amber {
+    background: radial-gradient(circle at 40% 35%, #fff1c9, var(--panel-amber) 45%, #a86d12);
+    box-shadow:
+      0 0 0 4px var(--panel-ring),
+      0 0 0 6px var(--panel-ring-dark),
+      0 0 16px var(--panel-amber);
+  }
+  .panel-lamp-green {
+    background: radial-gradient(circle at 40% 35%, #e6ffec, var(--panel-green) 45%, #2c8a45);
+    box-shadow:
+      0 0 0 3px var(--panel-ring),
+      0 0 0 4px var(--panel-ring-dark),
+      0 0 10px var(--panel-green);
+  }
+  .panel-lamp-violet {
+    background: radial-gradient(circle at 40% 35%, #e9e1ff, var(--panel-buddy-glow) 45%, #60438d);
+    box-shadow:
+      0 0 0 3px var(--panel-ring),
+      0 0 0 4px var(--panel-ring-dark),
+      0 0 10px var(--panel-buddy-glow);
+  }
+
+  /* A round dial: bezel ring around a cream face. */
+  .panel-dial {
+    border-radius: 50%;
+    padding: 7px;
+    background: linear-gradient(180deg, #4b4f50, #2b2e2f);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.18),
+      0 2px 0 rgb(255 255 255 / 0.5),
+      0 0 0 2px #7d8281;
+  }
+  .panel-dial-face {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, var(--panel-dial-face), var(--panel-dial-face-lo));
+    box-shadow: inset 0 3px 8px rgb(0 0 0 / 0.5);
+  }
+
+  /* The old monitor of the map (4b): beige case, curved glass, scanlines and flicker. */
+  .panel-crt {
+    border-radius: 26px;
+    padding: 22px 24px 0;
+    background: linear-gradient(
+      170deg,
+      var(--panel-crt-case-hi) 0%,
+      var(--panel-crt-case) 50%,
+      var(--panel-crt-case-lo) 100%
+    );
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.6),
+      inset 0 -4px 0 rgb(0 0 0 / 0.2),
+      0 0 0 2px var(--panel-crt-edge),
+      0 10px 24px rgb(0 0 0 / 0.5);
+  }
+  .panel-crt-bezel {
+    border-radius: 34px;
+    padding: 10px;
+    background: linear-gradient(180deg, #2d2b27, #141310);
+    box-shadow:
+      inset 0 4px 10px rgb(0 0 0 / 0.8),
+      0 2px 0 rgb(255 255 255 / 0.5);
+  }
+  .panel-crt-glass {
+    position: relative;
+    overflow: hidden;
+    border-radius: 28px / 34px;
+    background: #0b0f0b;
+  }
+  .panel-crt-glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(80% 60% at 30% 18%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 45%),
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.28) 0 2px, transparent 2px 4px);
+    box-shadow: inset 0 0 70px 18px rgb(0 0 0 / 0.75);
+  }
+  .panel-crt-ink {
+    color: var(--panel-crt-ink);
+  }
+  .panel-crt-knob {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #6d6a60, #2f2d28);
+    box-shadow:
+      0 0 0 3px var(--panel-crt-edge),
+      0 3px 4px rgb(0 0 0 / 0.5);
+  }
+  .panel-crt-flicker {
+    animation: panel-flicker 4s steps(1) infinite;
+  }
+
+  /* The light in a porthole when a guardian is online, and the colors of the energy blocks. */
+  .panel-porthole-online {
+    background: radial-gradient(circle at 50% 40%, #60438d, #1b1230);
+  }
+  .panel-energy-on {
+    background: var(--panel-gold);
+    box-shadow: 0 0 10px var(--panel-gold);
+  }
+  .panel-energy-low {
+    background: var(--panel-red-hi);
+    box-shadow: 0 0 10px var(--panel-red-hi);
+  }
+  .panel-energy-off {
+    background: var(--panel-gold-off);
+  }
+
+  .panel-blink {
+    animation: panel-blink 1.2s ease-in-out infinite;
+  }
+  .panel-cursor {
+    animation: panel-cursor 1s steps(1) infinite;
+  }
+  .panel-flash {
+    animation: panel-flash 3s linear infinite;
+  }
+
+  @keyframes panel-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @keyframes panel-cursor {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes panel-flash {
+    0%,
+    55%,
+    100% {
+      opacity: 0.3;
+    }
+    8%,
+    22%,
+    38% {
+      opacity: 1;
+    }
+    15%,
+    30% {
+      opacity: 0.45;
+    }
+  }
+  @keyframes panel-flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    41% {
+      opacity: 0.92;
+    }
+    42% {
+      opacity: 1;
+    }
+    77% {
+      opacity: 0.95;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .panel-blink,
+    .panel-cursor,
+    .panel-flash,
+    .panel-crt-flicker {
+      animation: none;
+    }
+  }
+
+  /* Terminal letters outside a screen (the status under a guardian). */
+  .panel-mono {
+    font-family: var(--panel-font-screen);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}

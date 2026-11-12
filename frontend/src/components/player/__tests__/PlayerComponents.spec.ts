@@ -29,12 +29,12 @@ describe('CommunicatorFigure', () => {
 })
 
 describe('GuardianAvatar', () => {
-  it('is grey with only the element while offline', () => {
+  it('is a dark porthole with only the element while offline', () => {
     const wrapper = mount(GuardianAvatar, { props: { guardian: { element: 'wind', status: 'offline', name: null } } })
     expect(wrapper.text()).toContain('Wind')
     expect(wrapper.text()).toContain('offline')
-    expect(wrapper.get('svg').attributes('aria-label')).toBe('Wachter van de wind, offline')
-    expect(wrapper.html()).toContain('var(--muted-foreground)')
+    expect(wrapper.get('[role=img]').attributes('aria-label')).toBe('Wachter van de wind, offline')
+    expect(wrapper.find('svg').exists()).toBe(false)
   })
 
   it('is in the element color with its name once online and revealed', () => {
@@ -56,7 +56,7 @@ describe('MeterDial', () => {
     expect(wrapper.get('svg').attributes('aria-label')).toBe('Batterij, 87 procent')
   })
 
-  it('gets a wrench when it needs a repair', () => {
+  it('gets a DEFECT tag when it needs a repair', () => {
     const wrapper = mount(MeterDial, { props: { meter: meter('temperature') } })
     expect(wrapper.get('[data-testid=meter-repair]').attributes('title')).toBe('Moet gerepareerd worden')
     expect(wrapper.text()).toContain('– – °C')
@@ -78,7 +78,7 @@ describe('EnergyGauge', () => {
     const wrapper = mount(EnergyGauge, { props: { energy: 42 } })
     const lit = wrapper.findAll('[data-testid=energy-block]').filter((b) => b.attributes('data-lit') === 'true')
     expect(lit).toHaveLength(5)
-    expect(lit[0]!.classes()).toContain('bg-accent')
+    expect(lit[0]!.classes()).toContain('panel-energy-on')
   })
 })
 
