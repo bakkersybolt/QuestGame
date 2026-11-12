@@ -11,14 +11,14 @@ import { E2E_PASSWORD } from './e2e/support/mocks'
  *   password `e2e`, and `EXTERNAL_FIXTURES_DIR`: it answers PDOK, Nominatim and Overpass from the playfield
  *   fixtures and never goes online.
  * - It connects to the local broker (port and admin account from the root `.env`, `docker compose up -d mosquitto`).
- *   `devices-live.spec.ts`, `compass.spec.ts` and `onboarding.spec.ts` start the device simulator against it
+ *   `devices-live.spec.ts` and the flows below start the device simulator against it
  *   (`e2e/support/simulator.ts`); the other specs do not need the broker.
  * - The browser blocks map tiles and serves a placeholder instead (`e2e/support/mocks.ts`).
  * - Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed.
  * - `E2E_FRONTEND_ONLY=1 npx playwright test`: only Vite, no backend or broker, and only the specs that mock every
  *   API call in the browser (`FRONTEND_ONLY_SPECS`). The normal run includes them too.
- * - `compass.spec.ts` and `onboarding.spec.ts` (with the simulator, they link the player and draw a polygon) run in
- *   project `flows`, after all other specs.
+ * - `compass.spec.ts`, `outings.spec.ts` and `onboarding.spec.ts` (with the simulator, they link the player and draw a
+ *   polygon) run after all other specs: `compass` and `outings` in project `flows`, `onboarding` last in `flows-last`.
  */
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT) || 8210
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT) || 5310
@@ -28,8 +28,9 @@ const dbFile = fileURLToPath(new URL('./node_modules/.tmp/e2e.sqlite', import.me
 /** Specs that never reach the backend (all API calls mocked with `page.route`). */
 const FRONTEND_ONLY_SPECS = ['player-screens.spec.ts']
 const frontendOnly = process.env.E2E_FRONTEND_ONLY === '1'
-/** Specs that leave shared state behind; project `flows` runs them after the others. */
-const FLOW_SPECS = ['compass.spec.ts', 'onboarding.spec.ts']
+/** Specs that leave shared state behind; projects `flows` and `flows-last` run them after the others, in this order. */
+const FLOW_SPECS = ['compass.spec.ts', 'outings.spec.ts']
+const LAST_FLOW_SPECS = ['onboarding.spec.ts']
 const chrome = { ...devices['Desktop Chrome'], channel: 'chrome' }
 
 const backendServer = {
@@ -73,10 +74,11 @@ export default defineConfig({
   projects: frontendOnly
     ? [{ name: 'chrome', use: chrome, testMatch: FRONTEND_ONLY_SPECS }]
     : [
-        { name: 'chrome', use: chrome, testIgnore: FLOW_SPECS },
+        { name: 'chrome', use: chrome, testIgnore: [...FLOW_SPECS, ...LAST_FLOW_SPECS] },
         // After the others: the flows change shared state (they draw a polygon, which
         // play-area*.spec.ts expect to be absent). `--no-deps` runs a flow on its own.
         { name: 'flows', use: chrome, testMatch: FLOW_SPECS, dependencies: ['chrome'] },
+        { name: 'flows-last', use: chrome, testMatch: LAST_FLOW_SPECS, dependencies: ['flows'] },
       ],
   webServer: frontendOnly ? [frontendServer] : [backendServer, frontendServer],
 })

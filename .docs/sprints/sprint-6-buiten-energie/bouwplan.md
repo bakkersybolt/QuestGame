@@ -515,6 +515,87 @@ Alleen de nieuwe endpoints; 401/403 werken als altijd ("Log opnieuw in" / "Dit m
 
 - De precieze grenzen per logsleutel in het contract (bijv. `temp_c` −40…85).
 
+## Stand na fase 1 (Fundament) – klaar
+
+Commits `0ab661f`…`4fbceb8` op `sprint/6-buiten-energie`. Controles op `4fbceb8`: pytest 1044 groen, ruff groen,
+frontend lint/build/test (619) groen, firmware dev/prod/ota en native (98) groen (flash 18,1 %).
+
+### Besluiten
+
+- **Gat van 3–4 binnenminuten** (herzien in fase 1, leider): het rondje eindigt bij de laatste buitenminuut en wordt
+  `closed` zodra er na meer dan 2 binnenminuten weer een buitenminuut komt; die buitenminuut begint een nieuw rondje.
+  Na 5 binnenminuten op rij sluit het ook zonder nieuwe buitenminuut.
+- Contractgrenzen (Te beslissen in fase 1): `session_id` `^[0-9a-f]{8}$`; `boot_epoch` 1700000000…2147483647 of
+  `null` (sleutel verplicht); `start_ms` uint32; `activity` `^[swr-]{1,60}$`; `steps` 0…15 per seconde, even lang;
+  `signals` hooguit 6, `t` oplopend en < lengte. Signaalsleutels optioneel: `gps_sats` 0…50, `temp_c` −40…85,
+  `humidity` 0…100, `wifi_rssi` −127…−1 of `null` (= gezocht, niet zichtbaar; ontbreekt = niet gemeten),
+  `battery_pct` 0…100, `target_distance_m` 0…100000. Constanten `LOG_CHUNK_MAX_SECONDS` 60, `LOG_CHUNK_WINDOW` 4,
+  `LOG_CHUNK_RESEND_AFTER_S` 30, `LOG_SIGNAL_INTERVAL_S` 10, `LOG_CHUNK_MAX_SIGNALS` 6, `ACTIVITY_CODES` `"swr-"`.
+
+### Datamodel
+
+- Migratie `0008_outings`. `backend/app/models/log.py`: `LogSession` (`session_id` String(36), `boot_epoch`
+  BigInteger), `LogChunk` (`start_ms` BigInteger, `payload` = ruwe JSON, `received_at` met index; geen
+  `created_at`/`updated_at`). `backend/app/models/outing.py`: `Outing` (+ `log_session_id` nullable SET NULL,
+  index `(device_pk, started_at)`), `OutingResult` (`fraction`, `timeline`, `weather_used`). `Device.log_sessions`,
+  `Device.outings` (cascade via de database).
+
+### Backend
+
+- Contract: `LogChunk`, `LogSignal` (`home_wifi_visible`), `LogChunkAck`, `SignalArgs`, `KIND_LOG_CHUNK(_ACK)`,
+  `LOG_CHUNK_ACK_QOS/RETAIN` in `backend/app/iot/contract.py`. De handler valideert een `log_chunk` en publiceert
+  voorlopig alleen een event `{"type":"log_chunk",…}` (track A vervangt dit). **Sla de ruwe payload op**, geen
+  `model_dump`.
+- `backend/app/services/device_commands.py`: `send_device_command(db, iot, device, name, args) -> Command`
+  (`UnknownCommandError`/`InvalidCommandArgsError` vóór opslaan; `BrokerUnavailable` → commando `failed` en
+  opnieuw opgegooid; controleert `device.online` niet).
+- Stubs: `services/outings.py` `measure_outing(db, outing) -> OutingMeasurement`; `services/evaluation.py`
+  `evaluate_outing(db, iot, outing, measurement, *, first_time) -> OutingResult`; `endpoints/outings.py`
+  (`list_outings`, `get_outing`, `reevaluate_outing`; constanten `OUTING_NOT_FOUND`, `OUTING_RECEIVING`; `limit`
+  20/max 100, filter `device`).
+- `quest_catalog.py`: `ONBOARDING_SERIES` (`SeriesStep`), `series_step(type, params) -> int|None`,
+  `FIRST_CONTACT_ENERGY`, `MAX_COMM_ENERGY`, `FIRST_CONTACT_TEMPLATE/_TEXT/_CLARITY` (45),
+  `FIRST_CONTACT_VIDEO_TEMPLATE` (`onboarding_first_contact_video`, `first_contact_video_text(name)`),
+  `FULLY_CHARGED_TEMPLATE/_CLARITY`, `fully_charged_text(name)`, `follow_up_instruction(type, params)` (alleen
+  `PARTIAL_QUEST_TYPES`). Let op: `BeOutsideParams` vereist minimaal 5 minuten.
+- Instellingen `LOG_KEEP_DAYS`, `OPEN_METEO_URL`, `OUTING_CLOSE_INDOOR_MINUTES`.
+- Testdata `backend/tests/fixtures/log_chunks/`: `afternoon`, `partial`, `one_run`, `go_to_place`, `no_time`,
+  `expected.json` (weer 12 °C/80 %), `make_fixtures.py` (`Session(...).minutes()/.put()/.run()/.target()/.chunks()`,
+  alleen stdlib), gecontroleerd door `test_log_chunk_fixtures.py`. Factories: `log_chunk_payload`,
+  `make_log_session`, `make_outing`, `load_log_chunks`, `load_expected_outings`.
+
+### API
+
+- `GET /outings`, `GET /outings/{id}`, `POST /outings/{id}/evaluate` (501, admin). Schema's in
+  `schemas/outing.py`: `OutingListItem` (`run_count`, `device_id`, `device_name`), `OutingList`, `OutingRead`
+  (`timeline`, `chunks_received`, `result`, `quest`), `OutingRunRead`, `Requirement`, `RequirementResult`,
+  `TimelineMinute`, `ActivityCounts`, `OutingMeasurement` (+ `weather_used`; `runs` = alle renstukken, B filtert).
+- `ConsoleRead.sync` (`ConsoleSync`), `.series` (`ConsoleSeries`), `.fully_charged`; `QuestRead.parent_quest_id`
+  (stubwaarden in `build_console_read`).
+
+### Frontend
+
+- `components/ui/table/`, `types/outing.ts` (incl. `OutingEvent`), `services/outings.ts`, routes `/rondjes`,
+  `/rondjes/:id` met lege `views/outings/OutingsView.vue`/`OutingView.vue`, help `beheer/rondjes.md`, `rondje.md`.
+- Fixtures `test/fixtures/console.ts` (`consoleReceiving`, `consolePartial`, `consoleFirstContact`,
+  `consoleSeriesStep2`, `consoleFullyCharged`, …) en `test/fixtures/outings.ts`. Unovis-stub:
+  `vi.mock('@unovis/vue', () => import('@/test/unovisStub'))` (incl. `VisStackedBar`).
+
+### Firmware
+
+- `firmware/lib/contract/`: `buildLogChunk` (0 bij structurele fout; signaalwaarde buiten grenzen wordt
+  weggelaten), `LogChunk`, `emptyLogSignal(t)`, `LOG_WIFI_NOT_VISIBLE`/`LOG_WIFI_NOT_MEASURED`,
+  `LOG_CHUNK_PAYLOAD_SIZE` 1536, `parseLogChunkAck`, `isSessionId`, `Command.signalPattern/signalColor`,
+  `isSignalColor`. Versie ongewijzigd (0.6.2).
+
+### Todo's
+
+- `.todos/frontend/src/test/grafiek-testhulpen-in-fundament.md`: deels afgerond (unovis-stub), rest blijft open.
+
+### Nog open
+
+- `tools/README.md` mist `watch_device` `log_chunk`/`ack`/`signal`: track D.
+
 ## Fase 2 – Tracks (parallel)
 
 **Doel**: de vijf onderdelen tegelijk bouwen tegen het contract en de fixtures uit fase 1.
@@ -622,6 +703,79 @@ Alleen de nieuwe endpoints; 401/403 werken als altijd ("Log opnieuw in" / "Dit m
     `first_contact`, `charging`, `fully_charged`.
   - Teksten volgens `06-schermen.md`; fouten volgens de foutcodetabel; design guard groen.
 
+## Stand na fase 2 (Tracks) – klaar
+
+Gemerged op `sprint/6-buiten-energie` in de volgorde A (`bb3096f`), B (`5953535`), D, E, C (`c93cca7`). Controles
+na de laatste merge: pytest 1271 groen, ruff (backend + tools) groen, frontend lint/build/test (654) groen, firmware
+dev/prod/ota groen (flash 18,3 %, RAM 20,4 %), native 115/115.
+
+### Besluiten
+
+- **`quest_id` van een rondje** (herzien in fase 2, leider): de open opdracht van de gekoppelde speler op het moment
+  dat de rij wordt aangemaakt, zonder vergelijking met `quests.created_at` (de simulator stuurt tijden in het
+  verleden).
+- **Stilte sluit een rondje** (track A): een sessie met een `receiving`-rondje sluit met `final=True` als het laatste
+  stuk > 10 min geleden binnenkwam (`RECEIVING_IDLE_MINUTES` in `log_sync.py`, taak `_idle_outings_loop` elke 60 s).
+  Een sessiewissel (latere `boot_epoch`) sluit oudere `receiving`-rondjes. Een rondje van < 2 buitenminuten krijgt
+  nooit een rij.
+- **Buiten-score** (track A): een term zonder waarde valt weg en de rest wordt naar 1 opgeschaald; `wifi_rssi` ontbreekt
+  = niet gemeten, `null` = niet zichtbaar (1). Minuutscore = gemiddelde, afgerond op 2 decimalen; ≥ 0,5 op de
+  afgeronde waarde. Weer: `PlayArea.center_*` van het eerste speelveld; met `EXTERNAL_FIXTURES_DIR` altijd zonder weer.
+- **Beoordeling** (track B): energie half naar boven afgerond; deels gehaald levert hooguit beloning − 1. Vervolg bij
+  `be_outside`: `max(5, ceil(ontbrekend/60))` minuten. Geen reeksstap na een testopdracht. Herberekening past
+  `fraction`/`passed` aan, nooit `energy_gained`.
+- **Eerste contact** (B, E): videobericht (clarity 0) vóór het halve bericht; `signal` alleen naar online
+  communicators. #2 toont het eerste contact zolang `onboarding_first_contact` ongelezen is; "Verder opladen" markeert
+  beide berichten gelezen.
+- **Firmware** (track C): `fs.{h,cpp}` heet `flash_fs.{h,cpp}` (botst op macOS met `FS.h`; toegestaan buiten de lijst).
+  Stukken zijn een volle minuut, behalve bij batterij < 10 % of een loopgat > 2 s. `storage_full` op onderdeel
+  `storage`; drempel < 64 KB vrij of 24 wachtende sessies. ~16 KB per uur (> 200 uur ruimte).
+
+### Backend
+
+- `services/log_sync.py`: `store_chunk`, `publish_chunk_ack`, `handle_log_chunk`, `close_idle_outings`,
+  `sync_state(db, device_pk) -> SyncState(receiving, chunks_received, last_chunk_at)`, `prune_log_chunks`.
+- `services/outings.py`: pure `lines_from_chunks`, `build_minutes`, `cut_outings`, `stretches`, `measure_lines`; met db
+  `measure_outing`, `chunks_received`, `publish_outing_event`, `close_outing`, `update_outings`.
+- `services/outdoor_score.py`, `services/weather.py` (`weather_client`, cache per uur, 300 s na een fout).
+- `services/evaluation.py` (`evaluate_outing`), `services/first_contact.py` (`write_first_contact`,
+  `send_contact_signal`), `services/console.py` (`sync`, `series`, `fully_charged`, `root_quest`).
+- `iot/handlers.py` `handle_device_message(..., iot=None)`; `iot/service.py` geeft `iot=self`, prune + idle-loop.
+- Events op `/devices/stream`: `{"type":"outing","device_id","outing_id","status","chunks_received"}` en
+  `{"type":"log_chunk",…,"duplicate"}`.
+
+### Frontend
+
+- #6 `views/outings/OutingsView.vue`, #7 `OutingView.vue` (`data-state`, `data-socket-status`),
+  `components/outings/OutingTimeline.vue`, `outingDisplay.ts`; `useDeviceStream(onEvent, {onOuting, onReconnect})`
+  met `status`; #2 `data-state` `receiving`/`partial`/`first_contact`/`charging`/`fully_charged`,
+  `components/player/ConsoleVideo.vue`, `useFirstContact.ts`; link `device-outings-link` op #9.
+
+### Simulator
+
+- `tools/sim_scenarios.py`, `tools/simulate_device.py --scenario full|partial|first_contact_series|go_to_place|no_time
+  [--step N] [--speed 0] [--exit-when-done] [--drop-after N] [--log-store <pad>] [--clear-log]`; wacht op
+  "Scenario klaar: alle stukken bevestigd." / exit 0.
+
+### Firmware 0.7.0
+
+- `flash_fs`, `log_store`, `log_sync`, `lib/activity`, `lib/log_format` (record 220 B met CRC16, `/log/<sessie>_<n>.bin`,
+  `/log/index.bin`), `signal` op de ring, laatste 8 commando-id's. **Niet op hardware getest** (dev-bord offline).
+
+### Nog open (voor fase 3)
+
+1. `chunks_pending` (B, `console.py`) en `chunks_received` (A) tellen verschillend: B laten rekenen met
+   `log_sync.sync_state` zodat #2 en #7 hetzelfde getal tonen.
+2. `backend/tests/conftest.py`: autouse-fixture die `weather_client` op een 503-`MockTransport` zet (geen echte
+   Open-Meteo in tests).
+3. `docs/beheer.md`: de simulatorscenario's (tekst in het verslag van track D).
+4. `frontend/src/test/`: `FakeWebSocket.emit` ook `OutingEvent` laten accepteren; specs van E daarop omzetten.
+5. `firmware/src/compass.{h,cpp}`: `compass::calibrating()`/`aligning()` toevoegen en in `commands.cpp` gebruiken in
+   plaats van de eigen bijgehouden stand.
+6. Screenshots van #2 (nieuwe standen), #6 en #7 op 390 en 1280 px, licht en donker.
+7. Ontwerp `06`: #2 "Log komt binnen…" in plaats van "Wachten op de communicator…".
+8. Een `receiving`-rondje dat bij herberekening vervalt wordt stil verwijderd (geen event): todo.
+
 ## Fase 3 – Integratie (sequentieel)
 
 **Doel**: tracks samenvoegen, types genereren, fixtures tegen echte antwoorden controleren, de stromen end-to-end
@@ -657,6 +811,49 @@ testen en het ontwerp bijwerken.
 - **Afsluiten:**
   - De drie open vragen afsluiten met het besluit (skill `open-vragen`).
   - Hardwarechecklist voor de gebruiker (zie hieronder).
+
+## Stand na fase 3 (Integratie) – klaar, op de hardwarestop na
+
+Commits `23d4228`…`39c86ac`. Controles op `39c86ac`: pytest 1275, ruff, frontend lint/build/test (654), e2e 35/35,
+firmware dev/prod/ota en native 115/115 – alles groen.
+
+### Besluiten
+
+- **`sync.receiving`** (herzien in fase 3): alleen waar als er een rondje `receiving` is. "Een stuk in de laatste
+  3 minuten" viel weg: de communicator stuurt thuis elke minuut een stuk, dus #2 bleef anders altijd op "Log komt
+  binnen…". `chunks_pending` komt uit `log_sync.sync_state` (gelijk aan #7).
+- **Simulator:** `retime` verschuift in hele minuten (anders knipt de backend per klokminuut soms 4 i.p.v. 5
+  binnenminuten en bleef een rondje `receiving`).
+
+### Backend en tools
+
+- `conftest.py`: autouse `weather_offline` (Open-Meteo 503 in alle tests).
+- `tools/api_snapshot.py`: setup-/teardownstap `run`; scenario `tools/snapshots/outings.json`.
+
+### Frontend
+
+- `FakeWebSocket.emit` accepteert `OutingEvent`, plus `emitRaw`. `OutingEvent.device_id`.
+- E2E `frontend/e2e/outings.spec.ts` (project `flows`, na compass); `onboarding.spec.ts` in nieuw project
+  `flows-last`. `support/simulator.ts` `runScenario`.
+- Mobiel: questknop mag over twee regels; #6 toont Duur/Opdracht vanaf `md`, Tijd buiten vanaf `sm`.
+
+### Firmware
+
+- `compass::calibrating()`/`aligning()`; `commands.cpp` gebruikt ze. Versie 0.7.0, via OTA op het dev-bord: logstukken
+  elke minuut met ack, `signal` geeft ack, heap ~223 KB.
+
+### Ontwerp en open vragen
+
+- Ontwerp 01–06 bijgewerkt (`499025b`). Open vragen `rondje-log-op-sd-of-flash`, `buiten-score-zonder-uv`,
+  `energie-na-eerste-contact` gesloten (`2a6f39f`).
+
+### Todo's
+
+- Nieuw: `.todos/backend/app/services/vervallen-rondje-melden.md`, `.todos/tools/scenariostappen-na-elkaar-in-de-tijd.md`.
+
+### Nog open
+
+- Hardwarestop door de gebruiker (hieronder).
 
 ### Hardwarestop (gebruiker, na fase 3)
 

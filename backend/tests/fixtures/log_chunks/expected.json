@@ -1,0 +1,164 @@
+{
+  "_rules": "Per fixture: the outings the backend must derive, with the quest that is open at the start. Times in UTC; runs in seconds from started_at. Every minute has 6 equal signals. Indoor minutes score 0, outdoor minutes 1 and the doorstep minute 0.65 (0.5 without the weather of `weather`), so the outdoor minutes are the same with and without Open-Meteo. fraction is rounded to 4 decimals (compare with pytest.approx(abs=1e-4)); valid_runs counts runs of at least seconds - 2. steps sums the steps of every second from started_at to ended_at.",
+  "weather": {
+    "temp_c": 12.0,
+    "humidity": 80.0
+  },
+  "afternoon": {
+    "description": "10 min indoors, 12 min outdoors (the first at the doorstep) with 3 runs of 22 s, 6 min indoors (the last chunk 40 s). The first run has a gap of 1 s; the third crosses a minute boundary.",
+    "session_id": "3f9a1c2e",
+    "boot_epoch": 1794059996,
+    "chunks": 28,
+    "seconds": 1660,
+    "outings": [
+      {
+        "started_at": "2026-11-07T14:10:00Z",
+        "ended_at": "2026-11-07T14:22:00Z",
+        "outdoor_minutes": 12,
+        "outdoor_seconds": 720,
+        "steps": 1395,
+        "runs": [
+          {
+            "start_s": 125,
+            "duration_s": 22
+          },
+          {
+            "start_s": 320,
+            "duration_s": 22
+          },
+          {
+            "start_s": 530,
+            "duration_s": 22
+          }
+        ],
+        "min_target_distance_m": null,
+        "quest": {
+          "quest_type": "run_intervals",
+          "params": {
+            "runs": 3,
+            "seconds": 20
+          },
+          "energy_reward": 30
+        },
+        "valid_runs": 3,
+        "fraction": 1.0,
+        "energy_gained": 30,
+        "passed": true
+      }
+    ]
+  },
+  "partial": {
+    "description": "3 min indoors, 6 min outdoors, 1 min in the shed (indoor signals: a gap), 4 min outdoors, 5 min indoors. Runs of 18 s (with a gap of 2 s), 25 s and 15 s: 2 of 3 count for 3 x 20 s (>= 18 s).",
+    "session_id": "a1b2c3d4",
+    "boot_epoch": 1794063596,
+    "chunks": 19,
+    "seconds": 1140,
+    "outings": [
+      {
+        "started_at": "2026-11-07T15:03:00Z",
+        "ended_at": "2026-11-07T15:14:00Z",
+        "outdoor_minutes": 10,
+        "outdoor_seconds": 600,
+        "steps": 1186,
+        "runs": [
+          {
+            "start_s": 70,
+            "duration_s": 18
+          },
+          {
+            "start_s": 270,
+            "duration_s": 25
+          },
+          {
+            "start_s": 495,
+            "duration_s": 15
+          }
+        ],
+        "min_target_distance_m": null,
+        "quest": {
+          "quest_type": "run_intervals",
+          "params": {
+            "runs": 3,
+            "seconds": 20
+          },
+          "energy_reward": 30
+        },
+        "valid_runs": 2,
+        "fraction": 0.6667,
+        "energy_gained": 20,
+        "passed": false
+      }
+    ]
+  },
+  "one_run": {
+    "description": "The follow-up \"Nog 1 keer rennen\": 2 min indoors, 4 min outdoors with 1 run of 21 s, 5 min indoors.",
+    "session_id": "5e6f7a8b",
+    "boot_epoch": 1794067196,
+    "chunks": 11,
+    "seconds": 660,
+    "outings": [
+      {
+        "started_at": "2026-11-07T16:02:00Z",
+        "ended_at": "2026-11-07T16:06:00Z",
+        "outdoor_minutes": 4,
+        "outdoor_seconds": 240,
+        "steps": 461,
+        "runs": [
+          {
+            "start_s": 100,
+            "duration_s": 21
+          }
+        ],
+        "min_target_distance_m": null,
+        "quest": {
+          "quest_type": "run_intervals",
+          "params": {
+            "runs": 1,
+            "seconds": 20
+          },
+          "energy_reward": 10
+        },
+        "valid_runs": 1,
+        "fraction": 1.0,
+        "energy_gained": 10,
+        "passed": true
+      }
+    ]
+  },
+  "go_to_place": {
+    "description": "2 min indoors, 8 min outdoors in compass mode target: the distance drops to 6 m (radius 10), then grows again; 5 min indoors. No runs.",
+    "session_id": "9c0d1e2f",
+    "boot_epoch": 1794131996,
+    "chunks": 15,
+    "seconds": 900,
+    "outings": [
+      {
+        "started_at": "2026-11-08T10:02:00Z",
+        "ended_at": "2026-11-08T10:10:00Z",
+        "outdoor_minutes": 8,
+        "outdoor_seconds": 480,
+        "steps": 880,
+        "runs": [],
+        "min_target_distance_m": 6,
+        "quest": {
+          "quest_type": "go_to_place",
+          "params": {
+            "radius_m": 10
+          },
+          "energy_reward": 10
+        },
+        "fraction": 1.0,
+        "energy_gained": 10,
+        "passed": true
+      }
+    ]
+  },
+  "no_time": {
+    "description": "A session that never had clock time (switched off before it saw wifi): boot_epoch null. Outdoors with a run, but it is stored and acknowledged without counting for outings.",
+    "session_id": "0f1e2d3c",
+    "boot_epoch": null,
+    "chunks": 12,
+    "seconds": 720,
+    "outings": []
+  }
+}

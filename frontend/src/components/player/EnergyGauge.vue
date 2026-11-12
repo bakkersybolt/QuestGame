@@ -33,7 +33,7 @@ const low = computed(() => percent.value < FIRST_CONTACT_ENERGY)
       <div
         v-for="i in ENERGY_BLOCKS"
         :key="i"
-        class="min-h-3 flex-1 rounded-md"
+        class="min-h-3 flex-1 rounded-md transition-colors duration-700 motion-reduce:transition-none"
         :class="[i > lit ? 'bg-muted' : low ? 'bg-primary' : 'bg-accent', i === 1 && i <= lit && low ? 'blink' : '']"
         :data-lit="i <= lit"
         data-testid="energy-block"

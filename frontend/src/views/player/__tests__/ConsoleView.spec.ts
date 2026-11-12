@@ -1,10 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { mockedApi } from '@/test/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
 import { playerLoggedIn } from '@/test/fixtures/auth'
-import { consoleFirstQuest, consoleNotLinked, consoleOnTheWay, consoleWaiting } from '@/test/fixtures/console'
+import { FLASH_MS, FLASH_TOGGLES, VIDEO_MS } from '@/components/player/useFirstContact'
+import {
+  consoleFirstContact,
+  consoleFirstQuest,
+  consoleFullyCharged,
+  consoleNotLinked,
+  consoleOnTheWay,
+  consolePartial,
+  consoleReceiving,
+  consoleSeriesStep2,
+  consoleWaiting,
+} from '@/test/fixtures/console'
 import { httpError, mountView, setAuthState, settle } from '@/test/helpers'
 import type { Console } from '@/types'
 import ConsoleView from '@/views/player/ConsoleView.vue'
@@ -170,6 +182,139 @@ describe('ConsoleView (#2)', () => {
     expect(api.get).toHaveBeenCalledTimes(2)
     expect(wrapper.get('[data-testid=energy-percent]').text()).toBe('42%')
     expect(wrapper.get('[data-testid=console-connection]').text()).toBe('Verbinding zwak')
+    wrapper.unmount()
+  })
+
+  it('shows "Log komt binnen…" while the log of an outing comes in, without opening the alert', async () => {
+    answer(consoleReceiving)
+    const { wrapper } = await mountConsole()
+    expect(wrapper.get('[data-testid=console-view]').attributes('data-state')).toBe('receiving')
+    const waiting = wrapper.get('[data-testid=console-waiting]')
+    expect(waiting.attributes('data-receiving')).toBe('true')
+    expect(waiting.text()).toContain('Log komt binnen…')
+    expect(alert()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('shows "Deels gehaald!" with the follow-up "Nog 1 keer rennen!" and 25%', async () => {
+    answer(consolePartial)
+    const { wrapper } = await mountConsole()
+    expect(wrapper.get('[data-testid=console-view]').attributes('data-state')).toBe('partial')
+    expect(wrapper.get('[data-testid=energy-percent]').text()).toBe('25%')
+    expect(alert()?.textContent).toContain('Deels gehaald!')
+    expect(alert()?.textContent).toContain('laadde op tot 25%')
+    expect(alert()?.textContent).toContain('Nog 1 keer rennen!')
+    document.body.querySelector<HTMLElement>('[data-testid=quest-go]')!.click()
+    await settle()
+    expect(api.post).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem('questgame-quest-alert-2')).toBe('closed')
+    expect(wrapper.get('[data-testid=console-view]').attributes('data-state')).toBe('on_the_way')
+    wrapper.unmount()
+  })
+
+  describe('first contact', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    })
+
+    it('flashes the buddy, crackles the video, then shows the half message and "Verder opladen"', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+      answer(consoleFirstContact)
+      api.post.mockResolvedValue({})
+      const { wrapper } = await mountConsole()
+      const view = wrapper.get('[data-testid=console-view]')
+      expect(view.attributes('data-state')).toBe('first_contact')
+      expect(alert()).toBeNull()
+      expect(wrapper.find('[data-testid=message-2]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid=console-incoming]').text()).toBe('Er komt iets binnen…')
+
+      // The flash is driven by the timers from the moment the console loaded; look at a few points of it.
+      const seen = new Set<string | undefined>()
+      for (let t = 0; t < FLASH_TOGGLES; t++) {
+        seen.add(wrapper.get('[data-testid=guardian-wind]').attributes('data-status'))
+        vi.advanceTimersByTime(FLASH_MS)
+        await nextTick()
+      }
+      expect(seen).toEqual(new Set(['online', 'offline']))
+      vi.advanceTimersByTime(FLASH_MS * 2)
+      await nextTick()
+      expect(wrapper.get('[data-testid=console-video]').attributes('data-mode')).toBe('call')
+      expect(wrapper.get('[data-testid=console-video-call]').text()).toBe('Beeldoproep van Wian… verbinding verbroken')
+      expect(wrapper.get('[data-testid=guardian-wind]').attributes('data-status')).toBe('offline')
+
+      vi.advanceTimersByTime(VIDEO_MS)
+      await nextTick()
+      expect(wrapper.get('[data-testid=console-video]').attributes('data-mode')).toBe('broken')
+      expect(wrapper.get('[data-testid=message-2]').text()).toContain('Wian · bericht half doorgekomen')
+      expect(wrapper.get('[data-testid=message-2]').text()).toContain('▒')
+      const call = wrapper.get('[data-testid=message-3]')
+      expect(call.find('[data-kind=video]').text()).toBe('Beeldoproep van Wian… verbinding verbroken')
+      expect(call.text()).toContain('Wian · beeldoproep')
+      expect(wrapper.get('[data-testid=guardian-wind]').text()).toContain('Wian')
+
+      await wrapper.get('[data-testid=console-continue]').trigger('click')
+      await settle()
+      expect(api.post).toHaveBeenCalledWith('/messages/3/read')
+      expect(api.post).toHaveBeenCalledWith('/messages/2/read')
+      expect(view.attributes('data-state')).toBe('charging')
+      expect(wrapper.get('[data-testid=console-video]').attributes('data-mode')).toBe('idle')
+      expect(alert()?.textContent).toContain('Verder opladen')
+      expect(alert()?.textContent).toContain('Opdracht 1 van 3')
+      expect(alert()?.textContent).toContain('Blijf 10 minuten buiten.')
+      expect(alert()?.textContent).toContain('Ik ga naar buiten!')
+      wrapper.unmount()
+    })
+
+    it('skips the animation with prefers-reduced-motion', async () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({
+          matches: query.includes('reduce'),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          onchange: null,
+          dispatchEvent: vi.fn(),
+        })),
+      )
+      answer(consoleFirstContact)
+      const { wrapper } = await mountConsole()
+      expect(wrapper.get('[data-testid=console-view]').attributes('data-state')).toBe('first_contact')
+      expect(wrapper.get('[data-testid=console-video]').attributes('data-mode')).toBe('broken')
+      expect(wrapper.find('[data-testid=message-2]').exists()).toBe(true)
+      expect(wrapper.get('[data-testid=console-continue]').text()).toBe('Verder opladen')
+      wrapper.unmount()
+    })
+  })
+
+  it('shows "Verder opladen" as the action button for a closed quest of the series', async () => {
+    window.localStorage.setItem('questgame-quest-alert-4', 'closed')
+    answer(consoleSeriesStep2)
+    const { wrapper } = await mountConsole()
+    expect(wrapper.get('[data-testid=console-view]').attributes('data-state')).toBe('charging')
+    expect(wrapper.get('[data-testid=console-connection]').text()).toBe('Verbonden')
+    expect(alert()).toBeNull()
+    const button = wrapper.get('[data-testid=console-quest-button]')
+    expect(button.text()).toBe('Verder opladen')
+    await button.trigger('click')
+    await settle()
+    expect(alert()?.textContent).toContain('Opdracht 2 van 3')
+    expect(alert()?.textContent).toContain('Sta 30 tellen helemaal stil.')
+    wrapper.unmount()
+  })
+
+  it('shows "Volledig opgeladen" at 100% with the clear message of Wian', async () => {
+    answer(consoleFullyCharged)
+    const { wrapper } = await mountConsole()
+    expect(wrapper.get('[data-testid=console-view]').attributes('data-state')).toBe('fully_charged')
+    expect(wrapper.get('[data-testid=energy-percent]').text()).toBe('100%')
+    expect(wrapper.get('[data-testid=console-fully-charged]').text()).toContain('Volledig opgeladen')
+    expect(wrapper.get('[data-testid=console-fully-charged]').text()).toContain('Wian hoort je nu goed.')
+    expect(wrapper.get('[data-testid=message-4]').text()).toContain('Nu hoor ik je goed! Ik ben Wian.')
+    expect(alert()).toBeNull()
     wrapper.unmount()
   })
 

@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     console,
     devices,
     health,
+    outings,
     play_area,
     play_area_map,
     player,
@@ -25,6 +26,7 @@ api_router.include_router(health.router, tags=["Health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["Auth"])
 api_router.include_router(devices.router, prefix="/devices", tags=["Devices"], dependencies=admin)
 api_router.include_router(devices.contract_router, prefix="/contract", tags=["Devices"], dependencies=admin)
+api_router.include_router(outings.router, prefix="/outings", tags=["Outings"], dependencies=admin)
 api_router.include_router(play_area.router, prefix="/play-area", tags=["Play area"], dependencies=admin)
 api_router.include_router(
     play_area_map.player_router, prefix="/play-area", tags=["Play area"], dependencies=player_or_admin

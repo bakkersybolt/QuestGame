@@ -120,6 +120,35 @@ async def test_save_and_vars_feed_later_paths(factory) -> None:
     assert results[2].path == "devices/admin-Erf"
 
 
+async def test_a_run_step_starts_a_program_with_the_base_url(factory, tmp_path: Path) -> None:
+    out = tmp_path / "ran.txt"
+    script = "import sys, pathlib; pathlib.Path(sys.argv[1]).write_text(sys.argv[2])"
+    scenario = {
+        "setup": [{"name": "sim", "run": [sys.executable, "-c", script, str(out), "{base_url}/x"]}],
+        "requests": [{"name": "me", "method": "GET", "path": "auth/me", "expect": 200}],
+    }
+    results = await run(factory, scenario)
+    assert out.read_text() == "http://test/api/v1/x"
+    assert results[0].status_ok
+
+
+async def test_a_failing_or_slow_run_step_stops_the_setup(factory) -> None:
+    failing = {"setup": [{"name": "sim", "run": [sys.executable, "-c", "raise SystemExit(3)"]}]}
+    with pytest.raises(api_snapshot.SnapshotError, match="exitcode 3"):
+        await run(factory, failing)
+    sleep = [sys.executable, "-c", "import time; time.sleep(5)"]
+    slow = {"setup": [{"name": "sim", "run": sleep, "timeout": 0.2}]}
+    with pytest.raises(api_snapshot.SnapshotError, match="exitcode 124"):
+        await run(factory, slow)
+
+
+def test_a_run_step_not_in_requests(tmp_path: Path) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"requests": [{"name": "sim", "run": ["true"]}]}))
+    with pytest.raises(api_snapshot.SnapshotError, match="'run' alleen in setup/teardown"):
+        api_snapshot.load_scenario(path)
+
+
 def test_substitute_keeps_the_type_of_a_whole_variable() -> None:
     variables = {"place_id": 4, "device": "comm-1"}
     body = {"place_id": "{place_id}", "path": "devices/{device}/x", "list": ["{place_id}"]}

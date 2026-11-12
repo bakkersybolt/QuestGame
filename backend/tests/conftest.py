@@ -35,6 +35,7 @@ from app.main import app  # noqa: E402
 from app.services.geocoding import nominatim_limiter  # noqa: E402
 from app.services.http import get_http_client  # noqa: E402
 from app.services.player_setup import ensure_player  # noqa: E402
+from app.services.weather import weather_client  # noqa: E402
 
 
 class FakeBroker:
@@ -145,6 +146,17 @@ def mock_http() -> Iterator[MockHttp]:
     yield mock
     app.dependency_overrides.pop(get_http_client, None)
     nominatim_limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def weather_offline() -> Iterator[None]:
+    """Open-Meteo never goes online in a test: `weather_client` answers 503 (score without weather). A test
+    that wants weather sets its own `weather_client.transport` (e.g. `open_meteo` in test_log_sync.py)."""
+    weather_client.reset()
+    weather_client.transport = httpx.MockTransport(lambda _request: httpx.Response(503))
+    yield
+    weather_client.transport = None
+    weather_client.reset()
 
 
 TEST_PASSWORD = "test-wachtwoord"

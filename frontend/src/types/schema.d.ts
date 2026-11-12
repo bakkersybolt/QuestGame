@@ -312,6 +312,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/outings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rondjes, nieuwste eerst
+         * @description Sorted by `started_at` descending, then `id` descending; `total` counts all (with the filter).
+         */
+        get: operations["list_outings_api_v1_outings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outings/{outing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eén rondje met resultaat en tijdlijn */
+        get: operations["get_outing_api_v1_outings__outing_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outings/{outing_id}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rondje opnieuw berekenen
+         * @description Measures the outing again and replaces the measurement and details; never changes energy or quests.
+         */
+        post: operations["reevaluate_outing_api_v1_outings__outing_id__evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/play-area": {
         parameters: {
             query?: never;
@@ -650,6 +707,18 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ActivityCounts
+         * @description Seconds still, walking and running in one minute; seconds without a measurement do not count.
+         */
+        ActivityCounts: {
+            /** S */
+            s: number;
+            /** W */
+            w: number;
+            /** R */
+            r: number;
+        };
+        /**
          * AuthStatus
          * @description `auth_enabled` false: no password set (development); without a cookie you are then the admin.
          */
@@ -814,6 +883,48 @@ export interface components {
              */
             messages: components["schemas"]["PlayerMessageRead"][];
             device: components["schemas"]["ConsoleDevice"];
+            sync: components["schemas"]["ConsoleSync"];
+            /** @description null buiten de reeks na het eerste contact */
+            series: components["schemas"]["ConsoleSeries"] | null;
+            /**
+             * Fully Charged
+             * @description true na de reeks: energie 100 en geen nieuwe opdracht
+             */
+            fully_charged: boolean;
+        };
+        /**
+         * ConsoleSeries
+         * @description Where the player is in the series after the first contact (ONBOARDING_SERIES).
+         */
+        ConsoleSeries: {
+            /**
+             * Step
+             * @description De stap van de open opdracht, vanaf 1
+             */
+            step: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ConsoleSync
+         * @description Whether the log of the communicator is coming in (#2 "Log komt binnen").
+         */
+        ConsoleSync: {
+            /**
+             * Receiving
+             * @description true zolang er een rondje binnenkomt (status receiving)
+             */
+            receiving: boolean;
+            /**
+             * Chunks Pending
+             * @description Ontvangen stukken van rondjes die nog binnenkomen; 0 als er niets binnenkomt
+             */
+            chunks_pending: number;
+            /**
+             * Last Chunk At
+             * @description Wanneer het laatste logstuk binnenkwam; null als er nooit een kwam
+             */
+            last_chunk_at: string | null;
         };
         /** DeviceCreate */
         DeviceCreate: {
@@ -1128,6 +1239,141 @@ export interface components {
          * @enum {string}
          */
         MeterState: "working" | "needs_repair";
+        /** OutingList */
+        OutingList: {
+            /** Items */
+            items: components["schemas"]["OutingListItem"][];
+            /**
+             * Total
+             * @description Alle rondjes (met het filter device), voor de paginering
+             */
+            total: number;
+        };
+        /**
+         * OutingListItem
+         * @description One row of #6; the result fields stay null until the outing is evaluated.
+         */
+        OutingListItem: {
+            /** Id */
+            id: number;
+            /** Device Id */
+            device_id: string;
+            /** Device Name */
+            device_name: string;
+            status: components["schemas"]["OutingStatus"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * @description null zolang er stukken binnenkomen (receiving)
+             */
+            ended_at: string | null;
+            /**
+             * Quest Type
+             * @description Type van de opdracht die openstond; null zonder opdracht
+             */
+            quest_type: string | null;
+            /** Outdoor Seconds */
+            outdoor_seconds: number | null;
+            /**
+             * Run Count
+             * @description Aantal renstukken (alle, ook te korte)
+             */
+            run_count: number | null;
+            /** Passed */
+            passed: boolean | null;
+            /** Fraction */
+            fraction: number | null;
+            /** Energy Gained */
+            energy_gained: number | null;
+        };
+        /**
+         * OutingRead
+         * @description #7: one outing with its quest, result and timeline.
+         */
+        OutingRead: {
+            /** Id */
+            id: number;
+            /** Device Id */
+            device_id: string;
+            /** Device Name */
+            device_name: string;
+            status: components["schemas"]["OutingStatus"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** @description De opdracht die bij het begin openstond (ook als hij nu niet meer open is) */
+            quest: components["schemas"]["QuestRead"] | null;
+            /** @description null tot de eerste beoordeling */
+            result: components["schemas"]["OutingResultRead"] | null;
+            /**
+             * Timeline
+             * @description Per minuut; leeg tot de eerste beoordeling
+             */
+            timeline: components["schemas"]["TimelineMinute"][];
+            /**
+             * Chunks Received
+             * @description Ontvangen logstukken in de periode van het rondje
+             */
+            chunks_received: number;
+        };
+        /** OutingResultRead */
+        OutingResultRead: {
+            /** Outdoor Seconds */
+            outdoor_seconds: number;
+            /** Steps */
+            steps: number;
+            /** Runs */
+            runs: components["schemas"]["OutingRunRead"][];
+            /**
+             * Passed
+             * @description null als er geen opdracht openstond
+             */
+            passed: boolean | null;
+            /** Energy Gained */
+            energy_gained: number;
+            /**
+             * Fraction
+             * @description Deel van de opdracht dat gehaald is; null zonder opdracht
+             */
+            fraction: number | null;
+            /**
+             * Details
+             * @description Per eis van de opdracht; leeg zonder opdracht
+             */
+            details: components["schemas"]["RequirementResult"][];
+            /**
+             * Weather Used
+             * @description false = zonder weergegevens berekend (Open-Meteo faalde)
+             */
+            weather_used: boolean;
+        };
+        /**
+         * OutingRunRead
+         * @description One run: consecutive `r` seconds, gaps of at most 2 s (`w`/`-`) included.
+         */
+        OutingRunRead: {
+            /**
+             * Start S
+             * @description Seconden vanaf het begin van het rondje
+             */
+            start_s: number;
+            /** Duration S */
+            duration_s: number;
+        };
+        /**
+         * OutingStatus
+         * @description receiving -> closed -> evaluated (evaluated again by POST /outings/{id}/evaluate).
+         * @enum {string}
+         */
+        OutingStatus: "receiving" | "closed" | "evaluated";
         /**
          * PlaceCreate
          * @description An own place; `source` is always `custom`, `kind` defaults to `custom`.
@@ -1433,6 +1679,11 @@ export interface components {
             id: number;
             source: components["schemas"]["QuestSource"];
             /**
+             * Parent Quest Id
+             * @description Bij een vervolgopdracht: de opdracht die deels gehaald was
+             */
+            parent_quest_id: number | null;
+            /**
              * Quest Type
              * @description Sleutel uit de questcatalogus, bijv. run_intervals
              */
@@ -1463,6 +1714,28 @@ export interface components {
          * @enum {string}
          */
         QuestStatus: "open" | "completed" | "partial" | "cancelled";
+        /**
+         * Requirement
+         * @description What a requirement of a quest measures (`RequirementResult.requirement`), one per quest type.
+         * @enum {string}
+         */
+        Requirement: "runs" | "still_seconds" | "outdoor_seconds" | "target_distance_m";
+        /** RequirementResult */
+        RequirementResult: {
+            requirement: components["schemas"]["Requirement"];
+            /**
+             * Asked
+             * @description Gevraagd, in de eenheid van requirement (aantal, seconden of meters)
+             */
+            asked: number;
+            /**
+             * Measured
+             * @description Gemeten; null als er niets te meten viel (bijv. geen GPS-fix)
+             */
+            measured: number | null;
+            /** Met */
+            met: boolean;
+        };
         /**
          * Role
          * @enum {string}
@@ -1511,6 +1784,20 @@ export interface components {
             radius_m: number;
             /** Instruction */
             instruction: string;
+        };
+        /** TimelineMinute */
+        TimelineMinute: {
+            /**
+             * Minute
+             * @description Minuut vanaf het begin van het rondje
+             */
+            minute: number;
+            activity: components["schemas"]["ActivityCounts"];
+            /**
+             * Outdoor Score
+             * @description 0-1, twee decimalen; >= 0,5 is buiten
+             */
+            outdoor_score: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -2187,6 +2474,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_outings_api_v1_outings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Alleen de rondjes van dit apparaat (device_id) */
+                device?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutingList"];
+                };
+            };
+            /** @description limit groter dan 100 of offset kleiner dan 0 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_outing_api_v1_outings__outing_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutingRead"];
+                };
+            };
+            /** @description Dit rondje bestaat niet meer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reevaluate_outing_api_v1_outings__outing_id__evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutingRead"];
+                };
+            };
+            /** @description Dit rondje bestaat niet meer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dit rondje loopt nog. Wacht tot alle stukken binnen zijn (status receiving) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

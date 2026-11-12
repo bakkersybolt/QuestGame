@@ -46,6 +46,7 @@ const consoleFirstQuest = {
   quest: {
     id: 1,
     source: 'onboarding',
+    parent_quest_id: null,
     quest_type: 'run_intervals',
     params: { runs: 3, seconds: 20 },
     instruction: 'Ren 3 keer kort, telkens 20 tellen. Neem alleen je communicator mee.',
@@ -72,6 +73,9 @@ const consoleFirstQuest = {
     last_seen_at: '2026-11-07T15:02:00Z',
     mode: 'low_energy',
   },
+  sync: { receiving: false, chunks_pending: 0, last_chunk_at: null as string | null },
+  series: null as { step: number; total: number } | null,
+  fully_charged: false,
 }
 const consoleOnTheWay = {
   ...consoleFirstQuest,
@@ -81,6 +85,87 @@ const consoleWaiting = {
   ...consoleOnTheWay,
   meters: consoleFirstQuest.meters.map((m) => (m.key === 'connection' ? { ...m, value: 'none' } : m)),
   device: { ...consoleFirstQuest.device, online: false, last_seen_at: '2026-11-07T15:10:00Z' },
+}
+// Sprint 6: the log comes in, partly done, first contact, fully charged.
+const consoleReceiving = {
+  ...consoleOnTheWay,
+  sync: { receiving: true, chunks_pending: 12, last_chunk_at: '2026-11-07T15:31:00Z' },
+}
+const consolePartial = {
+  ...consoleOnTheWay,
+  player: { ...consoleFirstQuest.player, comm_energy: 25 },
+  quest: {
+    ...consoleFirstQuest.quest,
+    id: 2,
+    source: 'follow_up',
+    parent_quest_id: 1,
+    params: { runs: 1, seconds: 20 },
+    instruction: 'Nog 1 keer rennen! Ren nog 1 keer kort, 20 tellen.',
+    energy_reward: 10,
+  },
+}
+const FIRST_CONTACT_AT = '2026-11-07T16:20:00Z'
+const consoleFirstContact = {
+  ...consoleOnTheWay,
+  player: { ...consoleFirstQuest.player, comm_energy: 35 },
+  guardians: consoleFirstQuest.guardians.map((g) => (g.element === 'wind' ? { ...g, name: 'Wian' } : g)),
+  quest: {
+    ...consoleFirstQuest.quest,
+    id: 3,
+    quest_type: 'be_outside',
+    params: { minutes: 10 },
+    instruction: 'Blijf 10 minuten buiten. Je communicator vangt dan meer signaal op.',
+    energy_reward: 25,
+    created_at: FIRST_CONTACT_AT,
+  },
+  messages: [
+    {
+      id: 3,
+      guardian_element: 'wind',
+      kind: 'video',
+      template_key: 'onboarding_first_contact_video',
+      text: 'Beeldoproep van Wian… verbinding verbroken',
+      clarity: 0,
+      read_at: null,
+      created_at: FIRST_CONTACT_AT,
+    },
+    {
+      id: 2,
+      guardian_element: 'wind',
+      kind: 'text',
+      template_key: 'onboarding_first_contact',
+      text:
+        'Nieuwe wachter… ben jij daar? De Grauwte heeft toegeslagen. De verbinding werkt niet goed. ' +
+        'Laad je communicator helemaal op. Ik stuur snel een nieuw bericht.',
+      clarity: 45,
+      read_at: null,
+      created_at: FIRST_CONTACT_AT,
+    },
+    ...consoleOnTheWay.messages,
+  ],
+  series: { step: 1, total: 3 },
+}
+const consoleFullyCharged = {
+  ...consoleFirstContact,
+  player: { ...consoleFirstQuest.player, comm_energy: 100 },
+  quest: null,
+  messages: [
+    {
+      id: 4,
+      guardian_element: 'wind',
+      kind: 'text',
+      template_key: 'onboarding_fully_charged',
+      text:
+        'Nu hoor ik je goed! Ik ben Wian. Overzij is grijs geworden en wij wachters slapen bijna allemaal. ' +
+        'Help jij ons de kleur terug te brengen? Ik vertel je snel meer.',
+      clarity: 100,
+      read_at: null,
+      created_at: '2026-11-08T11:00:00Z',
+    },
+    ...consoleFirstContact.messages.map((m) => ({ ...m, read_at: '2026-11-07T16:25:00Z' })),
+  ],
+  series: null,
+  fully_charged: true,
 }
 const consoleNotLinked = { status: 409, detail: 'Nog geen communicator gekoppeld' }
 const playerMapReady = {
@@ -241,6 +326,70 @@ test('#2 waiting: the communicator is out of reach', async ({ page }) => {
   await expect(page.getByTestId('console-view')).toHaveAttribute('data-state', 'waiting')
   await expect(page.getByTestId('console-waiting')).toContainText('Wachten op de communicator…')
   await screenshot(page, '02-controle-wachten')
+})
+
+test('#2 the log comes in, then "Deels gehaald!" with "Nog 1 keer rennen!"', async ({ page }) => {
+  const { calls, sockets } = await mockApi(page, {
+    console: [
+      { status: 200, body: consoleReceiving },
+      { status: 200, body: consolePartial },
+    ],
+  })
+  await page.addInitScript(() => window.localStorage.setItem('questgame-quest-alert-1', 'closed'))
+  await page.goto('/')
+  const view = page.getByTestId('console-view')
+  await expect(view).toHaveAttribute('data-state', 'receiving')
+  await expect(view).toHaveAttribute('data-socket-status', 'open')
+  await expect(page.getByTestId('console-waiting')).toContainText('Log komt binnen…')
+  await screenshot(page, '02-controle-log-komt-binnen')
+
+  sockets[0]!.send(JSON.stringify({ type: 'console' }))
+  await expect.poll(() => calls.console).toBeGreaterThan(1)
+  await expect(view).toHaveAttribute('data-state', 'partial')
+  await expect(page.getByTestId('energy-percent')).toHaveText('25%')
+  await expect(page.getByTestId('quest-alert')).toContainText('Deels gehaald!')
+  await expect(page.getByTestId('quest-instruction')).toContainText('Nog 1 keer rennen!')
+  await screenshot(page, '02-controle-deels-gehaald')
+  await page.getByTestId('quest-go').click()
+  await expect(view).toHaveAttribute('data-state', 'on_the_way')
+})
+
+test('#2 first contact: Wian flashes, the call breaks off, "Verder opladen" opens the next quest', async ({ page }) => {
+  const { calls } = await mockApi(page, { console: [{ status: 200, body: consoleFirstContact }] })
+  await page.goto('/')
+  const view = page.getByTestId('console-view')
+  await expect(view).toHaveAttribute('data-state', 'first_contact')
+  await expect(page.getByTestId('console-video')).toHaveAttribute('data-mode', 'call')
+  await expect(page.getByTestId('console-video-call')).toHaveText('Beeldoproep van Wian… verbinding verbroken')
+  await screenshot(page, '02-controle-eerste-contact-oproep')
+  await expect(page.getByTestId('console-continue')).toBeVisible({ timeout: 8000 })
+  await expect(page.getByTestId('message-2')).toContainText('bericht half doorgekomen')
+  await expect(page.getByTestId('guardian-wind')).toContainText('Wian')
+  await screenshot(page, '02-controle-eerste-contact')
+
+  await page.getByTestId('console-continue').click()
+  await expect(view).toHaveAttribute('data-state', 'charging')
+  expect(calls.read).toHaveLength(2)
+  await expect(page.getByTestId('quest-alert')).toContainText('Verder opladen')
+  await expect(page.getByTestId('quest-instruction')).toContainText('Blijf 10 minuten buiten.')
+})
+
+test('#2 first contact without animation (prefers-reduced-motion)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page, { console: [{ status: 200, body: consoleFirstContact }] })
+  await page.goto('/')
+  await expect(page.getByTestId('console-view')).toHaveAttribute('data-state', 'first_contact')
+  await expect(page.getByTestId('console-video')).toHaveAttribute('data-mode', 'broken')
+  await expect(page.getByTestId('console-continue')).toBeVisible()
+})
+
+test('#2 fully charged', async ({ page }) => {
+  await mockApi(page, { console: [{ status: 200, body: consoleFullyCharged }] })
+  await page.goto('/')
+  await expect(page.getByTestId('console-view')).toHaveAttribute('data-state', 'fully_charged')
+  await expect(page.getByTestId('console-fully-charged')).toContainText('Volledig opgeladen')
+  await expect(page.getByTestId('energy-percent')).toHaveText('100%')
+  await screenshot(page, '02-controle-volledig-opgeladen')
 })
 
 test('#2 without a linked communicator (admin)', async ({ page }) => {

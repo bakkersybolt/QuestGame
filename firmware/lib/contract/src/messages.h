@@ -80,6 +80,8 @@ struct Command {
     char phrase[32];         // play_phrase: one of the PHRASE_* keys
     int calibrateSeconds;    // calibrate_compass
     char alignStep[8];       // align_ring: one of the ALIGN_RING_STEP_*
+    char signalPattern[8];   // signal: SIGNAL_PATTERN_CONTACT
+    char signalColor[8];     // signal: one of the SIGNAL_COLOR_*
 };
 
 enum class ParseResult { Ok, InvalidJson, UnsupportedVersion, UnknownCommand, InvalidArgs };
@@ -120,6 +122,68 @@ ParseResult parseCompass(const char* json, size_t len, CompassMessage& out);
  * The target fields are only written with COMPASS_MODE_TARGET.
  */
 size_t buildCompass(char* buf, size_t size, const CompassMessage& message);
+
+/** True for one of the SIGNAL_COLOR_* values. */
+bool isSignalColor(const char* value);
+
+// --- The continuous log (topics log_chunk and log_chunk_ack) ----------------------------------------------
+
+/** wifiRssi in LogSignal: leave wifi_rssi out (not measured). */
+constexpr int16_t LOG_WIFI_NOT_MEASURED = 1;
+/** wifiRssi in LogSignal: wifi_rssi null (searched, home wifi not visible). */
+constexpr int16_t LOG_WIFI_NOT_VISIBLE = 0;
+
+/**
+ * The outdoor signals at second `t` of a chunk. A field with its "not measured" value (-1, NaN,
+ * LOG_WIFI_NOT_MEASURED) or outside its limits (LOG_*_MIN/MAX) is left out. Never a position (privacy).
+ */
+struct LogSignal {
+    uint8_t t;                // seconds since startMs, smaller than LogChunk.seconds
+    int8_t gpsSats;           // used satellites; -1 = not measured
+    float tempC;              // °C, sent with one decimal; NaN = not measured
+    float humidity;           // %, sent with one decimal; NaN = not measured
+    int16_t wifiRssi;         // dBm of the home wifi, or LOG_WIFI_NOT_VISIBLE / LOG_WIFI_NOT_MEASURED
+    int8_t batteryPct;        // -1 = not measured
+    int32_t targetDistanceM;  // only in compass mode target with a fix; -1 = not measured
+};
+
+/** A LogSignal at second `t` with nothing measured. */
+LogSignal emptyLogSignal(uint8_t t);
+
+/** One chunk of the log: `seconds` lines of activity and steps, and up to LOG_CHUNK_MAX_SIGNALS signals. */
+struct LogChunk {
+    char sessionId[LOG_SESSION_ID_LENGTH + 1];  // 8 lowercase hex characters
+    uint32_t seq;                               // 0..LOG_SEQ_MAX, per session
+    uint32_t bootEpoch;                         // unix seconds of the boot; 0 = no clock time (sent as null)
+    uint32_t startMs;                           // uptime of the first second
+    uint8_t seconds;                            // 1..LOG_CHUNK_MAX_SECONDS
+    char activity[LOG_CHUNK_MAX_SECONDS];       // one of ACTIVITY_CODES per second (no NUL needed)
+    uint8_t steps[LOG_CHUNK_MAX_SECONDS];       // steps per second, LOG_STEPS_MIN..MAX
+    uint8_t signalCount;                        // 0..LOG_CHUNK_MAX_SIGNALS
+    LogSignal signals[LOG_CHUNK_MAX_SIGNALS];   // increasing t
+};
+
+/** A full chunk (60 s, 6 signals with every key, extreme values) fits; checked natively in test/test_contract/. */
+constexpr size_t LOG_CHUNK_PAYLOAD_SIZE = 1536;
+
+/** True for 8 lowercase hex characters. */
+bool isSessionId(const char* value);
+
+/**
+ * A log_chunk message. 0 when the buffer is too small or the chunk breaks the contract (session id, seconds,
+ * an activity code, steps out of range, too many signals, t not increasing or after the last second, bootEpoch
+ * between 0 and LOG_BOOT_EPOCH_MIN). Optional signal values outside their limits are left out instead.
+ */
+size_t buildLogChunk(char* buf, size_t size, const LogChunk& chunk);
+
+/** A message on log_chunk_ack: the backend stored this chunk. */
+struct LogChunkAck {
+    char sessionId[LOG_SESSION_ID_LENGTH + 1];
+    uint32_t seq;
+};
+
+/** Parses a log_chunk_ack. InvalidArgs for a bad session id or seq; `out` is then all zero. */
+ParseResult parseLogChunkAck(const char* json, size_t len, LogChunkAck& out);
 
 /** True for a part that can send a diag message (DIAG_COMPONENT_*). */
 bool isDiagComponent(const char* id);

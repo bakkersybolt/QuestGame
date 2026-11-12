@@ -101,14 +101,14 @@ Op ~3000 mAh bruikbaar: **~18 uur** (eis 1–2 uur). Ongeveer gelijk aan eerst: 
 
 ## Input voor Claude Code
 - **Camera als lichtmeter (PoC):** helderheid afleiden uit de automatische belichting (sluitertijd + versterking) van de OV2640. Kort aan (bijv. ~1 s per 10 s) en niet tegelijk met een GPS-meting. Geen foto's opslaan of versturen voor de lichtmeting.
-- **Meting:** `uv_index` vervalt; `lux` wordt een helderheidswaarde uit de camera (relatief, niet geijkt). Zie `open-vragen/buiten-score-zonder-uv.md`.
+- **Meting:** `uv_index` vervalt; `lux` wordt een helderheidswaarde uit de camera (relatief, niet geijkt). Herzien op 2026-11-07: `lux` en `uv_index` vervallen allebei; licht komt later als `brightness` (zie `ontwerp/03-hardware-en-koppeling.md`).
 - **Keypad 1x4:** weerstandsladder op 1 ADC-pin; één knop tegelijk herkennen.
 - **Leds:** één SK6812-ketting van 8 leds (alleen de kop).
 - **Draairing:** de Modulino Knob (I2C 0x76) vervalt.
 
 ## Open vragen
 - `open-vragen/draairing-of-keypad-communicator.md`: afstemmen met knoppen, en hoe de speler gewekte wachters ziet zonder symboolstrook.
-- `open-vragen/buiten-score-zonder-uv.md`: buiten-score zonder UV, licht via de camera (ontwerp, contract, firmware).
+- Buiten-score zonder UV: besloten op 2026-11-07 (sprint 6), zie `ontwerp/01-doel.md`.
 - GPS-plaatsing: buiten testen met satellieten en SNR, in beide houdingen.
 - Kompas ten opzichte van de speakermagneet in de ringzone.
 - microSD aan de achterkant: welk verlengkabeltje voor de testset.

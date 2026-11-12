@@ -14,7 +14,9 @@
     "components": { "direction": "device_to_backend", "qos": 1, "retain": true, "description": "Status per onderdeel (sensoren, led-ring, speaker, …), bij elke verbinding en bij elke verandering" },
     "diag": { "direction": "device_to_backend", "qos": 0, "retain": false, "description": "Diagnose van één onderdeel tijdens `diag`, elke seconde; niet opgeslagen (alleen in het berichtenlogboek)" },
     "mode": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "De toestand voor de kop en de stem (een van modes); de backend publiceert hem retained bij elke wijziging en bij het opstarten, dus het apparaat krijgt hem na elke (her)verbinding" },
-    "compass": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "Wat de led-ring als kompasnaald toont (een van compass_modes), met het doel bij target; de backend publiceert hem retained bij elke wijziging en bij het opstarten. Het apparaat bewaart het laatste bericht in NVS, zodat de ring zonder wifi blijft werken" }
+    "compass": { "direction": "backend_to_device", "qos": 1, "retain": true, "description": "Wat de led-ring als kompasnaald toont (een van compass_modes), met het doel bij target; de backend publiceert hem retained bij elke wijziging en bij het opstarten. Het apparaat bewaart het laatste bericht in NVS, zodat de ring zonder wifi blijft werken" },
+    "log_chunk": { "direction": "device_to_backend", "qos": 1, "retain": false, "description": "Eén stuk van het continue log (hooguit log_chunk.max_seconds seconden), pas na NTP; hooguit log_chunk.window stukken onbevestigd vooruit, opnieuw na log_chunk.resend_after_s zonder bevestiging" },
+    "log_chunk_ack": { "direction": "backend_to_device", "qos": 1, "retain": false, "description": "Bevestiging van één opgeslagen (of al bekend) logstuk; pas dan wist de communicator het stuk. Een ongeldig stuk krijgt geen bevestiging" }
   },
   "messages": {
     "telemetry": { "v": "int", "uptime_ms": "int", "data": "object met metingen (getallen, tekst of booleans); de sleutels van de onderdelen staan in measurements" },
@@ -33,7 +35,18 @@
       "lon_e6": "int, alleen bij target: lengtegraad van het doel in micrograden (-180000000 tot 180000000)",
       "radius_m": "int, alleen bij target: aankomststraal in meters (5 tot 30)"
     },
-    "components": { "v": "int", "components": "object: per onderdeel (sleutel uit component_ids) {\"state\": een van component_states, \"detail\": string, optioneel: toelichting, bij missing of error de oorzaak}" }
+    "components": { "v": "int", "components": "object: per onderdeel (sleutel uit component_ids) {\"state\": een van component_states, \"detail\": string, optioneel: toelichting, bij missing of error de oorzaak}" },
+    "log_chunk": {
+      "v": "int",
+      "session_id": "string: 8 kleine hextekens, bij elke opstart willekeurig nieuw (log_chunk.session_id_pattern)",
+      "seq": "int: volgnummer binnen de sessie, vanaf 0 (tot log_chunk.seq_max)",
+      "boot_epoch": "int of null: unix-seconden van de opstart (nu − uptime), na NTP; null = een sessie die nooit kloktijd had (log_chunk.boot_epoch)",
+      "start_ms": "int: uptime in ms van de eerste seconde van het stuk (0 tot log_chunk.start_ms_max)",
+      "activity": "string: precies één teken per seconde uit activity_codes, 1 tot log_chunk.max_seconds tekens",
+      "steps": "lijst met int: stappen per seconde, even lang als activity (grenzen in log_keys.steps)",
+      "signals": "lijst met objecten, hooguit log_chunk.max_signals, één per log_chunk.signal_interval_s seconden, oplopend op t: {\"t\": int, seconden sinds start_ms, kleiner dan de lengte van activity, plus de optionele sleutels uit log_keys behalve steps}; nooit een positie (privacy)"
+    },
+    "log_chunk_ack": { "v": "int", "session_id": "string (van het stuk)", "seq": "int (van het stuk)" }
   },
   "states": ["online", "offline"],
   "log_levels": ["debug", "info", "warn", "error"],
@@ -49,6 +62,32 @@
     "target": "gouden led(s) in de richting van het doel; zonder GPS-fix een zwak rondlopend goud licht; binnen radius_m pulseert de hele ring groen"
   },
   "compass_radius_m": { "min": 5, "max": 30 },
+  "log_chunk": {
+    "max_seconds": 60,
+    "window": 4,
+    "resend_after_s": 30,
+    "signal_interval_s": 10,
+    "max_signals": 6,
+    "session_id_pattern": "^[0-9a-f]{8}$",
+    "seq_max": 2147483647,
+    "boot_epoch": { "min": 1700000000, "max": 2147483647 },
+    "start_ms_max": 4294967295
+  },
+  "activity_codes": {
+    "s": "still: stil",
+    "w": "walk: lopen",
+    "r": "run: rennen",
+    "-": "onbekend: geen meting in die seconde"
+  },
+  "log_keys": {
+    "steps": { "type": "int", "min": 0, "max": 15, "description": "stappen in die seconde; alleen in steps, niet in signals" },
+    "gps_sats": { "type": "int", "min": 0, "max": 50, "description": "gebruikte satellieten; ontbreekt zonder GPS (nooit de positie: privacy)" },
+    "temp_c": { "type": "float", "min": -40, "max": 85, "description": "°C, één decimaal, climate (SHT41)" },
+    "humidity": { "type": "float", "min": 0, "max": 100, "description": "% relatieve vochtigheid, één decimaal, climate" },
+    "wifi_rssi": { "type": "int", "min": -127, "max": -1, "nullable": true, "description": "sterkte van de thuis-wifi in dBm; null = gezocht maar niet zichtbaar; ontbreekt = niet gemeten" },
+    "battery_pct": { "type": "int", "min": 0, "max": 100, "description": "%, battery" },
+    "target_distance_m": { "type": "int", "min": 0, "max": 100000, "description": "afstand in hele meters tot het doel; alleen in kompasstand target met een GPS-fix (de positie zelf gaat nooit mee)" }
+  },
   "component_ids": ["imu", "compass", "climate", "gps", "battery", "camera", "storage", "microphone", "speaker", "led_ring", "keypad", "button"],
   "component_states": {
     "ok": "gevonden en werkt",
@@ -134,7 +173,14 @@
     "align_ring": {
       "description": "Lijnt de led-ring uit op het kompas, in stappen: start laat led 0 branden (hooguit 120 s, daarna vanzelf geannuleerd); houd de communicator rechtop met led 0 naar het noorden en stuur confirm (as van de koker = omhoog, led 0 = noorden, bewaard in NVS); cancel stopt zonder iets te bewaren. confirm of cancel zonder start geeft invalid_args, geen kompas sensor_unavailable. detail van compass: niet gekalibreerd / gekalibreerd, niet uitgelijnd / gekalibreerd en uitgelijnd / uitgelijnd, niet gekalibreerd",
       "args": { "step": { "type": "string", "enum": ["start", "confirm", "cancel"] } }
+    },
+    "signal": {
+      "description": "Eenmalig lichtpatroon in de kop: contact flitst 4× in de kleur van een wachter (200 ms aan, 200 ms uit) en gaat daarna terug naar wat er was. Voorrang op de ring: tests > kalibratie > uitlijnen > signal > unlinked > kompas > kop. Ack direct; onbekend patroon of onbekende kleur geeft invalid_args",
+      "args": {
+        "pattern": { "type": "string", "enum": ["contact"] },
+        "color": { "type": "string", "enum": ["fire", "wind", "ice", "water"] }
+      }
     }
   },
-  "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable", "not_found"]
+  "errors": ["unknown_command", "invalid_args", "unsupported_version", "busy", "sensor_unavailable", "not_found", "storage_full"]
 }

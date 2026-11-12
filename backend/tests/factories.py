@@ -1,5 +1,6 @@
 """Shared test scenarios: a play area, places, sample answers of Overpass and Nominatim, and (sprint 5) the
-player, communicators and an onboarded player, and (sprint 5b) a linked player with a place and a test quest.
+player, communicators and an onboarded player, (sprint 5b) a linked player with a place and a test quest, and
+(sprint 6) the sample log (tests/fixtures/log_chunks/), log sessions and outings.
 
 Import from here, never from another test file. The samples keep the tests offline: Nominatim and Overpass are
 always mocked (e.g. with `httpx.MockTransport`).
@@ -8,7 +9,7 @@ always mocked (e.g. with `httpx.MockTransport`).
 import copy
 import json
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -18,8 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.device import Device, DeviceMode
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
+from app.models.log import LogSession
 from app.models.message import Message, MessageKind
 from app.models.meter import WORKING_AT_START, Meter, MeterKey, MeterState
+from app.models.outing import Outing, OutingResult, OutingStatus
 from app.models.play_area import Place, PlayArea
 from app.models.player import START_COMM_ENERGY, Player
 from app.models.quest import Quest, QuestSource, QuestStatus
@@ -424,3 +427,115 @@ async def make_go_to_place_quest(
     await db.commit()
     await db.refresh(quest)
     return quest
+
+
+# --- The continuous log and outings (sprint 6) ------------------------------------------------------------
+
+# The sample log: <scenario>.json (log_chunk payloads) and expected.json, written by make_fixtures.py there
+LOG_CHUNK_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "log_chunks"
+
+
+@cache
+def _read_log_fixture(name: str) -> str:
+    return (LOG_CHUNK_FIXTURES / name).read_text(encoding="utf-8")
+
+
+def load_log_chunks(scenario: str) -> list[dict[str, Any]]:
+    """A fresh copy of the chunks of a scenario: afternoon, partial, one_run, go_to_place or no_time."""
+    return json.loads(_read_log_fixture(f"{scenario}.json"))
+
+
+def load_expected_outings() -> dict[str, Any]:
+    """A fresh copy of expected.json: per scenario the outings the backend must derive (see its `_rules`)."""
+    return json.loads(_read_log_fixture("expected.json"))
+
+
+def log_chunk_payload(**overrides: Any) -> bytes:
+    """A `log_chunk` message: the first chunk of the afternoon (10 indoor minutes follow), ready for
+    `handle_device_message(..., topic("<id>", KIND_LOG_CHUNK), payload)`. Override any field
+    (`seq=3`, `boot_epoch=None`); leave one out with `UNSET`."""
+    fields = {**load_log_chunks("afternoon")[0], **overrides}
+    return json.dumps({k: v for k, v in fields.items() if v is not UNSET}).encode()
+
+
+async def make_log_session(
+    db: AsyncSession, device: Device, session_id: str = "3f9a1c2e", **overrides: Any
+) -> LogSession:
+    """A log session of `device` as the afternoon fixture starts it (boot 2026-11-07 13:59:56 UTC, first
+    line at 14:00:00); `boot_epoch=None, started_at=None, last_line_at=None` for one without clock time."""
+    expected = load_expected_outings()["afternoon"]
+    started_at = datetime(2026, 11, 7, 14, 0, tzinfo=UTC)
+    fields: dict[str, Any] = {
+        "boot_epoch": expected["boot_epoch"],
+        "started_at": started_at,
+        "last_line_at": started_at + timedelta(seconds=expected["seconds"] - 1),
+        **overrides,
+    }
+    session = LogSession(device_pk=device.id, session_id=session_id, **fields)
+    db.add(session)
+    await db.commit()
+    await db.refresh(session)
+    return session
+
+
+async def make_outing(
+    db: AsyncSession,
+    device: Device,
+    *,
+    quest: Quest | None = None,
+    log_session: LogSession | None = None,
+    status: OutingStatus = OutingStatus.EVALUATED,
+    result: dict[str, Any] | None | Any = UNSET,
+    **overrides: Any,
+) -> Outing:
+    """An outing of `device` like the afternoon fixture (14:10-14:22 UTC). With status `evaluated` it gets
+    the result of the afternoon (3 runs of 22 s, run_intervals 3/3, +30) unless `result` is given: a dict
+    overrides fields of that result, `result=None` leaves it out. `receiving` has no `ended_at` and no
+    result by default."""
+    expected = load_expected_outings()["afternoon"]["outings"][0]
+    receiving = status == OutingStatus.RECEIVING
+    fields: dict[str, Any] = {
+        "started_at": datetime.fromisoformat(expected["started_at"]),
+        "ended_at": None if receiving else datetime.fromisoformat(expected["ended_at"]),
+        **overrides,
+    }
+    outing = Outing(
+        device_pk=device.id,
+        quest_id=quest.id if quest is not None else None,
+        log_session_id=log_session.id if log_session is not None else None,
+        status=status,
+        **fields,
+    )
+    db.add(outing)
+    await db.flush()
+    if result is UNSET:
+        result = {} if status == OutingStatus.EVALUATED else None
+    if result is not None:
+        with_quest = quest is not None
+        db.add(
+            OutingResult(
+                outing_id=outing.id,
+                **{
+                    "outdoor_seconds": expected["outdoor_seconds"],
+                    "steps": expected["steps"],
+                    "runs": expected["runs"],
+                    "passed": expected["passed"] if with_quest else None,
+                    "energy_gained": expected["energy_gained"] if with_quest else 0,
+                    "fraction": expected["fraction"] if with_quest else None,
+                    "details": (
+                        [{"requirement": "runs", "asked": 3, "measured": expected["valid_runs"], "met": True}]
+                        if with_quest
+                        else []
+                    ),
+                    "timeline": [
+                        {"minute": m, "activity": {"s": 5, "w": 55, "r": 0}, "outdoor_score": 1.0}
+                        for m in range(expected["outdoor_minutes"])
+                    ],
+                    "weather_used": True,
+                    **result,
+                },
+            )
+        )
+    await db.commit()
+    await db.refresh(outing)
+    return outing

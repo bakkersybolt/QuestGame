@@ -26,5 +26,7 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe een kind de communicator verbindt en het controlescherm en de spelerkaart werken (koppelen, `mode`, reset) | [onderdelen/onboarding.md](onderdelen/onboarding.md) |
 | Hoe de communicator spreekt (vaste zinnen, WAV, LittleFS) | [onderdelen/stem.md](onderdelen/stem.md) |
 | Hoe het kompas op de led-ring werkt (stand, doel van de quest, testopdracht) | [onderdelen/kompas.md](onderdelen/kompas.md) |
+| Hoe de communicator zijn logboek in stukken stuurt en de backend ze bevestigt | [onderdelen/logboek.md](onderdelen/logboek.md) |
+| Hoe de backend rondjes buiten knipt, de buiten-score berekent en een rondje beoordeelt | [onderdelen/rondjes.md](onderdelen/rondjes.md) |
 
 Nieuwe onderdelen (inloggen, een koppeling, een rekenregel) krijgen een eigen bestand in `onderdelen/` volgens het sjabloon van de skill `documentatie`.

@@ -17,6 +17,15 @@ void begin();
 void maintain();
 /** Adds the last values (NaN when unknown) to `out`; returns the number added (at most `max`). */
 size_t measurements(contract::Measurement* out, size_t max);
+/**
+ * Reads the cumulative step counter of the IMU now (one short I2C read, for the log once per second); false
+ * without a working IMU. The counter is 16 bits and wraps (activity::stepsBetween).
+ */
+bool readStepCounter(uint16_t& total);
+/** The last readings (every 2 s); NaN when unknown. */
+float temperatureC();
+float humidityPct();
+float batteryPercent();
 /** Used satellites of the last reading; 0 while searching or when the GPS does not work. */
 int gpsSatellites();
 bool gpsWorking();

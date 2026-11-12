@@ -40,6 +40,9 @@ class QuestRead(BaseModel):
 
     id: int
     source: QuestSource
+    parent_quest_id: int | None = Field(
+        description="Bij een vervolgopdracht: de opdracht die deels gehaald was"
+    )
     quest_type: str = Field(description="Sleutel uit de questcatalogus, bijv. run_intervals")
     params: dict[str, Any]
     instruction: str
@@ -75,6 +78,25 @@ class ConsoleDevice(BaseModel):
     mode: DeviceMode
 
 
+class ConsoleSync(BaseModel):
+    """Whether the log of the communicator is coming in (#2 "Log komt binnen")."""
+
+    receiving: bool = Field(description="true zolang er een rondje binnenkomt (status receiving)")
+    chunks_pending: int = Field(
+        ge=0, description="Ontvangen stukken van rondjes die nog binnenkomen; 0 als er niets binnenkomt"
+    )
+    last_chunk_at: UtcDatetime | None = Field(
+        description="Wanneer het laatste logstuk binnenkwam; null als er nooit een kwam"
+    )
+
+
+class ConsoleSeries(BaseModel):
+    """Where the player is in the series after the first contact (ONBOARDING_SERIES)."""
+
+    step: int = Field(ge=1, description="De stap van de open opdracht, vanaf 1")
+    total: int = Field(ge=1)
+
+
 class ConsoleRead(BaseModel):
     player: PlayerRead
     rank: str = Field(description="Vaste tekst, bijv. 'Nieuwe wachter'")
@@ -83,3 +105,6 @@ class ConsoleRead(BaseModel):
     quest: QuestRead | None = Field(description="De open opdracht; null als er geen openstaat")
     messages: list[PlayerMessageRead] = Field(description="De laatste 20, nieuwste eerst")
     device: ConsoleDevice
+    sync: ConsoleSync
+    series: ConsoleSeries | None = Field(description="null buiten de reeks na het eerste contact")
+    fully_charged: bool = Field(description="true na de reeks: energie 100 en geen nieuwe opdracht")

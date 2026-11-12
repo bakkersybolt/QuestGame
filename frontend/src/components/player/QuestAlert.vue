@@ -21,6 +21,8 @@ const props = defineProps<{
   /** The message of the communicator that goes with the quest; without it a standard text. */
   text: string | null
   lowEnergy: boolean
+  /** Another title than "Energie laag!"/"Nieuwe opdracht", e.g. "Deels gehaald!" or "Verder opladen". */
+  title?: string | null
 }>()
 
 const emit = defineEmits<{ go: [] }>()
@@ -44,7 +46,7 @@ const LOOKS: Record<string, QuestLook> = {
 }
 
 const look = computed<QuestLook>(() => LOOKS[props.quest.quest_type] ?? RUN)
-const title = computed(() => (props.lowEnergy ? 'Energie laag!' : 'Nieuwe opdracht'))
+const title = computed(() => props.title ?? (props.lowEnergy ? 'Energie laag!' : 'Nieuwe opdracht'))
 </script>
 
 <template>
@@ -70,7 +72,7 @@ const title = computed(() => (props.lowEnergy ? 'Energie laag!' : 'Nieuwe opdrac
           </p>
         </div>
         <AlertDialogAction
-          class="font-heading border-accent h-24 border-2 text-3xl font-black tracking-wide shadow-md"
+          class="font-heading border-accent h-auto min-h-24 border-2 py-3 text-2xl font-black tracking-wide whitespace-normal shadow-md sm:text-3xl"
           data-testid="quest-go"
           @click="emit('go')"
         >

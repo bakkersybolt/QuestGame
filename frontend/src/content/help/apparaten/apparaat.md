@@ -1,10 +1,10 @@
 ---
 title: Een apparaat
 category: apparaten
-keywords: [apparaat, metingen, logs, commando, verwijderen, wachtwoord, ip-adres, opstartreden, offline, kompas]
+keywords: [apparaat, metingen, logs, commando, verwijderen, wachtwoord, ip-adres, opstartreden, offline, rondjes]
 roles: []
 status: published
-updated: sprint-5b-kompas
+updated: sprint-6-buiten-energie
 ---
 
 ## Wat is het
@@ -24,4 +24,5 @@ Dit scherm toont één apparaat in drie tabs. **Overzicht**: wat de controller n
 - **Nieuw wachtwoord** vraagt eerst of je het zeker weet. Kies je **Nieuw wachtwoord maken**, dan werkt het oude meteen niet meer en is het apparaat **Offline** tot je het opnieuw instelt via USB.
 - Staat bij **Opstartreden** **Onbekend** nadat het apparaat op de computer was aangesloten, dan is dat normaal.
 - **Verwijderen** wist het apparaat met al zijn metingen. Dat kun je niet ongedaan maken.
+- Met **Rondjes van dit apparaat** bovenaan zie je de rondjes buiten van deze communicator: zie [Rondjes](../beheer/rondjes.md).
 - Zie ook: [Onderdelen van de controller](onderdelen.md), [Live meekijken en bijwerken](live-en-bijwerken.md), [Berichten bekijken (Debug)](debug.md), [Kompas](kompas.md)

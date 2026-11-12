@@ -113,6 +113,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { help: 'apparaten/apparaat' },
   },
   {
+    path: '/rondjes',
+    name: 'outings',
+    component: () => import('@/views/outings/OutingsView.vue'),
+    meta: { help: 'beheer/rondjes', nav: 'Rondjes', navGroup: 'admin' },
+  },
+  {
+    path: '/rondjes/:id',
+    name: 'outing',
+    component: () => import('@/views/outings/OutingView.vue'),
+    meta: { help: 'beheer/rondje' },
+  },
+  {
     path: '/instellingen',
     name: 'settings',
     component: () => import('@/views/SettingsView.vue'),

@@ -14,7 +14,7 @@ De onderdelen zijn gekozen; de bron met aansluitingen, stroom, maten en prijzen 
 | :--- | :--- | :--- | :--- |
 | Microcontroller | DFRobot FireBeetle 2 ESP32-S3-U, N16R8 (16 MB flash, 8 MB PSRAM); bord `dfrobot_firebeetle2_esp32s3` in `firmware/platformio.ini` | | Genoeg geheugen om te bufferen en voor OTA met rollback; camera via FPC |
 | Beweging + kompas | Adafruit LSM6DS3TR-C + LIS3MDL, met stappenteller | I2C | Rennen, lopen en stilstaan herkennen |
-| Licht | De camera (OV2640) als lichtmeter | DVP + SCCB | Buiten-score |
+| Licht | De camera (OV2640) als lichtmeter | DVP + SCCB | Later een extra term in de buiten-score (`brightness`, todo `camera-driver`); sinds sprint 6 telt licht niet mee |
 | GPS | DFRobot Gravity GNSS L76K | I2C | Aantal satellieten voor de buiten-score; later ook de grens en "ren van A naar B" |
 | Temperatuur/vocht | Adafruit SHT41 | I2C | Buiten-score, vergeleken met het echte weer |
 | Batterijmeter | Adafruit MAX17048 | I2C | `battery_pct` |
@@ -39,7 +39,7 @@ De onderdelen zijn gekozen; de bron met aansluitingen, stroom, maten en prijzen 
 
 1. Zolang de communicator aanstaat, schrijft hij het log naar zijn flashgeheugen: binnen en buiten, met of zonder wifi. Er is geen start- of stopmoment.
 2. Heeft hij wifi, dan stuurt hij het nieuwe deel van het log in genummerde stukken naar de backend. De backend bevestigt elk stuk, en pas daarna wist de communicator het. Valt de verbinding halverwege weg, dan gaat de volgende keer verder waar het gebleven was.
-3. De backend knipt uit het log de **buiten-periodes** (met de buiten-score uit GPS-satellieten, temperatuur en vocht tegenover het weer, het wifi-signaal van thuis en licht) en telt daarin de **renstukken en stappen**.
+3. De backend knipt uit het log de **buiten-periodes** (rondjes; met de buiten-score uit GPS-satellieten, het wifi-signaal van thuis, en temperatuur en vocht tegenover het weer van Open-Meteo) en telt daarin de **renstukken en stappen**. Hoe de score en het knippen werken: `docs/onderdelen/rondjes.md`.
 4. De backend beoordeelt daarmee de open opdracht en verhoogt de communicatie-energie (zie `02-gebruikers-en-stromen.md`, stroom C).
 
 De communicator kent de opdracht niet: die bestaat alleen in de backend. Het commando `start_quest` uit het eerdere ontwerp vervalt daarmee.
@@ -77,32 +77,49 @@ De led-ring werkt als kompasnaald. De backend publiceert de stand **retained** o
 - **Ring uitlijnen (fase 3b):** commando `align_ring` met `step` `start` (alleen led 0 brandt, hooguit 120 s, daarna vanzelf geannuleerd), `confirm` (vastleggen) of `cancel`. `confirm`/`cancel` zonder `start` → `invalid_args`; geen kompas, versnellingsmeter of verse metingen → `sensor_unavailable`. Het onderdeel `compass` meldt "niet gekalibreerd", "gekalibreerd, niet uitgelijnd", "gekalibreerd en uitgelijnd" of "uitgelijnd, niet gekalibreerd". Eerst kalibreren, dan uitlijnen.
 - **Rekenwijze na uitlijnen:** bij `confirm` houdt de beheerder de koker rechtop met led 0 naar het (geografische) noorden. De firmware middelt de laatste ~1 s versnelling en gekalibreerd magneetveld en bewaart in NVS (`ring_align`) twee eenheidsvectoren in de assen van het bordje: *omhoog* (de as van de koker, tegen de zwaartekracht in) en *led 0* (het geografische noorden, loodrecht op omhoog). Daarna is de koers de richting van led 0: in het vlak van de ring (loodrecht op de opgeslagen as) is "naar het noorden" de richting zonder oostcomponent (as × oost, met oost = magneetveld × de huidige zwaartekracht-omhoog, dus met kantelcorrectie); de hoek van led 0 naar die richting, met de klok mee gezien vanaf de kop, is de koers. De naald (noorden en peiling naar het doel) gebruikt die hoek met led 0 als nulpunt en `RING_CLOCKWISE`. Staat de koker meer dan 50° uit de opgeslagen as, dan is er geen betrouwbare richting (zwak rondlopend licht). Zonder uitlijning geldt het oude gedrag: koers van +x van een plat bordje en `RING_LED0_DEG`. Zo maakt het niet uit hoe het bordje in de koker zit. `heading_deg` is na uitlijnen de richting van led 0.
 - **Assen en stabiliteit (fase 3c, firmware 0.6.2):** versnelling, gyroscoop en kompas worden op ~40 Hz gelezen (LIS3MDL 80 Hz, LSM6DS3TR-C 104 Hz, gyro ±500 °/s). De zwaartekracht wordt afgevlakt (tau 0,3 s, met de gyro meegedraaid, minder gewicht bij |a| ver van 1 g). De koers gaat door een complementair filter: de gyro (draaisnelheid om "omhoog") voorspelt, het kompas corrigeert met tau 1 s (hooguit 45°/s); de nulpuntfout van de gyro wordt geleerd als het apparaat stilligt. Valt de kompaskoers weg (bijv. > 50° gekanteld), dan blijft de laatste koers 1 s staan. Zonder gyro: het oude gedrag. De assen van de LIS3MDL t.o.v. de versnellingsmeter staan als volledige omzetting in `MAG_AXES` (`pins.h`, bronas en teken per as, standaard gelijk), toegepast na de kalibratie; gemeten met `tools/compass_axes.py` op de live-diagnose `mag_x/y/z_ut`, `acc_x/y/z`, `tilt_deg` (alleen live). Na een nieuwe `MAG_AXES` opnieuw uitlijnen. Na een kalibratie (gelukt of verworpen) en na uitlijnen publiceert de firmware `components` opnieuw; de kaart Kompas toont de stand en de uitkomst.
-- **Voorrang op de ring:** ringtest/satelliettest > kalibratie > uitlijnen > `unlinked` (rood knipperen) > kompas > kop.
+- **Voorrang op de ring:** ringtest/satelliettest > kalibratie > uitlijnen > `signal` (sprint 6) > `unlinked` (rood knipperen) > kompas > kop. Een `signal` tijdens kalibreren of uitlijnen wordt niet later getoond.
 
 ### Wat er in het log komt
 
-| Meting | Sleutel (voorlopig) | Eenheid | Hoe vaak |
-| :--- | :--- | :--- | :--- |
-| Activiteit (beslist op de controller) | `activity` | `still` / `walk` / `run` | 1× per seconde (IMU gemeten op 50 Hz) |
-| Stappen | `steps` | aantal sinds de vorige regel (stappenteller van de IMU) | 1× per seconde |
-| Licht / UV | `lux`, `uv_index` | lux, index | elke 10 s |
-| GPS-satellieten | `gps_sats` | aantal | elke 10 s |
-| Koers (gekalibreerd, met kantelcorrectie, gefilterd met de gyroscoop) | `heading_deg` | 0–360° t.o.v. het geografische noorden | in de telemetrie en de live-stream |
-| Diagnose kompas | `mag_x_ut`, `mag_y_ut`, `mag_z_ut`, `acc_x`, `acc_y`, `acc_z`, `tilt_deg` | µT (eigen assen LIS3MDL), m/s², ° | alleen in de live-stream |
-| Afstand en peiling naar het doel | `target_distance_m`, `target_bearing_deg` | m, 0–360° | alleen in stand `target` met een GPS-fix; telemetrie en live-stream |
-| Temperatuur | `temp_c` | °C | elke 10 s |
-| Vochtigheid | `humidity` | % | elke 10 s |
-| Wifi-signaal thuis | `wifi_rssi` | dBm (leeg als het netwerk niet zichtbaar is) | elke 10 s |
-| Batterij | `battery_pct` | % | elke 60 s, en ook in de gewone telemetrie |
+Het log bestaat uit **stukken van één minuut** (sprint 6). Een stuk gaat als JSON op het topic `log_chunk` (QoS 1, niet retained, ~1 KB):
 
-Elke regel heeft een tijdstempel. De controller haalt de tijd thuis op via NTP; buiten loopt zijn eigen klok door.
+`{"v":1,"session_id":"3f9a1c2e","seq":12,"boot_epoch":1762500000,"start_ms":720000,"activity":"sswwrrr…","steps":[0,1,3,…],"signals":[{"t":0,"gps_sats":7,"temp_c":12.3,"humidity":81.2,"wifi_rssi":-71,"battery_pct":88,"target_distance_m":42},…]}`
+
+| Veld | Betekenis | Grenzen (contract) |
+| :--- | :--- | :--- |
+| `session_id` | Nieuw bij elke opstart (8 hextekens, willekeurig) | `^[0-9a-f]{8}$` |
+| `seq` | Volgnummer van het stuk binnen de sessie | ≥ 0 |
+| `boot_epoch` | Unix-seconden van de opstart (nu − uptime); `null` als de communicator sinds de opstart nooit NTP had | 1700000000…2147483647 of `null` (sleutel verplicht) |
+| `start_ms` | Uptime van de eerste seconde van het stuk | uint32 |
+| `activity` | Eén teken per seconde: `s` stil, `w` lopen, `r` rennen, `-` onbekend | `^[swr-]{1,60}$` |
+| `steps` | Stappen per seconde, even lang als `activity` | 0…15 |
+| `signals` | Elke 10 s één object; `t` = seconden sinds `start_ms` | hooguit 6, `t` oplopend |
+
+Sleutels in `signals` (elk optioneel): `gps_sats` (0…50), `temp_c` (−40…85), `humidity` (0…100), `wifi_rssi` (−127…−1, `null` = gezocht maar niet zichtbaar, ontbreekt = niet gemeten), `battery_pct` (0…100) en `target_distance_m` (0…100000, alleen in kompasstand `target` met een fix). Er gaat nooit een GPS-positie mee. `lux` en `uv_index` zijn vervallen. Echte tijd van seconde *i*: `boot_epoch + start_ms/1000 + i`.
+
+- **Activiteit (voorlopig):** de firmware rekent per seconde het stappentempo over een venster van 3 s: ≥ 2,5 stappen/s is `r`, ≥ 0,8 is `w`, anders `s` (`firmware/lib/activity`). Sprint 7 vervangt dit door de herkenning die met `record_raw` is afgesteld; het logformaat blijft gelijk.
+- **Een stuk is korter dan 60 s** bij batterij onder 10 % of een gat van meer dan 2 s in het loggen.
+- **Koers en diagnose** (`heading_deg`, `mag_*`, `acc_*`, `tilt_deg`, `target_bearing_deg`) zitten niet in het log, alleen in de telemetrie en de live-stream.
+
+### Versturen en bevestigen
+
+- De communicator verstuurt pas na NTP. Hij stuurt hooguit 4 stukken onbevestigd vooruit (`LOG_CHUNK_WINDOW`) en stuurt een stuk na 30 s zonder bevestiging opnieuw.
+- De backend bevestigt elk opgeslagen (of al bekend) stuk op `log_chunk_ack` (`{"v":1,"session_id":"…","seq":12}`, QoS 1). Pas daarna wist de communicator het stuk.
+- Dubbel = zelfde apparaat, `session_id` en `seq`: niet opnieuw opslaan, wel opnieuw bevestigen. Een ongeldig stuk krijgt geen bevestiging (waarschuwing in de backendlog).
+- Stukken met `boot_epoch: null` worden opgeslagen en bevestigd, maar tellen niet mee voor rondjes.
+
+### Opslag op de communicator
+
+- **LittleFS**, op dezelfde partitie als de stem (geen nieuwe flash-indeling). De stukken staan als records van 220 B met CRC16 in bestanden van hooguit 60 stukken (`/log/<sessie>_<n>.bin`), plus een index met het hoogste bevestigde `seq` (`/log/index.bin`). Ongeveer 16 KB per uur: er past ruim meer dan de geëiste 8 uur.
+- **Vol** (minder dan 64 KB vrij of 24 wachtende sessies): hij stopt met loggen, knippert oranje en meldt `storage_full` op het onderdeel `storage` en als logregel. Hij overschrijft niets.
+- **Let op:** `pio run -t uploadfs` (de stem) wist ook het log. Eerst thuis laten synchroniseren (`watch_device.py` toont "alles bevestigd").
 
 ### Commando's
 
 | Commando | Argumenten (grenzen) | Wat het apparaat doet | Bevestiging |
 | :--- | :--- | :--- | :--- |
 | `play_phrase` | `phrase`: een sleutel uit de lijst zinnen in het contract (bijv. `not_connected_log_in`, `connected_low_energy`) | Speelt de zin af | ack direct; `invalid_args` voor een onbekende sleutel, `not_found` als het bestand ontbreekt |
-| `signal` | `pattern`: `contact` (later meer); `color`: een wachterkleur | Eenmalig lichtpatroon in de kop, bijv. een paar keer lavendel flitsen bij het eerste contact | ack direct |
+| `signal` | `pattern`: `contact` (enige waarde); `color`: `fire`, `wind`, `ice` of `water` | De kop flitst 4× in die kleur (200 ms aan, 200 ms uit) en gaat terug naar wat er was; bij het eerste contact in de kleur van het maatje. Een offline communicator krijgt hem niet | ack direct; `invalid_args` voor een onbekend patroon of onbekende kleur |
 | `record_raw` | `seconds`: 10–60, standaard 30 | Kalibratiemodus: neemt ruwe IMU-data op en stuurt die direct door, om de drempels voor rennen af te stellen | ack direct, data na afloop |
 
 Voor beheer en ontwikkeling (sprint 4):
@@ -122,19 +139,21 @@ Voor beheer en ontwikkeling (sprint 4):
 | `status`, `info` | apparaat → backend (retained) | Online/offline; firmware, bord, IP en de reden van de laatste opstart (`reset_reason`, ook `ota_rollback`) |
 | `log`, `ack` | apparaat → backend | Logregels en bevestigingen van commando's |
 | `cmd` | backend → apparaat | Commando's |
+| `log_chunk` | apparaat → backend (QoS 1) | Een stuk van het continue log (sprint 6) |
+| `log_chunk_ack` | backend → apparaat (QoS 1) | De bevestiging van een opgeslagen stuk |
 | `mode` | backend → apparaat (retained) | De toestand van de communicator (`unlinked`, `low_energy`, `connected`) |
 | `compass` | backend → apparaat (retained) | De stand van het kompas (`off`, `north`, `target` met doel en straal) |
 
 ### Wat het apparaat zelf beslist
 
-- **Op de controller:** de activiteit per seconde (stil, lopen of rennen) uit de IMU-data, met drempels die met `record_raw` zijn afgesteld. Ruwe IMU-data wordt buiten niet bewaard: twee uur aan ruwe meetwaarden past niet goed in het geheugen en is traag om te versturen.
-- **In de backend:** of de speler binnen of buiten was (de buiten-score uit licht, satellieten, temperatuur en vocht vergeleken met het weer, en het wifi-signaal), de renstukken en of de quest is gehaald. Zo kan de formule veranderen zonder opnieuw te flashen.
+- **Op de controller:** de activiteit per seconde (stil, lopen of rennen); nu met de voorlopige regel op het stappentempo, vanaf sprint 7 met drempels die met `record_raw` zijn afgesteld. Ruwe IMU-data wordt buiten niet bewaard: twee uur aan ruwe meetwaarden past niet goed in het geheugen en is traag om te versturen.
+- **In de backend:** of de speler binnen of buiten was (de buiten-score uit satellieten, het wifi-signaal, en temperatuur en vocht vergeleken met het weer), de renstukken en of de quest is gehaald. Zo kan de formule veranderen zonder opnieuw te flashen.
 
 ## Zonder verbinding
 
 - De controller logt stand-alone naar zijn flashgeheugen, zonder verbinding met de backend.
-- **Geheugen vol** (na ongeveer 8 uur log die nog niet is gesynchroniseerd; thuis wordt het log steeds verstuurd en gewist): hij stopt met opslaan en knippert de led oranje. Hij overschrijft niets.
-- **Batterij onder 10%:** hij sluit het log netjes af, zodat er niets verloren gaat.
+- **Geheugen vol** (eis: minstens 8 uur niet-gesynchroniseerd log; zie "Opslag op de communicator"): hij stopt met opslaan, knippert oranje en meldt `storage_full`. Hij overschrijft niets.
+- **Batterij onder 10%:** hij sluit het lopende stuk af en schrijft het weg; hij logt door tot 5% en stopt dan met loggen (geen deep sleep in de PoC).
 - Er zijn geen actuatoren die iets gevaarlijks kunnen doen (alleen de led). Een veilige stand is niet nodig.
 
 ## Updates
@@ -146,8 +165,8 @@ Voor beheer en ontwikkeling (sprint 4):
 
 ## Fouten en veiligheid
 
-- **Een stuk log komt dubbel binnen:** de backend herkent het aan rondje-id plus volgnummer en slaat het één keer op.
-- **`play_phrase` of `signal` komt dubbel binnen:** de communicator herkent het commando-id en voert het niet nog eens uit.
+- **Een stuk log komt dubbel binnen:** de backend herkent het aan apparaat, `session_id` en `seq`, slaat het één keer op en bevestigt het opnieuw.
+- **Een commando komt dubbel binnen:** de communicator onthoudt de laatste 8 commando-id's (alle commando's) en bevestigt een herhaling zonder hem opnieuw uit te voeren.
 - **`mode` komt opnieuw binnen met dezelfde waarde** (bijv. na een herverbinding): geen stem, de kop blijft gelijk.
 - **Een stuk log komt niet aan:** de controller wist alleen bevestigde stukken en stuurt de rest bij de volgende verbinding opnieuw.
 
@@ -159,15 +178,17 @@ De precieze vorm (topic, velden) bepaalt de skill `device-koppeling` per plak. H
 | :--- | :--- | :--- |
 | `ping`, `live` en het topic `live`; foutcode `busy` | commando's + topic | 11 (gebouwd, sprint 4) |
 | `psram_free` in de telemetrie; `ip` en `reset_reason` in `info` | meting + velden | 10 en 12 (gebouwd, sprint 4) |
-| Stuk van het log (`session_id` per opstart, `seq`, regels met tijdstempel, `activity`, `steps` en buiten-signalen) | nieuw bericht/topic, apparaat naar backend | volgt |
-| Topic `mode` (retained) | topic, backend naar apparaat | volgt (onboarding) |
-| `play_phrase` met de lijst zinnen; `signal` | commando's | volgt (onboarding) |
-| Bevestiging van een logstuk door de backend | bericht, backend naar apparaat | volgt |
+| Topic `log_chunk` (`session_id`, `seq`, `boot_epoch`, `start_ms`, `activity`, `steps`, `signals`) | nieuw bericht/topic, apparaat naar backend | 27 (gebouwd, sprint 6) |
+| Topic `mode` (retained) | topic, backend naar apparaat | gebouwd (onboarding, sprint 5) |
+| `play_phrase` met de lijst zinnen | commando | gebouwd (onboarding, sprint 5) |
+| `signal` (`contact` met een elementkleur) | commando | 29 (gebouwd, sprint 6) |
+| Topic `log_chunk_ack` | bericht, backend naar apparaat | 27 (gebouwd, sprint 6) |
 | Topic `components` (stand per onderdeel); sensorsleutels in de telemetrie (`temp_c`, `humidity`, `battery_pct`, `battery_v`, `gps_sats`, `steps`, `accel_g`, `heading_deg`, `mic_db`, `keypad_key`, `keypad_mv`, `button_pressed`); `test_led_ring`, `test_speaker`; `sensor_unavailable` | topic + metingen + commando's | 22 (gebouwd, 2026-11-03) |
 | Topic `compass` (retained); `calibrate_compass`; metingen `target_distance_m`, `target_bearing_deg`; `heading_deg` gekalibreerd | topic + commando + metingen | 30 en 31 (gebouwd, sprint 5b) |
 | `align_ring` (ring uitlijnen; `heading_deg` = richting van led 0) | commando | 30 en 31 (gebouwd, sprint 5b fase 3b) |
 | Metingen `mag_x/y/z_ut`, `acc_x/y/z`, `tilt_deg` (alleen live, diagnose van de assen) | metingen | 30 en 31 (gebouwd, sprint 5b fase 3c) |
-| `battery_pct` in het log van een rondje | meting | volgt |
+| `battery_pct` en `target_distance_m` in de `signals` van het log | meting | 27 (gebouwd, sprint 6) |
+| ~~`lux`, `uv_index`~~ | vervalt (licht later als `brightness` van de camera) | — |
 | ~~`start_quest`~~ | vervalt (de opdracht bestaat alleen in de backend) | — |
 | `record_raw` met ruwe IMU-data | commando + bericht | volgt |
-| `storage_full` | foutcode | volgt |
+| `storage_full` | foutcode | 27 (gebouwd, sprint 6) |

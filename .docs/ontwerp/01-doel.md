@@ -17,7 +17,7 @@
 ## Het volledige concept (na de PoC)
 
 - **Controller:** bewegingssensor en camera zijn de belangrijkste manieren om quests te controleren (rennen, springen, stilstaan, fotoquests). GPS bewaakt de grens van het speelveld met een waarschuwingszone en een rood lampje, en maakt quests als "ren van A naar B" mogelijk.
-- **Buiten-score:** binnen of buiten wordt bepaald met een score die meerdere signalen combineert: licht/UV, het aantal GPS-satellieten, temperatuur en vochtigheid vergeleken met het echte weer, en het wifi-signaal van thuis.
+- **Buiten-score:** binnen of buiten wordt per minuut bepaald met een score die meerdere signalen combineert: het aantal GPS-satellieten, het wifi-signaal van thuis, en temperatuur en vochtigheid vergeleken met het echte weer (Open-Meteo). Licht telt in de PoC niet mee (er is geen lichtsensor; besluit 2026-11-07); het komt later als extra term uit de camera (`brightness`).
 
 ## Buiten de PoC (voorlopig)
 

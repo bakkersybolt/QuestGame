@@ -304,6 +304,157 @@ static void test_parse_align_ring() {
     TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(tooLong, strlen(tooLong), cmd));
 }
 
+static void test_parse_signal() {
+    Command cmd;
+    const char* colors[] = {SIGNAL_COLOR_FIRE, SIGNAL_COLOR_WIND, SIGNAL_COLOR_ICE, SIGNAL_COLOR_WATER};
+    for (const char* color : colors) {
+        char json[128];
+        snprintf(json, sizeof(json),
+                 "{\"v\":1,\"id\":\"s1\",\"name\":\"signal\",\"args\":{\"pattern\":\"contact\",\"color\":\"%s\"}}",
+                 color);
+        TEST_ASSERT_EQUAL(ParseResult::Ok, parseCommand(json, strlen(json), cmd));
+        TEST_ASSERT_EQUAL_STRING(SIGNAL_PATTERN_CONTACT, cmd.signalPattern);
+        TEST_ASSERT_EQUAL_STRING(color, cmd.signalColor);
+    }
+    const char* invalid[] = {
+        "{\"v\":1,\"id\":\"s2\",\"name\":\"signal\",\"args\":{\"pattern\":\"contact\",\"color\":\"lavender\"}}",
+        "{\"v\":1,\"id\":\"s2\",\"name\":\"signal\",\"args\":{\"pattern\":\"blink\",\"color\":\"wind\"}}",
+        "{\"v\":1,\"id\":\"s2\",\"name\":\"signal\",\"args\":{\"color\":\"wind\"}}",
+        "{\"v\":1,\"id\":\"s2\",\"name\":\"signal\",\"args\":{\"pattern\":\"contact\"}}",
+    };
+    for (const char* json : invalid) {
+        TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseCommand(json, strlen(json), cmd));
+        TEST_ASSERT_EQUAL_STRING("s2", cmd.id);
+    }
+    TEST_ASSERT_EQUAL_STRING(ERROR_INVALID_ARGS, errorCode(ParseResult::InvalidArgs));
+}
+
+/** A chunk of `seconds` lines: still, then walk, then run; 1 step per second while walking, 3 while running. */
+static LogChunk sampleChunk(uint8_t seconds) {
+    LogChunk chunk;
+    memset(&chunk, 0, sizeof(chunk));
+    strcpy(chunk.sessionId, "3f9a1c2e");
+    chunk.seq = 12;
+    chunk.bootEpoch = 1762500000;
+    chunk.startMs = 720000;
+    chunk.seconds = seconds;
+    for (uint8_t i = 0; i < seconds; i++) {
+        chunk.activity[i] = i < 2 ? ACTIVITY_STILL : (i < 4 ? ACTIVITY_WALK : ACTIVITY_RUN);
+        chunk.steps[i] = i < 2 ? 0 : (i < 4 ? 1 : 3);
+    }
+    return chunk;
+}
+
+static void test_build_log_chunk() {
+    // The same string is checked against the backend model in backend/tests/test_contract.py
+    LogChunk chunk = sampleChunk(6);
+    chunk.signalCount = 1;
+    chunk.signals[0] = emptyLogSignal(0);
+    chunk.signals[0].gpsSats = 7;
+    chunk.signals[0].tempC = 12.3f;
+    chunk.signals[0].humidity = 81.24f;
+    chunk.signals[0].wifiRssi = -71;
+    chunk.signals[0].batteryPct = 88;
+    chunk.signals[0].targetDistanceM = 42;
+    char buf[LOG_CHUNK_PAYLOAD_SIZE];
+    TEST_ASSERT_GREATER_THAN(0, buildLogChunk(buf, sizeof(buf), chunk));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"v\":1,\"session_id\":\"3f9a1c2e\",\"seq\":12,\"boot_epoch\":1762500000,\"start_ms\":720000,"
+        "\"activity\":\"sswwrr\",\"steps\":[0,0,1,1,3,3],\"signals\":[{\"t\":0,\"gps_sats\":7,\"temp_c\":12.3,"
+        "\"humidity\":81.2,\"wifi_rssi\":-71,\"battery_pct\":88,\"target_distance_m\":42}]}",
+        buf);
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, 40, chunk));
+}
+
+static void test_log_chunk_without_time_and_values() {
+    LogChunk chunk = sampleChunk(2);
+    chunk.bootEpoch = 0;  // no clock time: null
+    chunk.signalCount = 2;
+    chunk.signals[0] = emptyLogSignal(0);
+    chunk.signals[0].wifiRssi = LOG_WIFI_NOT_VISIBLE;  // searched, not visible: null
+    chunk.signals[1] = emptyLogSignal(1);
+    chunk.signals[1].tempC = 120.0f;  // outside the limits: left out
+    chunk.signals[1].wifiRssi = -20;
+    char buf[256];
+    TEST_ASSERT_GREATER_THAN(0, buildLogChunk(buf, sizeof(buf), chunk));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"v\":1,\"session_id\":\"3f9a1c2e\",\"seq\":12,\"boot_epoch\":null,\"start_ms\":720000,"
+        "\"activity\":\"ss\",\"steps\":[0,0],\"signals\":[{\"t\":0,\"wifi_rssi\":null},{\"t\":1,\"wifi_rssi\":-20}]}",
+        buf);
+}
+
+static void test_invalid_log_chunks_are_not_built() {
+    char buf[LOG_CHUNK_PAYLOAD_SIZE];
+    LogChunk chunk = sampleChunk(10);
+    strcpy(chunk.sessionId, "3F9A1C2E");  // uppercase
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk = sampleChunk(10);
+    chunk.activity[3] = 'x';
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk = sampleChunk(10);
+    chunk.steps[0] = LOG_STEPS_MAX + 1;
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk = sampleChunk(0);
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk = sampleChunk(10);
+    chunk.bootEpoch = 1000;  // before NTP is impossible: 0 means no time
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk = sampleChunk(10);
+    chunk.signalCount = 2;
+    chunk.signals[0] = emptyLogSignal(5);
+    chunk.signals[1] = emptyLogSignal(5);  // not increasing
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk.signals[1] = emptyLogSignal(10);  // after the last second
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+    chunk.signalCount = LOG_CHUNK_MAX_SIGNALS + 1;
+    TEST_ASSERT_EQUAL(0, buildLogChunk(buf, sizeof(buf), chunk));
+}
+
+static void test_full_log_chunk_fits_the_buffer() {
+    // 60 seconds with 2-digit steps, 6 signals with every key at its longest value
+    LogChunk chunk = sampleChunk(LOG_CHUNK_MAX_SECONDS);
+    chunk.seq = LOG_SEQ_MAX;
+    chunk.bootEpoch = LOG_BOOT_EPOCH_MAX;
+    chunk.startMs = 4294967295u;
+    for (int i = 0; i < LOG_CHUNK_MAX_SECONDS; i++) chunk.steps[i] = LOG_STEPS_MAX;
+    chunk.signalCount = LOG_CHUNK_MAX_SIGNALS;
+    for (int i = 0; i < LOG_CHUNK_MAX_SIGNALS; i++) {
+        LogSignal& s = chunk.signals[i];
+        s = emptyLogSignal(static_cast<uint8_t>(i * LOG_SIGNAL_INTERVAL_S + 9));
+        s.gpsSats = LOG_GPS_SATS_MAX;
+        s.tempC = -39.9f;
+        s.humidity = 99.9f;
+        s.wifiRssi = LOG_WIFI_RSSI_MIN;
+        s.batteryPct = LOG_BATTERY_PCT_MAX;
+        s.targetDistanceM = LOG_TARGET_DISTANCE_M_MAX;
+    }
+    char buf[LOG_CHUNK_PAYLOAD_SIZE];
+    size_t length = buildLogChunk(buf, sizeof(buf), chunk);
+    TEST_ASSERT_GREATER_THAN(0, length);
+    TEST_ASSERT_LESS_THAN(2048, length);  // the outgoing MQTT buffer of mqtt_link
+}
+
+static void test_parse_log_chunk_ack() {
+    LogChunkAck ack;
+    const char* ok = "{\"v\":1,\"session_id\":\"3f9a1c2e\",\"seq\":12}";
+    TEST_ASSERT_EQUAL(ParseResult::Ok, parseLogChunkAck(ok, strlen(ok), ack));
+    TEST_ASSERT_EQUAL_STRING("3f9a1c2e", ack.sessionId);
+    TEST_ASSERT_EQUAL_UINT32(12, ack.seq);
+    const char* invalid[] = {
+        "{\"v\":1,\"session_id\":\"3f9a1c2\",\"seq\":12}",
+        "{\"v\":1,\"session_id\":\"3f9a1c2e\",\"seq\":-1}",
+        "{\"v\":1,\"session_id\":\"3f9a1c2e\"}",
+        "{\"v\":1,\"session_id\":\"3f9a1c2e\",\"seq\":\"12\"}",
+    };
+    for (const char* json : invalid) {
+        TEST_ASSERT_EQUAL(ParseResult::InvalidArgs, parseLogChunkAck(json, strlen(json), ack));
+        TEST_ASSERT_EQUAL_STRING("", ack.sessionId);
+    }
+    const char* oldVersion = "{\"v\":2,\"session_id\":\"3f9a1c2e\",\"seq\":12}";
+    TEST_ASSERT_EQUAL(ParseResult::UnsupportedVersion, parseLogChunkAck(oldVersion, strlen(oldVersion), ack));
+    TEST_ASSERT_EQUAL(ParseResult::InvalidJson, parseLogChunkAck("{", 1, ack));
+}
+
 static void test_build_diag_and_log_component() {
     char buf[512];
     const char* lines[] = {"$GPGSV,1,1,01,05,40,083,30*45"};
@@ -369,6 +520,12 @@ int main() {
     RUN_TEST(test_parse_compass);
     RUN_TEST(test_parse_calibrate_compass);
     RUN_TEST(test_parse_align_ring);
+    RUN_TEST(test_parse_signal);
+    RUN_TEST(test_build_log_chunk);
+    RUN_TEST(test_log_chunk_without_time_and_values);
+    RUN_TEST(test_invalid_log_chunks_are_not_built);
+    RUN_TEST(test_full_log_chunk_fits_the_buffer);
+    RUN_TEST(test_parse_log_chunk_ack);
     RUN_TEST(test_build_diag_and_log_component);
     RUN_TEST(test_parse_errors);
     RUN_TEST(test_provisioning);

@@ -5,6 +5,7 @@
 
 #include "audio.h"
 #include "contract.h"
+#include "flash_fs.h"
 #include "remote_log.h"
 #include "wav.h"
 
@@ -12,8 +13,6 @@ namespace voice {
 
 namespace {
 
-// Partition label of the data partition in partitions_16MB.csv (it holds LittleFS, see platformio.ini)
-constexpr const char* PARTITION = "spiffs";
 constexpr const char* DIRECTORY = "/phrases/";
 // Fixed volume (PoC): the WAVs are normalised to just below full scale; the amplifier runs on the battery
 constexpr uint8_t VOLUME_PCT = 40;
@@ -51,14 +50,12 @@ void fail(const char* key, const char* reason) {
 }  // namespace
 
 void begin() {
-    // No formatting when mounting fails: an empty or foreign partition just means "no phrases" (beep)
-    mounted = LittleFS.begin(false, "/littlefs", 4, PARTITION);
+    // LittleFS is mounted once by flash_fs (shared with the log); without it there are no phrases (beep)
+    flash_fs::begin();
+    mounted = flash_fs::mounted();
     if (!mounted) {
         LOGC_WARN(contract::COMPONENT_SPEAKER, "Stem: LittleFS niet gevonden (eerst pio run -t uploadfs)");
-        return;
     }
-    LOGC_INFO(contract::COMPONENT_SPEAKER, "Stem: LittleFS %u van %u kB gebruikt",
-              static_cast<unsigned>(LittleFS.usedBytes() / 1024), static_cast<unsigned>(LittleFS.totalBytes() / 1024));
 }
 
 bool play(const char* key) {

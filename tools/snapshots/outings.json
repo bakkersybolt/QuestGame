@@ -1,0 +1,79 @@
+{
+  "description": "Sprint 6, #6 Rondjes, #7 Rondje en #2: GET /outings, GET /outings/{id}, POST /outings/{id}/evaluate en GET /console na twee rondjes uit de simulator (stap 1 en 2 van first_contact_series: deels gehaald, dan het eerste contact). Vergelijk met frontend/src/test/fixtures/outings.ts en console.ts. Setup: een apparaat (broker nodig), een code, de speler die inlogt (koppelt, eerste opdracht), daarna de simulator. Geen speelveld: de rondjes worden zonder weer berekend. Teardown: onboarding terug, retained berichten en apparaat weg.",
+  "vars": {
+    "device": "snapshot-outings",
+    "code": "4827",
+    "missing_outing_id": 999999
+  },
+  "setup": [
+    { "name": "remove-old-device", "method": "DELETE", "path": "devices/{device}", "expect": [204, 404] },
+    {
+      "name": "device",
+      "method": "POST",
+      "path": "devices",
+      "body": { "name": "Snapshot-rondjes", "device_id": "{device}" },
+      "expect": 201
+    },
+    {
+      "name": "login-code",
+      "method": "PUT",
+      "path": "devices/{device}/login-code",
+      "body": { "login_code": "{code}" },
+      "expect": 200
+    },
+    {
+      "name": "player-login",
+      "method": "POST",
+      "path": "auth/player-login",
+      "role": "player",
+      "body": { "device_id": "{device}", "code": "{code}" },
+      "expect": 204
+    },
+    {
+      "name": "simulator-partial",
+      "run": [
+        "backend/.venv/bin/python", "tools/simulate_device.py", "--device-id", "{device}", "--api", "{base_url}",
+        "--scenario", "first_contact_series", "--step", "1", "--speed", "0", "--exit-when-done", "--clear-log",
+        "--interval", "60"
+      ]
+    },
+    { "name": "wait-for-evaluation", "run": ["backend/.venv/bin/python", "-c", "import time; time.sleep(2)"] },
+    {
+      "name": "simulator-one-run",
+      "run": [
+        "backend/.venv/bin/python", "tools/simulate_device.py", "--device-id", "{device}", "--api", "{base_url}",
+        "--scenario", "first_contact_series", "--step", "2", "--speed", "0", "--exit-when-done", "--clear-log",
+        "--interval", "60"
+      ]
+    },
+    { "name": "wait-for-evaluation-2", "run": ["backend/.venv/bin/python", "-c", "import time; time.sleep(2)"] }
+  ],
+  "requests": [
+    {
+      "name": "outings",
+      "method": "GET",
+      "path": "outings?device={device}",
+      "expect": 200,
+      "fixture": "outingsPage",
+      "save": { "newest_id": "items.0.id", "older_id": "items.1.id" }
+    },
+    { "name": "outing-first-contact", "method": "GET", "path": "outings/{newest_id}", "expect": 200, "fixture": "outingEvaluated" },
+    { "name": "outing-partial", "method": "GET", "path": "outings/{older_id}", "expect": 200, "fixture": "outingPartial" },
+    { "name": "console-first-contact", "method": "GET", "path": "console", "role": "player", "expect": 200, "fixture": "consoleFirstContact" },
+    { "name": "evaluate", "method": "POST", "path": "outings/{older_id}/evaluate", "expect": 200, "fixture": "outingPartial" },
+    { "name": "outing-missing", "method": "GET", "path": "outings/{missing_outing_id}", "expect": 404, "fixture": "outingNotFound" },
+    { "name": "evaluate-missing", "method": "POST", "path": "outings/{missing_outing_id}/evaluate", "expect": 404, "fixture": "outingNotFound" },
+    { "name": "outings-limit-too-big", "method": "GET", "path": "outings?limit=101", "expect": 422 },
+    { "name": "outings-as-player", "method": "GET", "path": "outings", "role": "player", "expect": 403 },
+    { "name": "evaluate-as-player", "method": "POST", "path": "outings/{older_id}/evaluate", "role": "player", "expect": 403 },
+    { "name": "outings-empty", "method": "GET", "path": "outings?device=no-such-device", "expect": 200, "fixture": "outingsEmpty" }
+  ],
+  "teardown": [
+    { "name": "reset-onboarding", "method": "POST", "path": "player/reset-onboarding" },
+    {
+      "name": "clear-retained",
+      "run": ["backend/.venv/bin/python", "tools/simulate_device.py", "--device-id", "{device}", "--api", "{base_url}", "--clear-retained"]
+    },
+    { "name": "remove-device", "method": "DELETE", "path": "devices/{device}" }
+  ]
+}

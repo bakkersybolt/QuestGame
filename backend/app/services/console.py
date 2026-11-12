@@ -6,6 +6,11 @@ Display rules (build plan sprint 5, "Meters bij de start"):
   `movement` = "active" with telemetry in the last 5 minutes (else "idle"), `connection` = "none" when the
   communicator is offline, "weak" while `comm_energy` < 50, else "good";
 - messages: the last 20, newest first.
+
+Sprint 6: `sync.receiving` = an outing of a linked communicator is `receiving` (not "a chunk came in lately":
+the communicator logs continuously and sends a chunk every minute at home); `series` = the step of the open
+quest (or of the quest it follows up) in
+ONBOARDING_SERIES; `fully_charged` = energy 100 and no open quest.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -18,16 +23,19 @@ from app.models.guardian import Guardian, GuardianElement, GuardianStatus
 from app.models.message import Message
 from app.models.meter import Meter, MeterKey, MeterState
 from app.models.player import Player
-from app.models.quest import Quest, QuestStatus
+from app.models.quest import Quest, QuestSource, QuestStatus
 from app.schemas.console import (
     ConsoleDevice,
     ConsoleRead,
+    ConsoleSeries,
+    ConsoleSync,
     GuardianRead,
     MeterRead,
     PlayerMessageRead,
     QuestRead,
 )
 from app.schemas.player import PlayerRead
+from app.services.quest_catalog import MAX_COMM_ENERGY, ONBOARDING_SERIES, series_step
 
 # The rank on the console: a fixed text for now
 RANK = "Nieuwe wachter"
@@ -180,7 +188,51 @@ async def build_console_read(db: AsyncSession, player_id: int, now: datetime | N
         quest=QuestRead.model_validate(quest) if quest is not None else None,
         messages=[PlayerMessageRead.model_validate(m) for m in messages],
         device=ConsoleDevice.model_validate(device),
+        sync=await _sync(db, player_id),
+        series=await _series(db, quest),
+        fully_charged=player.comm_energy >= MAX_COMM_ENERGY and quest is None,
     )
+
+
+async def _sync(db: AsyncSession, player_id: int) -> ConsoleSync:
+    """Whether the log of an outing of the linked communicator(s) is coming in (an outing still `receiving`).
+    `chunks_pending` counts its chunks with `log_sync.sync_state`, so #2 shows the same number as #7."""
+    from app.services.log_sync import (
+        sync_state,  # in the function: log_sync -> outings -> evaluation -> console
+    )
+
+    device_pks = list(await db.scalars(select(Device.id).where(Device.player_id == player_id)))
+    states = [await sync_state(db, device_pk) for device_pk in device_pks]
+    moments = [state.last_chunk_at for state in states if state.last_chunk_at is not None]
+    return ConsoleSync(
+        receiving=any(state.receiving for state in states),
+        chunks_pending=sum(state.chunks_received for state in states if state.receiving),
+        last_chunk_at=max(moments) if moments else None,
+    )
+
+
+async def root_quest(db: AsyncSession, quest: Quest) -> Quest:
+    """The quest at the top of a chain of follow-ups (`parent_quest_id`); the quest itself when it is none."""
+    root = quest
+    seen = {quest.id}
+    while root.parent_quest_id is not None:
+        parent = await db.get(Quest, root.parent_quest_id)
+        if parent is None or parent.id in seen:
+            break
+        seen.add(parent.id)
+        root = parent
+    return root
+
+
+async def _series(db: AsyncSession, quest: Quest | None) -> ConsoleSeries | None:
+    """`{step, total}` when the open quest is a step of ONBOARDING_SERIES (or a follow-up of one)."""
+    if quest is None:
+        return None
+    root = await root_quest(db, quest)
+    if root.source != QuestSource.ONBOARDING:
+        return None
+    step = series_step(root.quest_type, root.params)
+    return ConsoleSeries(step=step, total=len(ONBOARDING_SERIES)) if step is not None else None
 
 
 class MessageNotFoundError(Exception):

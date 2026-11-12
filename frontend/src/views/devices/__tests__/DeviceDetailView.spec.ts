@@ -19,18 +19,8 @@ vi.mock('@/services/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-// unovis draws with canvas and SVG measuring, which jsdom lacks; LivePanel.spec checks the chart points.
-vi.mock('@unovis/vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  const stub = defineComponent({
-    inheritAttrs: false,
-    setup:
-      (_, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
-  })
-  return { VisXYContainer: stub, VisLine: stub, VisAxis: stub, VisTooltip: stub, VisCrosshair: stub }
-})
+// unovis draws with canvas and SVG measuring, which jsdom lacks (shared stub in src/test/unovisStub.ts)
+vi.mock('@unovis/vue', () => import('@/test/unovisStub'))
 const api = mockedApi()
 
 let DEVICE: Device = makeDevice({ device_id: 'kas', name: 'Kas' })
@@ -161,6 +151,16 @@ describe('DeviceDetailView', () => {
     FakeWebSocket.last.emit({ type: 'status', device_id: 'kas', at: now(), state: 'offline' })
     await settle()
     expect(wrapper.get('[data-testid=device-status]').text()).toBe('Offline')
+    wrapper.unmount()
+  })
+
+  it('links to the outings of this device', async () => {
+    mockGets()
+    const { wrapper } = await mountView(DeviceDetailView, '/apparaten/kas')
+    await settle()
+    const link = wrapper.get('[data-testid=device-outings-link]')
+    expect(link.text()).toBe('Rondjes van dit apparaat')
+    expect(link.attributes('href')).toBe('/rondjes?device=kas')
     wrapper.unmount()
   })
 

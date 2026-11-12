@@ -4,7 +4,7 @@ Change it only together with the firmware (firmware/lib/contract/) and tools/: s
 tests/test_contract.py checks that the constants below match contract/messages.json and the firmware.
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -22,6 +22,8 @@ KIND_COMPONENTS = "components"
 KIND_DIAG = "diag"
 KIND_MODE = "mode"
 KIND_COMPASS = "compass"
+KIND_LOG_CHUNK = "log_chunk"  # device -> backend: one chunk of the continuous log
+KIND_LOG_CHUNK_ACK = "log_chunk_ack"  # backend -> device: the chunk is stored, the device may delete it
 
 # Published by the devices (the backend subscribes to these), with their QoS
 DEVICE_KINDS = {
@@ -33,6 +35,7 @@ DEVICE_KINDS = {
     KIND_LIVE: 0,
     KIND_COMPONENTS: 1,
     KIND_DIAG: 0,
+    KIND_LOG_CHUNK: 1,
 }
 CMD_QOS = 1
 # Published by the backend, retained: a device gets the last value after every (re)connect
@@ -40,6 +43,9 @@ MODE_QOS = 1
 MODE_RETAIN = True
 COMPASS_QOS = 1
 COMPASS_RETAIN = True
+# Published by the backend for every stored (or already known) log chunk; not retained
+LOG_CHUNK_ACK_QOS = 1
+LOG_CHUNK_ACK_RETAIN = False
 
 # The state of a communicator for its head and voice (modes in the contract); devices.mode holds the last sent
 MODE_UNLINKED = "unlinked"  # not linked to a player yet: head blinks red, "Niet verbonden. Log in."
@@ -176,6 +182,12 @@ CALIBRATE_COMPASS_SECONDS_MIN = 10
 CALIBRATE_COMPASS_SECONDS_MAX = 60
 CALIBRATE_COMPASS_SECONDS_DEFAULT = 20
 
+CMD_SIGNAL = "signal"
+# One-off light pattern in the head (signal): `contact` flashes 4x in the colour of a guardian
+SIGNAL_PATTERN_CONTACT = "contact"
+SIGNAL_PATTERNS = (SIGNAL_PATTERN_CONTACT,)
+SIGNAL_COLORS = ("fire", "wind", "ice", "water")
+
 CMD_ALIGN_RING = "align_ring"
 # Steps of align_ring: start lights led 0, confirm stores the alignment, cancel stops without storing
 ALIGN_RING_STEP_START = "start"
@@ -189,6 +201,9 @@ ERROR_UNSUPPORTED_VERSION = "unsupported_version"
 ERROR_BUSY = "busy"  # e.g. live while an OTA update runs
 ERROR_SENSOR_UNAVAILABLE = "sensor_unavailable"  # the part of a test command did not start
 ERROR_NOT_FOUND = "not_found"  # play_phrase: the WAV file of the phrase is not on the device
+# The log store is full (at least 8 hours unsynchronised): the device stops logging, blinks orange and says
+# so in the `storage` component and as a log line
+ERROR_STORAGE_FULL = "storage_full"
 ERRORS = (
     ERROR_UNKNOWN_COMMAND,
     ERROR_INVALID_ARGS,
@@ -196,7 +211,42 @@ ERRORS = (
     ERROR_BUSY,
     ERROR_SENSOR_UNAVAILABLE,
     ERROR_NOT_FOUND,
+    ERROR_STORAGE_FULL,
 )
+
+# The continuous log (log_chunk in the contract): one chunk is at most one minute
+LOG_CHUNK_MAX_SECONDS = 60
+# At most this many chunks unacknowledged ahead; resend after LOG_CHUNK_RESEND_AFTER_S without an ack
+LOG_CHUNK_WINDOW = 4
+LOG_CHUNK_RESEND_AFTER_S = 30
+# One signals object every 10 s, so at most 6 per chunk
+LOG_SIGNAL_INTERVAL_S = 10
+LOG_CHUNK_MAX_SIGNALS = 6
+LOG_SESSION_ID_PATTERN = r"^[0-9a-f]{8}$"
+LOG_SEQ_MAX = 2_147_483_647
+# boot_epoch: unix seconds of the boot, only after NTP (2023-11-14 .. 2038-01-19); None = no clock time
+LOG_BOOT_EPOCH_MIN = 1_700_000_000
+LOG_BOOT_EPOCH_MAX = 2_147_483_647
+LOG_START_MS_MAX = 4_294_967_295  # uptime in ms (uint32 on the device)
+
+# One character per second in `activity` (activity_codes in the contract)
+ACTIVITY_STILL = "s"
+ACTIVITY_WALK = "w"
+ACTIVITY_RUN = "r"
+ACTIVITY_UNKNOWN = "-"  # no measurement in that second
+ACTIVITY_CODES = (ACTIVITY_STILL, ACTIVITY_WALK, ACTIVITY_RUN, ACTIVITY_UNKNOWN)
+# "-" last, so it is a literal inside the character class
+ACTIVITY_PATTERN = f"^[{''.join(ACTIVITY_CODES)}]{{1,{LOG_CHUNK_MAX_SECONDS}}}$"
+
+# Limits of the log keys (log_keys in the contract); `steps` is per second, the rest is in `signals`
+LOG_STEPS_MIN, LOG_STEPS_MAX = 0, 15
+LOG_GPS_SATS_MIN, LOG_GPS_SATS_MAX = 0, 50
+LOG_TEMP_C_MIN, LOG_TEMP_C_MAX = -40, 85
+LOG_HUMIDITY_MIN, LOG_HUMIDITY_MAX = 0, 100
+LOG_WIFI_RSSI_MIN, LOG_WIFI_RSSI_MAX = -127, -1
+LOG_BATTERY_PCT_MIN, LOG_BATTERY_PCT_MAX = 0, 100
+LOG_TARGET_DISTANCE_M_MIN, LOG_TARGET_DISTANCE_M_MAX = 0, 100_000
+LOG_KEYS = ("steps", "gps_sats", "temp_c", "humidity", "wifi_rssi", "battery_pct", "target_distance_m")
 
 DEVICE_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{1,31}$"
 
@@ -315,6 +365,75 @@ class Compass(Message):
         return self
 
 
+class LogSignal(BaseModel):
+    """The outdoor signals of one moment in a log chunk (every LOG_SIGNAL_INTERVAL_S seconds).
+
+    Every key except `t` is optional: a part without a value leaves it out. `wifi_rssi` has three meanings:
+    a number (home wifi seen), None sent explicitly (searched, not visible) or left out (not measured); see
+    `home_wifi_visible`. Never a position (privacy).
+    """
+
+    t: int = Field(ge=0, le=LOG_CHUNK_MAX_SECONDS - 1, description="Seconds since start_ms")
+    gps_sats: int | None = Field(default=None, ge=LOG_GPS_SATS_MIN, le=LOG_GPS_SATS_MAX)
+    temp_c: float | None = Field(default=None, ge=LOG_TEMP_C_MIN, le=LOG_TEMP_C_MAX)
+    humidity: float | None = Field(default=None, ge=LOG_HUMIDITY_MIN, le=LOG_HUMIDITY_MAX)
+    wifi_rssi: int | None = Field(default=None, ge=LOG_WIFI_RSSI_MIN, le=LOG_WIFI_RSSI_MAX)
+    battery_pct: int | None = Field(default=None, ge=LOG_BATTERY_PCT_MIN, le=LOG_BATTERY_PCT_MAX)
+    target_distance_m: int | None = Field(
+        default=None, ge=LOG_TARGET_DISTANCE_M_MIN, le=LOG_TARGET_DISTANCE_M_MAX
+    )
+
+    @property
+    def home_wifi_visible(self) -> bool | None:
+        """True: home wifi seen (wifi_rssi = its strength); False: searched, not seen; None: not measured."""
+        if "wifi_rssi" not in self.model_fields_set:
+            return None
+        return self.wifi_rssi is not None
+
+
+class LogChunk(Message):
+    """Device -> backend on `log_chunk`: one minute (or less) of the continuous log.
+
+    Line i (0-based) of `activity`/`steps` is the second `boot_epoch + start_ms / 1000 + i` (unix seconds);
+    without `boot_epoch` the chunk is stored and acknowledged, but does not count for outings. Duplicate =
+    same (device, session_id, seq): not stored again, acknowledged again. Store the raw payload, not a dump of
+    this model, so `wifi_rssi: null` and a left-out `wifi_rssi` stay different.
+    """
+
+    session_id: str = Field(pattern=LOG_SESSION_ID_PATTERN)
+    seq: int = Field(ge=0, le=LOG_SEQ_MAX)
+    # Required, but may be null (a session that never had clock time)
+    boot_epoch: int | None = Field(ge=LOG_BOOT_EPOCH_MIN, le=LOG_BOOT_EPOCH_MAX)
+    start_ms: int = Field(ge=0, le=LOG_START_MS_MAX)
+    activity: str = Field(pattern=ACTIVITY_PATTERN)
+    steps: list[Annotated[int, Field(ge=LOG_STEPS_MIN, le=LOG_STEPS_MAX)]] = Field(
+        min_length=1, max_length=LOG_CHUNK_MAX_SECONDS
+    )
+    signals: list[LogSignal] = Field(max_length=LOG_CHUNK_MAX_SIGNALS)
+
+    @model_validator(mode="after")
+    def _lines_fit(self) -> "LogChunk":
+        if len(self.steps) != len(self.activity):
+            raise ValueError("steps must have one number per second of activity")
+        times = [signal.t for signal in self.signals]
+        if any(t >= len(self.activity) for t in times):
+            raise ValueError("a signal lies after the last second of the chunk")
+        if any(later <= earlier for earlier, later in zip(times, times[1:], strict=False)):
+            raise ValueError("signals must be in increasing order of t")
+        return self
+
+    @property
+    def seconds(self) -> int:
+        return len(self.activity)
+
+
+class LogChunkAck(Message):
+    """Backend -> device on `log_chunk_ack`: this chunk is stored (or was already known)."""
+
+    session_id: str = Field(pattern=LOG_SESSION_ID_PATTERN)
+    seq: int = Field(ge=0, le=LOG_SEQ_MAX)
+
+
 class Command(Message):
     id: str
     name: str
@@ -330,6 +449,7 @@ DEVICE_MESSAGES: dict[str, type[Message]] = {
     KIND_LIVE: Live,
     KIND_COMPONENTS: Components,
     KIND_DIAG: Diag,
+    KIND_LOG_CHUNK: LogChunk,
 }
 
 
@@ -383,6 +503,11 @@ class AlignRingArgs(BaseModel):
     step: Literal["start", "confirm", "cancel"]
 
 
+class SignalArgs(BaseModel):
+    pattern: Literal["contact"]
+    color: Literal["fire", "wind", "ice", "water"]
+
+
 # Arguments per command; a command that is not in here does not exist
 COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_BLINK: BlinkArgs,
@@ -395,4 +520,5 @@ COMMAND_ARGS: dict[str, type[BaseModel]] = {
     CMD_PLAY_PHRASE: PlayPhraseArgs,
     CMD_CALIBRATE_COMPASS: CalibrateCompassArgs,
     CMD_ALIGN_RING: AlignRingArgs,
+    CMD_SIGNAL: SignalArgs,
 }

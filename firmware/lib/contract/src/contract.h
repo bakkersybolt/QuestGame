@@ -21,6 +21,42 @@ constexpr const char* KIND_COMPONENTS = "components";
 constexpr const char* KIND_DIAG = "diag";
 constexpr const char* KIND_MODE = "mode";  // backend -> device, retained: the device gets it after every connect
 constexpr const char* KIND_COMPASS = "compass";  // backend -> device, retained; the device keeps the last one in NVS
+constexpr const char* KIND_LOG_CHUNK = "log_chunk";          // device -> backend, QoS 1: one chunk of the log
+constexpr const char* KIND_LOG_CHUNK_ACK = "log_chunk_ack";  // backend -> device, QoS 1: delete that chunk
+
+// The continuous log (log_chunk): one chunk is at most a minute; at most LOG_CHUNK_WINDOW chunks unacknowledged
+// ahead, resent after LOG_CHUNK_RESEND_AFTER_S seconds without an ack; one signals object every 10 s
+constexpr int LOG_CHUNK_MAX_SECONDS = 60;
+constexpr int LOG_CHUNK_WINDOW = 4;
+constexpr int LOG_CHUNK_RESEND_AFTER_S = 30;
+constexpr int LOG_SIGNAL_INTERVAL_S = 10;
+constexpr int LOG_CHUNK_MAX_SIGNALS = 6;
+constexpr int LOG_SESSION_ID_LENGTH = 8;  // lowercase hex, random at every boot
+constexpr int LOG_SEQ_MAX = 2147483647;
+// boot_epoch: unix seconds of the boot, only after NTP; 0 in LogChunk = null (a session without clock time)
+constexpr int LOG_BOOT_EPOCH_MIN = 1700000000;
+constexpr int LOG_BOOT_EPOCH_MAX = 2147483647;
+// One character per second in activity, in the order of activity_codes: still, walk, run, unknown
+constexpr const char* ACTIVITY_CODES = "swr-";
+constexpr char ACTIVITY_STILL = 's';
+constexpr char ACTIVITY_WALK = 'w';
+constexpr char ACTIVITY_RUN = 'r';
+constexpr char ACTIVITY_UNKNOWN = '-';
+// Limits of the log keys (log_keys); a value outside its limits is left out of the chunk
+constexpr int LOG_STEPS_MIN = 0;
+constexpr int LOG_STEPS_MAX = 15;
+constexpr int LOG_GPS_SATS_MIN = 0;
+constexpr int LOG_GPS_SATS_MAX = 50;
+constexpr int LOG_TEMP_C_MIN = -40;
+constexpr int LOG_TEMP_C_MAX = 85;
+constexpr int LOG_HUMIDITY_MIN = 0;
+constexpr int LOG_HUMIDITY_MAX = 100;
+constexpr int LOG_WIFI_RSSI_MIN = -127;
+constexpr int LOG_WIFI_RSSI_MAX = -1;
+constexpr int LOG_BATTERY_PCT_MIN = 0;
+constexpr int LOG_BATTERY_PCT_MAX = 100;
+constexpr int LOG_TARGET_DISTANCE_M_MIN = 0;
+constexpr int LOG_TARGET_DISTANCE_M_MAX = 100000;
 
 // State of the communicator for its head and voice, in the order of modes; without a stored value: unlinked
 constexpr const char* MODE_UNLINKED = "unlinked";      // not linked to a player: head blinks red
@@ -130,6 +166,15 @@ constexpr int CALIBRATE_COMPASS_SECONDS_MIN = 10;
 constexpr int CALIBRATE_COMPASS_SECONDS_MAX = 60;
 constexpr int CALIBRATE_COMPASS_SECONDS_DEFAULT = 20;
 
+constexpr const char* CMD_SIGNAL = "signal";
+// One-off light pattern in the head: contact flashes 4x in the colour of a guardian
+constexpr const char* SIGNAL_PATTERN_CONTACT = "contact";
+// Guardian colours, in the order of the contract
+constexpr const char* SIGNAL_COLOR_FIRE = "fire";
+constexpr const char* SIGNAL_COLOR_WIND = "wind";
+constexpr const char* SIGNAL_COLOR_ICE = "ice";
+constexpr const char* SIGNAL_COLOR_WATER = "water";
+
 constexpr const char* CMD_ALIGN_RING = "align_ring";
 // Steps of align_ring, in the order of the contract
 constexpr const char* ALIGN_RING_STEP_START = "start";      // led 0 lights up (the firmware cancels after 120 s)
@@ -143,6 +188,7 @@ constexpr const char* ERROR_UNSUPPORTED_VERSION = "unsupported_version";
 constexpr const char* ERROR_BUSY = "busy";  // e.g. live while an OTA update runs
 constexpr const char* ERROR_SENSOR_UNAVAILABLE = "sensor_unavailable";  // the part of a test command did not start
 constexpr const char* ERROR_NOT_FOUND = "not_found";  // play_phrase: the WAV file is not on the device
+constexpr const char* ERROR_STORAGE_FULL = "storage_full";  // the log store is full: logging stops
 
 // Reason of the previous start, in info.reset_reason (optional field)
 constexpr const char* RESET_POWER_ON = "power_on";

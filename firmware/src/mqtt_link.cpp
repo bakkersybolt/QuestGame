@@ -39,6 +39,12 @@ char statusTopic[96];
 char cmdTopic[96];
 char modeTopic[96];
 char compassTopic[96];
+char logChunkAckTopic[96];
+
+// Acknowledged log chunks (topic log_chunk_ack), parsed in the esp-mqtt task and taken off in the main loop.
+// A window of LOG_CHUNK_WINDOW chunks plus a few duplicates; a full queue only means a resend after 30 s.
+constexpr size_t ACK_QUEUE_LENGTH = 8;
+QueueHandle_t ackQueue = nullptr;
 
 // The last received mode, set in the esp-mqtt task and read in the main loop
 portMUX_TYPE modeLock = portMUX_INITIALIZER_UNLOCKED;
@@ -71,6 +77,7 @@ void onConnected() {
     esp_mqtt_client_subscribe(client, cmdTopic, 1);
     esp_mqtt_client_subscribe(client, modeTopic, 1);
     esp_mqtt_client_subscribe(client, compassTopic, 1);
+    esp_mqtt_client_subscribe(client, logChunkAckTopic, 1);
     LOG_INFO("MQTT verbonden met %s", uri);
 }
 
@@ -104,11 +111,25 @@ void handleCompass(esp_mqtt_event_handle_t event) {
     portEXIT_CRITICAL(&compassLock);
 }
 
+void handleLogChunkAck(esp_mqtt_event_handle_t event) {
+    contract::LogChunkAck ack;
+    contract::ParseResult result = contract::parseLogChunkAck(event->data, event->data_len, ack);
+    if (result != contract::ParseResult::Ok) {
+        Serial.printf("[warn] Ongeldige log_chunk_ack genegeerd (%s)\n", contract::errorCode(result));
+        return;
+    }
+    if (xQueueSend(ackQueue, &ack, 0) != pdTRUE) {
+        Serial.println("[warn] Wachtrij voor log_chunk_ack vol, bevestiging genegeerd");
+    }
+}
+
 void onData(esp_mqtt_event_handle_t event) {
-    // Only complete, small messages on our own cmd, mode and compass topics; esp-mqtt splits larger ones
+    // Only complete, small messages on our own cmd, mode, compass and log_chunk_ack topics; esp-mqtt splits
+    // larger ones
     bool isMode = isTopic(event, modeTopic);
     bool isCompass = !isMode && isTopic(event, compassTopic);
-    if (!isMode && !isCompass && !isTopic(event, cmdTopic)) {
+    bool isLogChunkAck = !isMode && !isCompass && isTopic(event, logChunkAckTopic);
+    if (!isMode && !isCompass && !isLogChunkAck && !isTopic(event, cmdTopic)) {
         return;
     }
     if (event->current_data_offset != 0 || event->data_len != event->total_data_len ||
@@ -122,6 +143,10 @@ void onData(esp_mqtt_event_handle_t event) {
     }
     if (isCompass) {
         handleCompass(event);
+        return;
+    }
+    if (isLogChunkAck) {
+        handleLogChunkAck(event);
         return;
     }
     IncomingCommand cmd;
@@ -184,9 +209,11 @@ void begin(const DeviceConfig& cfg) {
     contract::buildTopic(cmdTopic, sizeof(cmdTopic), deviceId, contract::KIND_CMD);
     contract::buildTopic(modeTopic, sizeof(modeTopic), deviceId, contract::KIND_MODE);
     contract::buildTopic(compassTopic, sizeof(compassTopic), deviceId, contract::KIND_COMPASS);
+    contract::buildTopic(logChunkAckTopic, sizeof(logChunkAckTopic), deviceId, contract::KIND_LOG_CHUNK_ACK);
     contract::buildStatus(offlinePayload, sizeof(offlinePayload), contract::STATE_OFFLINE);
 
     commandQueue = xQueueCreate(4, sizeof(IncomingCommand));
+    ackQueue = xQueueCreate(ACK_QUEUE_LENGTH, sizeof(contract::LogChunkAck));
     disconnectedAt = millis();
 
     // The components message can grow to ~1.3 KB with long explanations; the default buffer is 1 KB
@@ -292,6 +319,10 @@ bool popCommand(char* buf, size_t size, size_t& len) {
     memcpy(buf, cmd.json, cmd.len + 1);
     len = cmd.len;
     return true;
+}
+
+bool popLogChunkAck(contract::LogChunkAck& out) {
+    return ackQueue && xQueueReceive(ackQueue, &out, 0) == pdTRUE;
 }
 
 void useBroker(const char* newUri) {

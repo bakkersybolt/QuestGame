@@ -308,3 +308,72 @@ def test_admin_account_comes_from_the_env_files(monkeypatch, tmp_path):
     )
     monkeypatch.setenv("MQTT_ADMIN_PASSWORD", "c")
     assert devtools.mqtt_admin()["password"] == "c"
+
+
+# --- Log chunks, ack and signal (sprint 6) ----------------------------------------------------------------
+
+
+def test_watch_shows_log_chunks_and_their_acks():
+    assert {contract.KIND_LOG_CHUNK, contract.KIND_LOG_CHUNK_ACK} <= set(watch_device.WATCH_KINDS)
+
+
+def test_log_chunk_line_is_compact():
+    chunk = {
+        "session_id": "3f9a1c2e",
+        "seq": 12,
+        "boot_epoch": 1762500000,
+        "start_ms": 0,
+        "activity": "ssww" + "r" * 22 + "w" * 34,
+        "steps": [0] * 60,
+        "signals": [{"t": t} for t in range(0, 60, 10)],
+    }
+    core = watch_device.summarize("log_chunk", json.dumps({"v": 1, **chunk}).encode())
+    assert core == "sessie=3f9a1c2e seq=12 60 s r=22 signalen=6"
+    raw = json.dumps({"v": 1, **chunk, "boot_epoch": None, "activity": "ss", "steps": [0, 0], "signals": []})
+    assert (
+        watch_device.summarize("log_chunk", raw.encode())
+        == "sessie=3f9a1c2e seq=12 2 s r=0 signalen=0 zonder tijd"
+    )
+    ack = json.dumps({"v": 1, "session_id": "3f9a1c2e", "seq": 12}).encode()
+    assert watch_device.summarize("log_chunk_ack", ack) == "bevestigd sessie=3f9a1c2e seq=12"
+
+
+def test_log_chunk_ack_payload_follows_the_contract():
+    payload = watch_device.log_chunk_ack_payload("3f9a1c2e", 12)
+    assert contract.LogChunkAck.model_validate_json(payload).seq == 12
+    for session_id, seq in (("3F9A1C2E", 1), ("3f9a1c2e", -1)):
+        with pytest.raises(ValueError):
+            watch_device.log_chunk_ack_payload(session_id, seq)
+
+
+async def test_ack_publishes_on_log_chunk_ack_qos1_not_retained():
+    client = FakeClient()
+    payload = watch_device.log_chunk_ack_payload("3f9a1c2e", 12)
+    assert await watch_device.publish_log_chunk_ack(client, "bord", payload, out=lambda line: None) == 0
+    assert client.published == [
+        ("devices/bord/log_chunk_ack", '{"v":1,"session_id":"3f9a1c2e","seq":12}', 1, False)
+    ]
+
+
+def test_ack_and_signal_cli_arguments():
+    args = watch_device.parse_args(["ack", "bord", "3f9a1c2e", "12"])
+    assert (args.action, args.device_id, args.session_id, args.seq) == ("ack", "bord", "3f9a1c2e", 12)
+    args = watch_device.parse_args(["signal", "bord", "--color", "ice"])
+    assert (args.action, args.color, args.pattern) == ("signal", "ice", "contact")
+    assert watch_device.parse_args(["signal", "bord"]).color == "wind"
+    with pytest.raises(SystemExit):
+        watch_device.parse_args(["signal", "bord", "--color", "lavender"])
+
+
+async def test_an_invalid_ack_exits_with_2_before_connecting(capsys):
+    assert await watch_device.main(["ack", "bord", "geen-hex", "1"]) == 2
+    assert "Ongeldige bevestiging" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("ack_ok", "code"), [(True, 0), (False, 1)])
+async def test_signal_is_a_command_with_pattern_and_color(ack_ok, code):
+    command = watch_device.command_message("signal", {"pattern": "contact", "color": "wind"})
+    assert command.args == {"pattern": "contact", "color": "wind"}
+    client = FakeClient(ack_ok=ack_ok)
+    assert await watch_device.send_command(client, "bord", command, out=lambda line: None) == code
+    assert client.published[0][0] == "devices/bord/cmd"
