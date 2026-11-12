@@ -11,6 +11,7 @@ from app.db.session import async_session_maker, engine
 from app.iot.service import iot_service
 from app.services.play_area_setup import check_auth_settings, ensure_play_area
 from app.services.player_setup import ensure_player
+from app.testmode.communicator import test_communicator
 
 # Messages of the app itself (broker connection, devices) next to the uvicorn logs
 logging.basicConfig(format="%(levelname)-9s %(name)s: %(message)s")
@@ -31,6 +32,7 @@ async def lifespan(app: FastAPI):
         await iot_service.start()
     yield
     # Shutdown logica
+    await test_communicator.disconnect()
     await iot_service.stop()
     await engine.dispose()
 
