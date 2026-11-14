@@ -9,7 +9,7 @@ code:
   - backend/app/iot/handlers.py
   - backend/tests/fixtures/log_chunks/
   - tools/watch_device.py
-bijgewerkt: sprint-6
+bijgewerkt: sprint-6b
 ---
 
 # Continu logboek van de communicator

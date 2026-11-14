@@ -9,7 +9,7 @@ code:
   - frontend/src/components/testmode/TestModeDrawer.vue
   - frontend/src/stores/testMode.ts
   - frontend/src/services/testMode.ts
-bijgewerkt: test-modus
+bijgewerkt: sprint-6b
 ---
 
 # Test-modus

@@ -4,7 +4,7 @@ category: beheer
 keywords: [metingen, tijdlijn, sensoren, buiten-score, energie, spelinstellingen, communicator, rondjes]
 roles: []
 status: published
-updated: sprint-6b-metingen
+updated: sprint-6b
 ---
 
 ## Wat is het

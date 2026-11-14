@@ -8,7 +8,7 @@ code:
   - backend/app/api/v1/endpoints/devices.py
   - mosquitto/
   - tools/
-bijgewerkt: sprint-6
+bijgewerkt: sprint-6b
 ---
 
 # Koppeling met de hardware

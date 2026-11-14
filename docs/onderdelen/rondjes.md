@@ -10,7 +10,7 @@ code:
   - backend/app/api/v1/endpoints/outings.py
   - backend/app/models/outing.py
   - frontend/src/views/outings/
-bijgewerkt: sprint-6
+bijgewerkt: sprint-6b
 ---
 
 # Rondjes en de buiten-score
