@@ -17,8 +17,8 @@ import { E2E_PASSWORD } from './e2e/support/mocks'
  * - Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed.
  * - `E2E_FRONTEND_ONLY=1 npx playwright test`: only Vite, no backend or broker, and only the specs that mock every
  *   API call in the browser (`FRONTEND_ONLY_SPECS`). The normal run includes them too.
- * - `compass.spec.ts`, `outings.spec.ts` and `onboarding.spec.ts` (with the simulator, they link the player and draw a
- *   polygon) run after all other specs: `compass` and `outings` in project `flows`, `onboarding` last in `flows-last`.
+ * - `compass.spec.ts`, `outings.spec.ts`, `metrics.spec.ts` and `onboarding.spec.ts` (with the simulator, they link the player and draw a
+ *   polygon) run after all other specs: `compass` and `outings` in project `flows`, `metrics` and then `onboarding` in `flows-last`.
  */
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT) || 8210
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT) || 5310
@@ -30,7 +30,8 @@ const FRONTEND_ONLY_SPECS = ['player-screens.spec.ts']
 const frontendOnly = process.env.E2E_FRONTEND_ONLY === '1'
 /** Specs that leave shared state behind; projects `flows` and `flows-last` run them after the others, in this order. */
 const FLOW_SPECS = ['compass.spec.ts', 'outings.spec.ts']
-const LAST_FLOW_SPECS = ['onboarding.spec.ts']
+// Alphabetical within a project: metrics (after outings, whose #6 counts all outings) before onboarding
+const LAST_FLOW_SPECS = ['metrics.spec.ts', 'onboarding.spec.ts']
 const chrome = { ...devices['Desktop Chrome'], channel: 'chrome' }
 
 const backendServer = {

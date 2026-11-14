@@ -95,6 +95,17 @@ const legend = [
   { label: 'Open', class: 'bg-element-ice' },
   { label: 'Verhaalmoment', class: 'bg-element-wind w-2.5 rounded-full' },
 ]
+
+/** For tests (the chart is SVG): `<id>:<status>:v<settings_version>` per outing, the energy after every change. */
+const outingsAttr = computed(() =>
+  props.timeline.derived.outings.map((o) => `${o.id}:${o.status}:v${o.settings_version ?? '-'}`).join(','),
+)
+const energyAttr = computed(() =>
+  props.timeline.game.events
+    .filter((e) => e.kind === 'energy_changed' && e.energy_after !== null)
+    .map((e) => e.energy_after)
+    .join(','),
+)
 </script>
 
 <template>
@@ -143,6 +154,9 @@ const legend = [
             autoresize
             data-testid="timeline-chart"
             :data-lanes="openLanes.map((l) => l.key).join(',')"
+            :data-outings="outingsAttr"
+            :data-runs="timeline.derived.runs.filter((r) => r.counts).length"
+            :data-energy="energyAttr"
             @click="onClick"
           />
         </div>
