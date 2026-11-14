@@ -113,6 +113,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { help: 'apparaten/apparaat' },
   },
   {
+    path: '/metingen',
+    name: 'metrics',
+    component: () => import('@/views/metrics/MetricsView.vue'),
+    meta: { help: 'beheer/metingen', nav: 'Metingen', navGroup: 'admin' },
+  },
+  {
     path: '/rondjes',
     name: 'outings',
     component: () => import('@/views/outings/OutingsView.vue'),
