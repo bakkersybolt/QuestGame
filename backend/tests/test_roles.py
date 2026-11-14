@@ -50,6 +50,13 @@ ADMIN_CALLS = [
     ("GET", "/outings"),
     ("GET", "/outings/1"),
     ("POST", "/outings/1/evaluate"),
+    ("GET", "/metrics/now"),
+    ("GET", "/metrics/timeline"),
+    ("GET", "/settings/game"),
+    ("GET", "/settings/game/versions"),
+    ("POST", "/settings/game/preview"),
+    ("PUT", "/settings/game"),
+    ("POST", "/settings/game/versions/1/restore"),
 ]
 # The endpoints of the player (and the admin)
 PLAYER_CALLS = [

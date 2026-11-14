@@ -29,5 +29,7 @@ Bijgehouden met de skill `documentatie`: kort, één onderwerp per bestand, en e
 | Hoe de communicator zijn logboek in stukken stuurt en de backend ze bevestigt | [onderdelen/logboek.md](onderdelen/logboek.md) |
 | Hoe de backend rondjes buiten knipt, de buiten-score berekent en een rondje beoordeelt | [onderdelen/rondjes.md](onderdelen/rondjes.md) |
 | Hoe ik de game speel zonder communicator (test-modus, paneel rechts) | [onderdelen/test-modus.md](onderdelen/test-modus.md) |
+| Hoe #12 Metingen werkt (tijdlijn, spelgebeurtenissen, minuutwaarden) | [onderdelen/metingen.md](onderdelen/metingen.md) |
+| Hoe de spelinstellingen en hun versies werken | [onderdelen/spelinstellingen.md](onderdelen/spelinstellingen.md) |
 
 Nieuwe onderdelen (inloggen, een koppeling, een rekenregel) krijgen een eigen bestand in `onderdelen/` volgens het sjabloon van de skill `documentatie`.
