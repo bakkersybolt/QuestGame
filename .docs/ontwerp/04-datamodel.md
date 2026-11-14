@@ -237,6 +237,7 @@ Wat de backend uit een buiten-periode berekende (1 op 1).
 | details | JSON | ja | Per eis: `{requirement, asked, measured, met}` |
 | timeline | JSON | ja | Per minuut `{minute, activity: {s, w, r}, outdoor_score}`, zodat #7 niet opnieuw rekent |
 | weather_used | bool | ja | `false` als Open-Meteo geen weer gaf: de score telt dan alleen satellieten en wifi |
+| settings_version | int | ja | De versie van `game_settings` waarmee dit resultaat is berekend (0 = de standaarden; besluit 2026-11-14) |
 
 ## raw_recordings
 
@@ -248,6 +249,50 @@ Kalibratie-opnames met `record_raw`.
 | label | string(8) | ja | Wat de speler deed: `run`, `walk` of `still` |
 | sample_rate_hz | int | ja | Standaard 50 |
 | samples | JSON | ja | Ruwe IMU-waarden (versnelling, eventueel gyroscoop) |
+
+## game_settings
+
+De spelinstellingen in versies (besluit 2026-11-14, [09-metingen.md](09-metingen.md)). De definities (sleutel, standaard, bereik, eenheid, groep) staan in de code; de database bewaart alleen de gekozen waarden.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| version | int | ja | Oplopend, uniek |
+| values | JSON | ja | `{sleutel: waarde}` voor alle instellingen; een ontbrekende sleutel krijgt de standaard uit de code |
+| note | string(200) | nee | Korte notitie van de beheerder |
+| is_active | bool | ja | Precies één versie is actief |
+
+Zonder rij gelden de standaarden uit de code (versie 0). Terugzetten maakt een nieuwe versie met oude waarden; een versie wordt nooit gewijzigd of verwijderd.
+
+## game_events
+
+Wat er in het spel gebeurde, met tijd, zodat de tijdlijn op #12 de meters kan tekenen. Alleen toevoegen, nooit wijzigen.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| player_id | FK → players | ja | Index `(player_id, occurred_at)` |
+| occurred_at | datetime | ja | |
+| kind | string(32) | ja | `energy_changed`, `quest_opened`, `quest_completed`, `quest_partial`, `quest_cancelled`, `message_received`, `guardian_revealed`, `mode_changed`, `onboarding_reset` |
+| energy_before, energy_after | int | nee | Bij `energy_changed` |
+| quest_id | FK → quests | nee | |
+| outing_id | FK → outings | nee | Het rondje dat de wijziging veroorzaakte |
+| message_id | FK → messages | nee | |
+| detail | JSON | nee | Bijv. `{mode: "connected"}` of `{guardian: "wind"}` |
+
+Een migratie zet bestaande rondjes, opdrachten, berichten en onthullingen één keer om naar gebeurtenissen.
+
+## sensor_minutes
+
+Minuutwaarden per apparaat, zodat lange periodes op #12 snel laden. Bijgewerkt bij elk logstuk; opnieuw op te bouwen uit `log_chunks`.
+
+| Veld | Type | Verplicht | Opmerking |
+| :--- | :--- | :--- | :--- |
+| device_pk | FK → devices | ja | Uniek `(device_pk, minute)` |
+| minute | datetime | ja | Hele UTC-minuut |
+| activity | JSON | ja | Seconden `{s, w, r}` |
+| steps | int | ja | |
+| values | JSON | ja | Per sleutel uit `log_keys` `{avg, min, max}` of `null` als niet gemeten |
+| outdoor_score | float | nee | Met de actieve instellingen |
+| weather | JSON | nee | `{temp_c, humidity}` van Open-Meteo, als bekend |
 
 ## Questcatalogus (in de code)
 
@@ -281,10 +326,13 @@ De catalogus staat niet in de database maar in de backend. Elk type heeft een va
 | devices | outings | één-op-veel | meeverwijderen |
 | outings | outing_results | één-op-één | meeverwijderen |
 | devices | raw_recordings | één-op-veel | meeverwijderen |
+| devices | sensor_minutes | één-op-veel | meeverwijderen |
+| players | game_events | één-op-veel | meeverwijderen |
+| quests, outings, messages | game_events | één-op-veel | loskoppelen |
 
 ## Bewaren
 
-- `log_chunks` worden na 30 dagen opgeruimd (`LOG_KEEP_DAYS`, in dezelfde lus als de telemetrie); `raw_recordings` straks ook. `log_sessions` en de rondjes blijven.
+- **Geen tijdgrens (besluit 2026-11-14):** `log_chunks` en `telemetry` blijven bewaard; `LOG_KEEP_DAYS` en `TELEMETRY_KEEP_DAYS` krijgen als standaard `0` (nooit opruimen) en blijven instelbaar. Tot die wijziging: na 30 dagen opgeruimd. `log_sessions`, de rondjes, `sensor_minutes` en `game_events` blijven altijd.
 - `outings`, `outing_results`, `chapters`, `quests`, `messages` en de stand van speler, wachters en meters blijven bewaard.
 
 ## Historie
