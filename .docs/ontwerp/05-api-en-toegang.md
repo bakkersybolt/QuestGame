@@ -90,6 +90,22 @@ Rol: speler en beheerder. Altijd de speler uit het cookie (de beheerder: de ene 
 
 Alleen de beheerder (403 voor de speler). De logstukken zelf komen binnen via MQTT (`log_chunk`), niet via de REST-API. Live: `{"type":"outing","device_id","outing_id","status","chunks_received"}` op `/devices/stream` na elk opgeslagen stuk en elke statuswissel.
 
+## Metingen (beheer, besluit 2026-11-14)
+
+Zie [09-metingen.md](09-metingen.md). Alleen de beheerder (403 voor de speler).
+
+| Methode | Pad | Doel |
+| :--- | :--- | :--- |
+| GET | /metrics/now | De tegels: communicator, energie (met de laatste `energy_changed`), open opdracht, batterij, sensoren die niet `ok` zijn |
+| GET | /metrics/timeline | `device`, `from`, `to` (geen grens), `resolution` (`minute`, `15m`, `hour`, `day`; standaard gekozen uit de periode). Antwoord: `sensors` (per tijdvak de waarden uit `sensor_minutes` en de telemetrie), `derived` (buiten-score, renstukken, rondjes met status), `game` (`game_events` in de periode plus de stand bij `from`) en `upcoming` (de opdrachten die hierna komen, in volgorde, met beloning) |
+| GET | /settings/game | De actieve versie met per instelling waarde, standaard, bereik, eenheid en groep |
+| GET | /settings/game/versions | Alle versies met notitie en de wijzigingen ten opzichte van de vorige |
+| POST | /settings/game/preview | `{values, from?, to?}`: alle (of de gekozen) rondjes opnieuw berekenen zonder op te slaan. Antwoord per rondje oud en nieuw: buitenseconden, renstukken, `fraction`, `passed` |
+| PUT | /settings/game | `{values, note, recalculate: "none" \| "all"}`: nieuwe actieve versie; bij `all` worden alle afgesloten rondjes opnieuw berekend (als `POST /outings/{id}/evaluate`: niet de energie of opdrachten). Antwoord: de versie en het aantal herberekende rondjes |
+| POST | /settings/game/versions/{version}/restore | Een oude versie terugzetten als nieuwe versie |
+
+Live: `{"type":"game_event", ...}` op `/devices/stream` bij elke spelgebeurtenis, naast de bestaande berichten `outing` en `log_chunk`. Een waarde buiten het bereik geeft 422 met per veld de toegestane waarden. Bij `recalculate: "all"` terwijl een rondje nog `receiving` is, slaat de backend dat rondje over en meldt het aantal.
+
 ## Communicator (beheer)
 
 | Methode | Pad | Doel |

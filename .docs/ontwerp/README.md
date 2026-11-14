@@ -12,7 +12,8 @@ Uitkomst van de ontwerpsessie (`/brainstorm-architect`), per onderdeel een besta
 | 6. Schermen | [06-schermen.md](06-schermen.md) |
 | 7. Navigatie en uitstraling | [07-navigatie-en-uitstraling.md](07-navigatie-en-uitstraling.md) |
 | 8. Randvoorwaarden en scope | [08-randvoorwaarden-en-scope.md](08-randvoorwaarden-en-scope.md) |
-| 9. Bouwvolgorde | [../sprints/overzicht.md](../sprints/overzicht.md) |
+| 9. Metingen (beheer) | [09-metingen.md](09-metingen.md) |
+| 10. Bouwvolgorde | [../sprints/overzicht.md](../sprints/overzicht.md) |
 
 Open vragen en onduidelijkheden staan in [`.docs/open-vragen/`](../open-vragen/) (skill `open-vragen`). Werk dat buiten de scope valt staat in `.todos/` (skill `todo-beheer`).
 
@@ -26,4 +27,5 @@ Open vragen en onduidelijkheden staan in [`.docs/open-vragen/`](../open-vragen/)
 - [x] 6. Schermen
 - [x] 7. Navigatie en uitstraling
 - [x] 8. Randvoorwaarden en scope
-- [x] 9. Bouwvolgorde
+- [x] 9. Metingen (beheer)
+- [x] 10. Bouwvolgorde

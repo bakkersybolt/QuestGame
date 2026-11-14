@@ -1,0 +1,287 @@
+<title>Metingen QuestGame</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: beheerpagina, compact; samenvatting boven, daaronder één grafiek met één tijdas: sensoren → wat de backend ervan maakt → spel */
+:root{
+  --bg:oklch(0.97 0.012 270); --surface:oklch(1 0 0); --sunken:oklch(0.93 0.018 270);
+  --ink:oklch(0.2 0.035 270); --muted:oklch(0.46 0.035 265); --hair:oklch(0.86 0.025 270);
+  --line:oklch(0.5 0.14 252); --area:oklch(0.5 0.14 252 / .12); --ref:oklch(0.52 0.14 55);
+  --gold:oklch(0.5 0.11 75); --red:oklch(0.52 0.2 28);
+  --act-s:oklch(0.9 0.03 252); --act-w:oklch(0.72 0.09 252); --act-r:oklch(0.45 0.16 252);
+  --out:oklch(0.5 0.11 165 / .10); --outline:oklch(0.5 0.11 165); --in:oklch(0.88 0.02 270);
+  --ok:oklch(0.5 0.11 165); --part:oklch(0.52 0.14 55); --open:oklch(0.5 0.14 252); --next:oklch(0.62 0.03 265);
+  --wian:oklch(0.5 0.15 305); --band:oklch(0.95 0.015 270);
+  --f-head:'Cinzel',ui-serif,Georgia,serif; --f-body:'Nunito',ui-sans-serif,system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:oklch(0.16 0.03 270); --surface:oklch(0.22 0.04 270); --sunken:oklch(0.27 0.045 270);
+  --ink:oklch(0.96 0.01 90); --muted:oklch(0.76 0.03 260); --hair:oklch(0.34 0.045 270);
+  --line:oklch(0.72 0.13 250); --area:oklch(0.72 0.13 250 / .14); --ref:oklch(0.78 0.15 60);
+  --gold:oklch(0.82 0.15 85); --red:oklch(0.7 0.19 32);
+  --act-s:oklch(0.32 0.05 252); --act-w:oklch(0.55 0.1 252); --act-r:oklch(0.78 0.13 250);
+  --out:oklch(0.72 0.16 165 / .12); --outline:oklch(0.72 0.16 165); --in:oklch(0.32 0.04 270);
+  --ok:oklch(0.72 0.16 165); --part:oklch(0.78 0.15 60); --open:oklch(0.72 0.13 250); --next:oklch(0.6 0.03 265);
+  --wian:oklch(0.76 0.12 305); --band:oklch(0.25 0.042 270); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:oklch(0.16 0.03 270); --surface:oklch(0.22 0.04 270); --sunken:oklch(0.27 0.045 270);
+  --ink:oklch(0.96 0.01 90); --muted:oklch(0.76 0.03 260); --hair:oklch(0.34 0.045 270);
+  --line:oklch(0.72 0.13 250); --area:oklch(0.72 0.13 250 / .14); --ref:oklch(0.78 0.15 60);
+  --gold:oklch(0.82 0.15 85); --red:oklch(0.7 0.19 32);
+  --act-s:oklch(0.32 0.05 252); --act-w:oklch(0.55 0.1 252); --act-r:oklch(0.78 0.13 250);
+  --out:oklch(0.72 0.16 165 / .12); --outline:oklch(0.72 0.16 165); --in:oklch(0.32 0.04 270);
+  --ok:oklch(0.72 0.16 165); --part:oklch(0.78 0.15 60); --open:oklch(0.72 0.13 250); --next:oklch(0.6 0.03 265);
+  --wian:oklch(0.76 0.12 305); --band:oklch(0.25 0.042 270); color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+h1{font-family:var(--f-head);font-size:26px;margin:0;letter-spacing:.02em}
+h2{font-family:var(--f-head);font-size:18px;margin:0;letter-spacing:.02em}
+.sub{color:var(--muted);margin:2px 0 0;max-width:80ch}
+.schets{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:middle}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:12px 14px;display:grid;gap:2px;min-width:0}
+.tile .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.tile .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.tile .d{color:var(--muted);font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--sunken)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+section.card{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;font-weight:700;color:var(--ink);background:var(--sunken);border:1px solid var(--hair);border-radius:999px;padding:3px 11px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto;position:relative}
+svg{display:block;width:100%;min-width:900px;height:auto}
+svg text{fill:var(--muted);font-family:var(--f-body);font-size:11px}
+svg .lab{fill:var(--ink);font-weight:700;font-size:12px}
+svg .grp{fill:var(--ink);font-family:var(--f-head);font-weight:700;font-size:13px;letter-spacing:.04em}
+svg .val{fill:var(--ink);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums}
+svg .ev{font-weight:700;font-size:11px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--hair);border-radius:10px;padding:8px 10px;font-size:12.5px;box-shadow:0 6px 20px oklch(0 0 0 / .18);min-width:220px;z-index:2}
+.tip b{display:block;margin-bottom:4px}
+.tip .row{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
+.tip .row span:first-child{color:var(--muted)}
+.tip hr{border:0;border-top:1px solid var(--hair);margin:5px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:12.5px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.note{border-left:3px solid var(--gold);padding:4px 0 4px 12px;min-width:0}
+.note b{display:block}
+.note p{margin:2px 0 0;color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Metingen <span class="schets">Schets · voorbeelddata</span></h1>
+    <p class="sub">Beheer · wat de communicator meet, wat de backend daaruit afleidt en wat dat met het spel doet, op één tijdas. De cijfers zijn verzonnen om de vorm te laten zien.</p>
+  </header>
+
+  <div class="tiles" aria-label="Nu">
+    <div class="tile"><span class="k">Communicator</span><span class="v"><span class="pill" style="color:var(--ok)"><span class="dot"></span>Online</span></span><span class="d">Laatste contact 20:27 · firmware 0.4.1</span></div>
+    <div class="tile"><span class="k">Communicatie-energie</span><span class="v">60%</span><span class="d">+25 om 14:58, na het rondje van 14:10</span></div>
+    <div class="tile"><span class="k">Open opdracht</span><span class="v" style="font-size:16px">30 tellen stilstaan</span><span class="d">Verder opladen, 2 van 3 · open sinds 14:58</span></div>
+    <div class="tile"><span class="k">Batterij</span><span class="v">71%</span><span class="d">≈ 9 uur loggen over</span></div>
+    <div class="tile"><span class="k">Sensoren</span><span class="v"><span class="pill" style="color:var(--part)"><span class="dot"></span>1 aandachtspunt</span></span><span class="d">Microfoon: nog testen</span></div>
+  </div>
+
+  <section class="card" aria-labelledby="h-tl">
+    <div class="head">
+      <div><h2 id="h-tl">Tijdlijn</h2><p class="sub">Lees van boven naar beneden: de sensoren, wat de backend ervan maakt, en wat er met het spel gebeurt. De verticale lijnen zijn momenten die alles verbinden: de log komt binnen, het rondje wordt beoordeeld.</p></div>
+      <div class="chips" role="group" aria-label="Periode">
+        <button class="chip" id="r1" aria-pressed="false">1 uur</button>
+        <button class="chip" id="r2" aria-pressed="true">Vandaag</button>
+        <button class="chip" id="r3" aria-pressed="false">7 dagen</button>
+        <button class="chip" id="r4" aria-pressed="false">Alles</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--act-s)"></i>Stil</span><span><i style="background:var(--act-w)"></i>Lopen</span><span><i style="background:var(--act-r)"></i>Rennen</span>
+      <span><i style="background:var(--out);outline:1px solid var(--outline)"></i>Rondje buiten</span>
+      <span><i style="background:none;border-top:2px dashed var(--ref);height:0;border-radius:0"></i>Weer of drempel</span>
+      <span><i style="background:var(--ok)"></i>Gehaald</span><span><i style="background:var(--open)"></i>Open</span><span><i style="background:none;border:1.5px dashed var(--next)"></i>Komt nog</span>
+      <span><i style="background:var(--wian);border-radius:50%;width:10px"></i>Verhaalmoment</span>
+    </div>
+    <div class="scroll" id="wrapT"><svg id="tl" role="img" aria-label="Sensoren, afgeleide waarden en spelmeters van vandaag op één tijdas"></svg><div class="tip" id="tip" hidden></div></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-q">
+    <h2 id="h-q">Om over te praten</h2>
+    <div class="notes">
+      <div class="note"><b>De middelste laag</b><p>Tussen sensoren en spel staat wat de backend afleidt: binnen of buiten, de renstukken en het rondje zelf. Daar zie je waarom een meting wel of niet telde.</p></div>
+      <div class="note"><b>Meettijd of aankomsttijd?</b><p>Buiten heeft de communicator geen wifi. De sensorwaarden staan op het moment van meten, het spel verandert pas als de log binnen is (hier 14:55–14:58).</p></div>
+      <div class="note"><b>Hierna</b><p>Komende opdrachten hebben nog geen tijd. Ze staan daarom in een kolom rechts van "nu", in volgorde, met de energie die ze opleveren.</p></div>
+      <div class="note"><b>7 dagen en Alles</b><p>Bij een lange periode worden de sensorbanen gemiddelden per uur of dag, en blijft het spel per moment zichtbaar.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+
+/* ---------- Voorbeelddata: vandaag 13:00–20:28, per minuut ---------- */
+const T0=13*60, N=20*60+28-T0+1;
+const outStart=70, outEnd=112;               // 14:10–14:52 buiten
+const runs=[[78,22],[86,25],[95,17],[103,31]]; // minuut, duur in s
+const SYNC=115, EVAL=118;                    // 14:55 log komt binnen, 14:58 beoordeeld
+const isOut=i=>i>=outStart&&i<=outEnd;
+const isRun=i=>runs.some(([a])=>i===a||i===a+1);
+const D=[];
+for(let i=0;i<N;i++){
+  const out=isOut(i), run=isRun(i), walk=out&&!run&&rnd()<.6 || (!out&&rnd()<.07);
+  const act=run?'r':walk?'w':'s';
+  const steps=run?150+rnd()*30:walk?60+rnd()*40:rnd()*6;
+  const sats=out?Math.min(11,Math.round(6+rnd()*4)):(rnd()<.12?1:0);
+  const wifi=out?(i<outStart+3||i>outEnd-3?-84-rnd()*4:null):-58-rnd()*6;
+  const wTemp=9.5-(i/N)*4, wHum=78+(i/N)*10;
+  const temp=out?wTemp+0.8+rnd()*1.2:20.5+rnd()*.6;
+  const hum=out?wHum-4+rnd()*6:48+rnd()*3;
+  const sSat=sats>=6?1:sats>=3?.5:0, sWifi=wifi===null?1:wifi<-80?.5:0;
+  const sT=Math.abs(temp-wTemp)<=3?1:0, sH=Math.abs(hum-wHum)<=15?1:0;
+  const score=+(sSat*.35+sWifi*.35+sT*.2+sH*.1).toFixed(2);
+  const bat=90-(i/N)*19;
+  const dist=null;
+  const mic=out?48+rnd()*14+(run?6:0):36+rnd()*8;
+  const energy=i<EVAL?35:60;
+  const quest=i<EVAL?'10 minuten buiten blijven':'30 tellen stilstaan';
+  D.push({i,act,steps,sats,wifi,temp,hum,wTemp,wHum,score,bat,dist,mic,energy,quest});
+}
+const hhmm=i=>{const m=T0+i;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const fmtN=(v,d=0)=>v.toFixed(d).replace('.',',');
+
+/* ---------- Banen ---------- */
+const lanes=[
+  {grp:'Sensoren',     note:'wat de communicator meet'},
+  {key:'act',  label:'Activiteit',         kind:'strip', h:20},
+  {key:'steps',label:'Stappen per minuut', kind:'line', h:46, min:0,max:200, ticks:[0,100,200]},
+  {key:'sats', label:'GPS-satellieten',    kind:'line', h:42, min:0,max:12, ticks:[0,6,12], ref:6},
+  {key:'wifi', label:'Thuis-wifi',         kind:'line', h:42, min:-100,max:-40, ticks:[-100,-80,-40], ref:-80, unit:' dBm', nullText:'niet gezien'},
+  {key:'temp', label:'Temperatuur',        kind:'line', h:46, min:0,max:25, ticks:[0,10,20], refKey:'wTemp', unit:' °C', dec:1},
+  {key:'hum',  label:'Luchtvochtigheid',   kind:'line', h:46, min:30,max:100,ticks:[40,70,100], refKey:'wHum', unit:'%'},
+  {key:'bat',  label:'Batterij',           kind:'line', h:36, min:0,max:100,ticks:[0,50,100], unit:'%'},
+  {key:'mic',  label:'Geluid (microfoon)', kind:'line', h:36, min:30,max:80, ticks:[30,80], unit:' dB', warn:'nog testen'},
+  {grp:'Afgeleid',     note:'wat de backend ervan maakt'},
+  {key:'score',label:'Buiten-score',       kind:'line', h:46, min:0,max:1, ticks:[0,.5,1], ref:.5, dec:2},
+  {key:'inout',label:'Binnen of buiten',   kind:'inout', h:18},
+  {key:'runs', label:'Renstukken',         kind:'runs', h:30},
+  {key:'outing',label:'Rondje',            kind:'outing', h:24},
+  {grp:'Spel',         note:'wat het kind merkt'},
+  {key:'energy',label:'Energie',kind:'energy', h:70, min:0,max:100, ticks:[0,35,60,100], unit:'%'},
+  {key:'quest',label:'Opdracht',           kind:'quest', h:26},
+  {key:'story',label:'Verhaal',            kind:'story', h:24},
+];
+const W=1180, L=160, NOWCOL=200, R=NOWCOL+20;
+const X=i=>L+(i/(N-1))*(W-L-R), xNow=X(N-1);
+let y=4; lanes.forEach(l=>{ if(l.grp){l.y=y+8;y+=34;} else {l.y=y;y+=l.h+12;} }); const bottom=y; const H=bottom+24;
+const svg=document.getElementById('tl'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+
+// rondje-arcering en verbindende momenten
+el('rect',{x:X(outStart),y:0,width:X(outEnd)-X(outStart),height:bottom,fill:'var(--out)'},svg);
+[outStart,outEnd].forEach(i=>el('line',{x1:X(i),x2:X(i),y1:0,y2:bottom,stroke:'var(--outline)','stroke-width':1},svg));
+[[SYNC,'14:55 log komt binnen'],[EVAL,'14:58 beoordeeld: +25%']].forEach(([i,t],k)=>{
+  el('line',{x1:X(i),x2:X(i),y1:0,y2:bottom,stroke:'var(--wian)','stroke-width':1.2,'stroke-dasharray':'3 3'},svg);
+});
+// kolom "hierna"
+el('rect',{x:W-NOWCOL,y:0,width:NOWCOL,height:bottom,fill:'var(--sunken)',rx:8},svg);
+el('line',{x1:xNow,x2:xNow,y1:0,y2:bottom,stroke:'var(--red)','stroke-width':1.5},svg);
+
+lanes.forEach(l=>{
+  const g=el('g',{},svg);
+  if(l.grp){
+    el('rect',{x:0,y:l.y-14,width:W-NOWCOL-8,height:22,fill:'var(--band)',rx:4},g);
+    el('text',{x:8,y:l.y+1,class:'grp'},g).textContent=l.grp.toUpperCase();
+    el('text',{x:110,y:l.y+1},g).textContent=l.note;
+    return;
+  }
+  el('text',{x:0,y:l.y+12,class:'lab'},g).textContent=l.label;
+  if(l.warn)el('text',{x:0,y:l.y+26,style:'fill:var(--part)'},g).textContent='⚠ '+l.warn;
+  const cw=(W-L-R)/(N-1);
+  if(l.kind==='strip'){D.forEach(d=>el('rect',{x:X(d.i)-.1,y:l.y,width:cw+.2,height:l.h,fill:`var(--act-${d.act})`},g));return;}
+  if(l.kind==='inout'){D.forEach(d=>el('rect',{x:X(d.i)-.1,y:l.y,width:cw+.2,height:l.h,fill:d.score>=.5?'var(--outline)':'var(--in)'},g));
+    el('text',{x:X(outStart)+4,y:l.y+13,style:'fill:var(--surface);font-weight:800'},g).textContent='buiten 42 min';return;}
+  if(l.kind==='runs'){
+    el('line',{x1:L,x2:xNow,y1:l.y+l.h/2,y2:l.y+l.h/2,stroke:'var(--hair)'},g);
+    runs.forEach(([m,s])=>{const ok=s>=18;
+      el('rect',{x:X(m)-1,y:l.y+4,width:Math.max(4,s/60*cw),height:l.h-8,rx:2,fill:ok?'var(--act-r)':'var(--next)'},g);});
+    el('text',{x:X(outEnd)+6,y:l.y+19},g).textContent='4 renstukken · 3 tellen mee (≥ 18 s)';return;}
+  if(l.kind==='outing'){
+    el('rect',{x:X(outStart),y:l.y+3,width:X(outEnd)-X(outStart),height:l.h-6,rx:4,fill:'var(--outline)'},g);
+    el('rect',{x:X(outEnd),y:l.y+3,width:X(EVAL)-X(outEnd),height:l.h-6,rx:4,fill:'none',stroke:'var(--outline)','stroke-dasharray':'3 2'},g);
+    el('text',{x:X(EVAL)+6,y:l.y+16},g).textContent='rondje 14:10–14:52 · ontvangen 14:55 · beoordeeld 14:58';return;}
+  if(l.kind==='quest'){
+    el('rect',{x:L,y:l.y+3,width:X(EVAL)-L,height:l.h-6,rx:4,fill:'var(--ok)'},g);
+    el('text',{x:L+6,y:l.y+17,style:'fill:var(--surface);font-weight:800'},g).textContent='10 minuten buiten blijven';
+    el('rect',{x:X(EVAL),y:l.y+3,width:xNow-X(EVAL),height:l.h-6,rx:4,fill:'var(--open)'},g);
+    el('text',{x:X(EVAL)+6,y:l.y+17,style:'fill:var(--surface);font-weight:800'},g).textContent='30 tellen stilstaan · open';
+    // hierna
+    el('rect',{x:W-NOWCOL+10,y:l.y+3,width:NOWCOL-20,height:l.h-6,rx:4,fill:'none',stroke:'var(--next)','stroke-dasharray':'5 4'},g);
+    el('text',{x:W-NOWCOL+16,y:l.y+17,class:'lab',style:'font-size:11px'},g).textContent='hierna: 4× 20 tellen rennen';
+    return;}
+  if(l.kind==='story'){
+    el('line',{x1:L,x2:xNow,y1:l.y+l.h/2,y2:l.y+l.h/2,stroke:'var(--hair)'},g);
+    el('circle',{cx:X(EVAL),cy:l.y+l.h/2,r:6,fill:'var(--wian)',stroke:'var(--surface)','stroke-width':2},g);
+    el('text',{x:X(EVAL)+10,y:l.y+l.h/2+4,class:'ev',style:'fill:var(--wian)'},g).textContent='Wian: "Ik hoor je beter!" (bericht, half doorgekomen)';
+    el('text',{x:W-NOWCOL+16,y:l.y+l.h/2+4},g).textContent='bij 100%: helder bericht';
+    return;}
+  const Y=v=>l.y+l.h-((v-l.min)/(l.max-l.min))*l.h;
+  l.ticks.forEach(t=>{el('line',{x1:L,x2:xNow,y1:Y(t),y2:Y(t),stroke:'var(--hair)','stroke-width':1},g);
+    el('text',{x:L-6,y:Y(t)+4,'text-anchor':'end'},g).textContent=(l.dec===2?fmtN(t,1):t)+(l.kind==='energy'?'%':'')});
+  if(l.ref!==undefined)el('line',{x1:L,x2:xNow,y1:Y(l.ref),y2:Y(l.ref),stroke:'var(--ref)','stroke-width':1.5,'stroke-dasharray':'5 4'},g);
+  if(l.refKey){let p='';D.forEach((d,k)=>p+=(k?'L':'M')+X(d.i).toFixed(1)+','+Y(d[l.refKey]).toFixed(1));
+    el('path',{d:p,fill:'none',stroke:'var(--ref)','stroke-width':1.5,'stroke-dasharray':'5 4'},g);
+    el('text',{x:L+4,y:Y(D[0][l.refKey])-4,style:'fill:var(--ref)'},g).textContent='weer';}
+  if(l.kind==='energy'){
+    const p=`M${L},${Y(35)}H${X(EVAL)}V${Y(60)}H${xNow}`;
+    el('path',{d:p+`V${Y(0)}H${L}Z`,fill:'var(--area)'},g);
+    el('path',{d:p,fill:'none',stroke:'var(--line)','stroke-width':2.5},g);
+    el('circle',{cx:xNow,cy:Y(60),r:4,fill:'var(--line)',stroke:'var(--surface)','stroke-width':2},g);
+    el('text',{x:X(EVAL)+6,y:Y(60)-6,class:'val'},g).textContent='35% → 60%';
+    // hierna: verwachte stappen
+    const c0=W-NOWCOL+10, c1=W-10, mid=(c0+c1)/2;
+    el('path',{d:`M${c0},${Y(60)}H${c0+20}V${Y(75)}H${mid+10}V${Y(100)}H${c1}`,fill:'none',stroke:'var(--next)','stroke-width':2,'stroke-dasharray':'6 5'},g);
+    el('text',{x:c0+24,y:Y(75)-5},g).textContent='+15 → 75%';
+    el('text',{x:mid+14,y:Y(100)+14},g).textContent='+25 → 100%';
+    return;}
+  let p='',pen=false;
+  D.forEach(d=>{const v=d[l.key];if(v===null){pen=false;return}p+=(pen?'L':'M')+X(d.i).toFixed(1)+','+Y(v).toFixed(1);pen=true;});
+  el('path',{d:p,fill:'none',stroke:'var(--line)','stroke-width':1.8,'stroke-linejoin':'round'},g);
+  const lv=D[N-1][l.key];
+  el('circle',{cx:xNow,cy:Y(lv),r:3.2,fill:'var(--line)',stroke:'var(--surface)','stroke-width':2},g);
+  el('text',{x:xNow+8,y:Y(lv)+4,class:'val'},g).textContent=fmt(lv,l);
+});
+// koppen boven de lijnen en de kolom
+el('text',{x:xNow-6,y:bottom+16,'text-anchor':'end',style:'fill:var(--red);font-weight:800'},svg).textContent='nu 20:28';
+el('text',{x:W-NOWCOL/2,y:bottom+16,'text-anchor':'middle',class:'lab'},svg).textContent='Hierna, in volgorde';
+el('text',{x:X(SYNC)-3,y:bottom+16,'text-anchor':'end',style:'fill:var(--wian);font-weight:700'},svg).textContent='log binnen 14:55';
+el('text',{x:X(EVAL)+3,y:bottom+16,style:'fill:var(--wian);font-weight:700'},svg).textContent='beoordeeld 14:58';
+for(let i=0;i<N-30;i+=60){ if(i===60||i===120)continue; el('text',{x:X(i),y:bottom+16,'text-anchor':'middle'},svg).textContent=hhmm(i);}
+
+function fmt(v,l){if(v===null)return l.nullText||'–';return fmtN(v,l.dec??0)+(l.unit||'')}
+// hover
+const cross=el('line',{y1:0,y2:bottom,stroke:'var(--ink)','stroke-width':1,opacity:0},svg);
+const hit=el('rect',{x:L,y:0,width:xNow-L,height:bottom,fill:'transparent'},svg);
+const tip=document.getElementById('tip'), wrap=document.getElementById('wrapT');
+const actName={s:'Stil',w:'Lopen',r:'Rennen'};
+hit.addEventListener('pointermove',evt=>{
+  const pt=svg.createSVGPoint();pt.x=evt.clientX;pt.y=evt.clientY;
+  const loc=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const i=Math.max(0,Math.min(N-1,Math.round((loc.x-L)/(xNow-L)*(N-1)))),d=D[i];
+  cross.setAttribute('x1',X(i));cross.setAttribute('x2',X(i));cross.setAttribute('opacity',.5);
+  let h=`<b>${hhmm(i)}</b><div class="row"><span>Activiteit</span><span>${actName[d.act]}</span></div>`;
+  lanes.filter(l=>l.kind==='line'&&l.key!=='score').forEach(l=>{h+=`<div class="row"><span>${l.label}</span><span>${fmt(d[l.key],l)}</span></div>`});
+  h+=`<div class="row"><span>Weer</span><span>${fmtN(d.wTemp,1)} °C · ${Math.round(d.wHum)}%</span></div><hr>`;
+  h+=`<div class="row"><span>Buiten-score</span><span>${fmtN(d.score,2)} · ${d.score>=.5?'buiten':'binnen'}</span></div><hr>`;
+  h+=`<div class="row"><span>Energie</span><span>${d.energy}%</span></div><div class="row"><span>Opdracht</span><span>${d.quest}</span></div>`;
+  tip.innerHTML=h;tip.hidden=false;
+  const r=wrap.getBoundingClientRect(), x=evt.clientX-r.left+wrap.scrollLeft;
+  tip.style.left=(x+tip.offsetWidth+24>r.width+wrap.scrollLeft?x-tip.offsetWidth-14:x+14)+'px';
+  tip.style.top=Math.max(4,Math.min(evt.clientY-r.top-80,r.height-tip.offsetHeight-4))+'px';
+});
+hit.addEventListener('pointerleave',()=>{tip.hidden=true;cross.setAttribute('opacity',0)});
+document.querySelectorAll('.chips .chip').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.chips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));}));
+})();
+</script>
