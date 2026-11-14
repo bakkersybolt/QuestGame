@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.device import Device
+from app.models.game_event import GameEventKind
 from app.models.guardian import GuardianElement
 from app.models.message import Message, MessageKind
 from app.models.outing import Outing, OutingResult, OutingStatus
@@ -33,9 +34,10 @@ from app.schemas.outing import OutingMeasurement, Requirement, RequirementResult
 from app.services.console import GUARDIAN_NAMES, root_quest
 from app.services.console_events import notify_console
 from app.services.first_contact import crosses_first_contact, send_contact_signal, write_first_contact
+from app.services.game_events import publish_pending_game_events, record_game_event
+from app.services.game_settings_defs import DEFAULT_SETTINGS, GameSettingsValues, active_settings
 from app.services.onboarding import mode_for_energy
 from app.services.quest_catalog import (
-    FIRST_CONTACT_ENERGY,
     FULLY_CHARGED_CLARITY,
     FULLY_CHARGED_TEMPLATE,
     MAX_COMM_ENERGY,
@@ -55,8 +57,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# A run counts for run_intervals when it lasts at least `seconds` minus this (build plan, "Renstuk")
-RUN_TOLERANCE_S = 2
+# A run counts for run_intervals when it lasts at least `seconds` minus this (build plan, "Renstuk"); the
+# default of the game setting `run_tolerance_s`
+RUN_TOLERANCE_S = DEFAULT_SETTINGS.run_tolerance_s
 FRACTION_DECIMALS = 4
 # A be_outside follow-up asks at least this (BeOutsideParams: minutes >= 5)
 FOLLOW_UP_MIN_OUTSIDE_MINUTES = BeOutsideParams.model_fields["minutes"].metadata[0].ge
@@ -73,9 +76,11 @@ class Assessment:
     follow_up_params: dict[str, Any] | None
 
 
-def _assess_run_intervals(params: Mapping[str, Any], measurement: OutingMeasurement) -> Assessment:
+def _assess_run_intervals(
+    params: Mapping[str, Any], measurement: OutingMeasurement, cfg: GameSettingsValues
+) -> Assessment:
     runs, seconds = int(params["runs"]), int(params["seconds"])
-    valid = sum(1 for run in measurement.runs if run.duration_s >= seconds - RUN_TOLERANCE_S)
+    valid = sum(1 for run in measurement.runs if run.duration_s >= seconds - cfg.run_tolerance_s)
     fraction = min(valid, runs) / runs
     missing = runs - min(valid, runs)
     return Assessment(
@@ -87,7 +92,9 @@ def _assess_run_intervals(params: Mapping[str, Any], measurement: OutingMeasurem
     )
 
 
-def _assess_stand_still(params: Mapping[str, Any], measurement: OutingMeasurement) -> Assessment:
+def _assess_stand_still(
+    params: Mapping[str, Any], measurement: OutingMeasurement, cfg: GameSettingsValues
+) -> Assessment:
     seconds = int(params["seconds"])
     met = measurement.longest_still_s >= seconds
     detail = RequirementResult(
@@ -96,7 +103,9 @@ def _assess_stand_still(params: Mapping[str, Any], measurement: OutingMeasuremen
     return Assessment(details=[detail], fraction=1.0 if met else 0.0, follow_up_params=None)
 
 
-def _assess_be_outside(params: Mapping[str, Any], measurement: OutingMeasurement) -> Assessment:
+def _assess_be_outside(
+    params: Mapping[str, Any], measurement: OutingMeasurement, cfg: GameSettingsValues
+) -> Assessment:
     asked = int(params["minutes"]) * 60
     measured = measurement.outdoor_seconds
     fraction = min(1.0, measured / asked)
@@ -111,7 +120,9 @@ def _assess_be_outside(params: Mapping[str, Any], measurement: OutingMeasurement
     return Assessment(details=[detail], fraction=fraction, follow_up_params=follow_up)
 
 
-def _assess_go_to_place(params: Mapping[str, Any], measurement: OutingMeasurement) -> Assessment:
+def _assess_go_to_place(
+    params: Mapping[str, Any], measurement: OutingMeasurement, cfg: GameSettingsValues
+) -> Assessment:
     radius = int(params.get("radius_m", 0))
     distance = measurement.min_target_distance_m
     met = distance is not None and distance <= radius
@@ -129,14 +140,19 @@ _ASSESSORS = {
 }
 
 
-def assess(quest_type: str, params: Mapping[str, Any], measurement: OutingMeasurement) -> Assessment:
+def assess(
+    quest_type: str,
+    params: Mapping[str, Any],
+    measurement: OutingMeasurement,
+    cfg: GameSettingsValues = DEFAULT_SETTINGS,
+) -> Assessment:
     """The details, the fraction (0-1) and what a follow-up would ask, per quest type (the table in the build
     plan). ValueError for a type that is not in the catalog."""
     try:
         assessor = _ASSESSORS[QuestType(quest_type)]
     except ValueError as error:
         raise ValueError(f"Onbekend questtype '{quest_type}'") from error
-    return assessor(params, measurement)
+    return assessor(params, measurement, cfg)
 
 
 def energy_for(reward: int, fraction: float) -> int:
@@ -161,7 +177,9 @@ async def series_position(db: AsyncSession, quest: Quest) -> int | None:
     return step if step is not None else 0
 
 
-async def _next_series_quest(db: AsyncSession, player: Player, completed: Quest) -> Quest | None:
+async def _next_series_quest(
+    db: AsyncSession, player: Player, completed: Quest, cfg: GameSettingsValues
+) -> Quest | None:
     """The next step of the series after `completed` (the first quest, a series step or a follow-up of one),
     unless that step already exists for this player; None after the last step or for another quest."""
     position = await series_position(db, completed)
@@ -185,7 +203,7 @@ async def _next_series_quest(db: AsyncSession, player: Player, completed: Quest)
         quest_type=step.quest_type,
         params=validate_params(step.quest_type, dict(step.params)),
         instruction=step.instruction,
-        energy_reward=step.energy_reward,
+        energy_reward=cfg.series_rewards[number - 1],
         status=QuestStatus.OPEN,
     )
 
@@ -216,16 +234,24 @@ async def _write_fully_charged(db: AsyncSession, player: Player, now: datetime) 
     if exists is not None:
         return False
     element = GuardianElement(player.buddy_element)
-    db.add(
-        Message(
-            player_id=player.id,
-            guardian_element=element,
-            kind=MessageKind.TEXT,
-            template_key=FULLY_CHARGED_TEMPLATE,
-            text=fully_charged_text(GUARDIAN_NAMES[element]),
-            clarity=FULLY_CHARGED_CLARITY,
-            created_at=now,
-        )
+    message = Message(
+        player_id=player.id,
+        guardian_element=element,
+        kind=MessageKind.TEXT,
+        template_key=FULLY_CHARGED_TEMPLATE,
+        text=fully_charged_text(GUARDIAN_NAMES[element]),
+        clarity=FULLY_CHARGED_CLARITY,
+        created_at=now,
+    )
+    db.add(message)
+    await db.flush()
+    await record_game_event(
+        db,
+        player.id,
+        GameEventKind.MESSAGE_RECEIVED,
+        occurred_at=now,
+        message_id=message.id,
+        detail={"template_key": FULLY_CHARGED_TEMPLATE, "guardian": element.value},
     )
     return True
 
@@ -251,11 +277,31 @@ async def _lock_player(db: AsyncSession, player_id: int) -> Player | None:
     )
 
 
+async def _open_new_quest(db: AsyncSession, quest: Quest, now: datetime, outing_id: int) -> None:
+    """Adds a new open quest (follow-up or series step) and its `quest_opened` event."""
+    db.add(quest)
+    await db.flush()
+    await record_game_event(
+        db,
+        quest.player_id,
+        GameEventKind.QUEST_OPENED,
+        occurred_at=now,
+        quest_id=quest.id,
+        outing_id=outing_id,
+        detail={"source": quest.source, "quest_type": quest.quest_type},
+    )
+
+
 async def _apply_first_time(
-    db: AsyncSession, quest: Quest, assessment: Assessment, now: datetime
+    db: AsyncSession,
+    quest: Quest,
+    assessment: Assessment,
+    now: datetime,
+    cfg: GameSettingsValues,
+    outing_id: int,
 ) -> tuple[int, _Effects]:
-    """Energy, quest status, follow-up or next series step, first contact and 100%, in the open transaction.
-    Returns the energy gained and what to publish after the commit."""
+    """Energy, quest status, follow-up or next series step, first contact and 100%, in the open transaction,
+    each with its game event. Returns the energy gained and what to publish after the commit."""
     effects = _Effects()
     if assessment.fraction <= 0:
         # Not done at all: the quest stays open, no energy (never the same quest again: falen-besluit)
@@ -269,29 +315,63 @@ async def _apply_first_time(
     gained = max(0, min(earned, MAX_COMM_ENERGY - before))
     player.comm_energy = before + gained
     effects.energy_changed = gained > 0
+    if effects.energy_changed:
+        await record_game_event(
+            db,
+            player.id,
+            GameEventKind.ENERGY_CHANGED,
+            occurred_at=now,
+            energy_before=before,
+            energy_after=player.comm_energy,
+            quest_id=quest.id,
+            outing_id=outing_id,
+        )
 
     if assessment.fraction >= 1:
         quest.status = QuestStatus.COMPLETED
     else:
         quest.status = QuestStatus.PARTIAL
+    await record_game_event(
+        db,
+        player.id,
+        GameEventKind.QUEST_COMPLETED
+        if quest.status == QuestStatus.COMPLETED
+        else GameEventKind.QUEST_PARTIAL,
+        occurred_at=now,
+        quest_id=quest.id,
+        outing_id=outing_id,
+        detail={"fraction": round(assessment.fraction, FRACTION_DECIMALS)},
+    )
+    if quest.status == QuestStatus.PARTIAL:
         if assessment.follow_up_params is not None:
-            db.add(_follow_up_quest(quest, assessment.follow_up_params, quest.energy_reward - earned))
+            follow_up = _follow_up_quest(quest, assessment.follow_up_params, quest.energy_reward - earned)
+            await _open_new_quest(db, follow_up, now, outing_id)
         else:
             logger.warning("Quest %s deels gehaald zonder vervolgopdracht (%s)", quest.id, quest.quest_type)
 
-    if crosses_first_contact(before, player.comm_energy):
+    if crosses_first_contact(before, player.comm_energy, cfg.first_contact_energy):
         effects.first_contact = await write_first_contact(db, player, now)
 
     if player.comm_energy >= MAX_COMM_ENERGY:
         await _write_fully_charged(db, player, now)
-    elif quest.status == QuestStatus.COMPLETED and player.comm_energy >= FIRST_CONTACT_ENERGY:
-        next_quest = await _next_series_quest(db, player, quest)
+    elif quest.status == QuestStatus.COMPLETED and player.comm_energy >= cfg.first_contact_energy:
+        next_quest = await _next_series_quest(db, player, quest, cfg)
         if next_quest is not None:
-            db.add(next_quest)
+            await _open_new_quest(db, next_quest, now, outing_id)
 
     if effects.energy_changed:
         for device in await db.scalars(select(Device).where(Device.player_id == player.id)):
-            device.mode = mode_for_energy(player.comm_energy)
+            mode = mode_for_energy(player.comm_energy)
+            if device.mode != mode:
+                await record_game_event(
+                    db,
+                    player.id,
+                    GameEventKind.MODE_CHANGED,
+                    occurred_at=now,
+                    outing_id=outing_id,
+                    detail={"mode": mode.value, "device_id": device.device_id},
+                )
+            device.mode = mode
     return gained, effects
 
 
@@ -301,6 +381,7 @@ async def _publish(db: AsyncSession, iot: "IotService", effects: _Effects) -> No
     # Imported here: see the TYPE_CHECKING import at the top (circular through app.iot.handlers)
     from app.iot.service import publish_compass, publish_mode
 
+    await publish_pending_game_events(db, iot.hub)
     player = effects.player
     if player is None:
         return
@@ -323,6 +404,7 @@ async def evaluate_outing(
     measurement: OutingMeasurement,
     *,
     first_time: bool,
+    game_settings: tuple[int, GameSettingsValues] | None = None,
 ) -> OutingResult:
     """Writes the OutingResult of `outing` from `measurement` and sets the outing to `evaluated`. Commits.
 
@@ -330,10 +412,13 @@ async def evaluate_outing(
     first contact and 100% (once each), then publishes mode, compass, the signal and the console.
     first_time=False (a recalculation): only the measurement, the details, `fraction` and `passed`; energy,
     quests and messages stay as they are.
+    `game_settings` = (version, values) to evaluate with; default the active game settings. The result
+    remembers the version (`settings_version`).
     """
     now = datetime.now(UTC)
+    version, cfg = game_settings if game_settings is not None else await active_settings(db)
     quest = await db.get(Quest, outing.quest_id) if outing.quest_id is not None else None
-    assessment = assess(quest.quest_type, quest.params, measurement) if quest is not None else None
+    assessment = assess(quest.quest_type, quest.params, measurement, cfg) if quest is not None else None
 
     result = await db.scalar(select(OutingResult).where(OutingResult.outing_id == outing.id))
     if result is None:
@@ -344,6 +429,7 @@ async def evaluate_outing(
     result.runs = [run.model_dump(mode="json") for run in measurement.runs]
     result.timeline = [minute.model_dump(mode="json") for minute in measurement.timeline]
     result.weather_used = measurement.weather_used
+    result.settings_version = version
     if assessment is None:
         result.details, result.fraction, result.passed = [], None, None
     else:
@@ -353,7 +439,7 @@ async def evaluate_outing(
 
     effects = _Effects()
     if first_time and quest is not None and assessment is not None and quest.status == QuestStatus.OPEN:
-        result.energy_gained, effects = await _apply_first_time(db, quest, assessment, now)
+        result.energy_gained, effects = await _apply_first_time(db, quest, assessment, now, cfg, outing.id)
 
     outing.status = OutingStatus.EVALUATED
     # The console of the player shows the outcome (also without a quest: the log is in)

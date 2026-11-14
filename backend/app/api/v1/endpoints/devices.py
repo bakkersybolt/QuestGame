@@ -31,6 +31,7 @@ from app.services import onboarding
 from app.services.compass import device_read
 from app.services.console_events import notify_console
 from app.services.device_commands import InvalidCommandArgsError, UnknownCommandError, send_device_command
+from app.services.game_events import publish_pending_game_events
 
 router = APIRouter()
 # The contract for the frontend (which commands exist and their arguments), under /api/v1/contract
@@ -226,6 +227,7 @@ async def unlink_device(device_id: str, db: DbSession, iot: Iot) -> None:
     device = await _get_device(db, device_id)
     player_id = device.player_id
     if await onboarding.unlink_device(db, device):
+        await publish_pending_game_events(db, iot.hub)
         await publish_mode(iot.broker, device)
     if player_id is not None:
         # Unlinked, the compass no longer follows the quest of the player

@@ -66,7 +66,7 @@ sessie die later binnenkomt (bijv. zonder tijd) sluit niets.
 
 ## Opruimen
 
-`prune_log_chunks` verwijdert elk uur stukken die langer dan `LOG_KEEP_DAYS` (30) dagen geleden binnenkwamen.
+`prune_log_chunks` verwijdert elk uur stukken die langer dan `LOG_KEEP_DAYS` dagen geleden binnenkwamen; `0` (standaard sinds sprint 6b) = nooit.
 Sessies en rondjes blijven.
 
 ## Testen

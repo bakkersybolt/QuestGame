@@ -32,6 +32,8 @@ from app.iot import contract, dynsec
 from app.iot.service import IotService, publish_compass, publish_mode
 from app.models.device import Device
 from app.services.console_events import notify_console
+from app.services.game_events import publish_pending_game_events
+from app.services.game_settings_defs import DEFAULT_SETTINGS
 from app.services.onboarding import link_device
 from app.services.player_setup import ensure_player
 
@@ -84,9 +86,15 @@ def scenario_list() -> list[dict[str, Any]]:
     ]
 
 
-def outing_step(outdoor_minutes: int, runs: int, run_seconds: int, place: str = "outdoor") -> Any:
+def outing_step(
+    outdoor_minutes: int,
+    runs: int,
+    run_seconds: int,
+    place: str = "outdoor",
+    close_indoor_minutes: int = DEFAULT_SETTINGS.outing_close_indoor_minutes,
+) -> Any:
     """One afternoon: 2 min indoors, `outdoor_minutes` outside with `runs` runs of `run_seconds` spread
-    evenly, then enough indoor minutes to close the outing.
+    evenly, then `close_indoor_minutes` indoor minutes to close the outing (game setting).
     The log ends now (Step.chunks shifts the times)."""
     _, sim_scenarios, make_fixtures = _tools()
     if not 1 <= outdoor_minutes <= MAX_OUTDOOR_MINUTES:
@@ -102,7 +110,7 @@ def outing_step(outdoor_minutes: int, runs: int, run_seconds: int, place: str = 
     def make() -> list[dict[str, Any]]:
         session = make_fixtures.Session(sim_scenarios.new_session_id(), datetime(2026, 1, 1, 12, tzinfo=UTC))
         session.minutes("indoor", 2).minutes(place, outdoor_minutes)
-        session.minutes("indoor", settings.OUTING_CLOSE_INDOOR_MINUTES)
+        session.minutes("indoor", close_indoor_minutes)
         slot = span // runs if runs else 0
         for index in range(runs):
             session.run(2 * 60 + index * slot + (slot - run_seconds) // 2, "r" * run_seconds)
@@ -167,6 +175,7 @@ class TestCommunicator:
         if device.player_id is None:
             player = await ensure_player(db)
             await link_device(db, device, player)
+            await publish_pending_game_events(db, iot.hub)
             await db.refresh(device)
             await publish_mode(iot.broker, device)
             await publish_compass(iot.broker, db, device)

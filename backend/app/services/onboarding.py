@@ -12,15 +12,17 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.device import Device, DeviceMode
+from app.models.game_event import GameEventKind
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
 from app.models.message import Message, MessageKind
 from app.models.meter import WORKING_AT_START, Meter, MeterKey, MeterState
-from app.models.player import START_COMM_ENERGY, Player
+from app.models.player import Player
 from app.models.quest import Quest, QuestSource, QuestStatus
+from app.services.game_events import record_game_event
+from app.services.game_settings_defs import active_settings
 from app.services.quest_catalog import (
     ONBOARDING_QUEST_INSTRUCTION,
     ONBOARDING_QUEST_PARAMS,
-    ONBOARDING_QUEST_REWARD,
     ONBOARDING_QUEST_TYPE,
     validate_params,
 )
@@ -62,7 +64,7 @@ def mode_for_energy(comm_energy: int) -> DeviceMode:
     return DeviceMode.LOW_ENERGY if comm_energy < LOW_ENERGY_BELOW else DeviceMode.CONNECTED
 
 
-def _onboarding_rows(player_id: int) -> list[Guardian | Meter | Quest | Message]:
+def _onboarding_rows(player_id: int, quest_reward: int) -> list[Guardian | Meter | Quest | Message]:
     """The rows of a new onboarding: four guardians, nine meters, the first quest and the first message."""
     rows: list[Guardian | Meter | Quest | Message] = [
         Guardian(player_id=player_id, element=element, status=GuardianStatus.OFFLINE)
@@ -83,7 +85,7 @@ def _onboarding_rows(player_id: int) -> list[Guardian | Meter | Quest | Message]
             quest_type=ONBOARDING_QUEST_TYPE,
             params=validate_params(ONBOARDING_QUEST_TYPE, ONBOARDING_QUEST_PARAMS),
             instruction=ONBOARDING_QUEST_INSTRUCTION,
-            energy_reward=ONBOARDING_QUEST_REWARD,
+            energy_reward=quest_reward,
             status=QuestStatus.OPEN,
         )
     )
@@ -114,6 +116,20 @@ async def _lock_player(db: AsyncSession, player_id: int) -> Player:
     return player
 
 
+async def _record_mode(
+    db: AsyncSession, player_id: int, device: Device, mode: DeviceMode, now: datetime
+) -> None:
+    """`mode_changed` when the mode of `device` changes to `mode` (no event when it stays the same)."""
+    if device.mode != mode:
+        await record_game_event(
+            db,
+            player_id,
+            GameEventKind.MODE_CHANGED,
+            occurred_at=now,
+            detail={"mode": mode.value, "device_id": device.device_id},
+        )
+
+
 async def _clear_onboarding(db: AsyncSession, player_id: int) -> None:
     """Deletes guardians, meters, messages and quests of the player."""
     for model in _ONBOARDING_MODELS:
@@ -122,22 +138,57 @@ async def _clear_onboarding(db: AsyncSession, player_id: int) -> None:
 
 async def link_device(db: AsyncSession, device: Device, player: Player, now: datetime | None = None) -> None:
     """In one transaction: device.player_id, onboarded_at and buddy_element, comm_energy 5, four guardians,
-    nine meters, the first quest, the message of the communicator, and device.mode = low_energy.
+    nine meters, the first quest, the message of the communicator, and device.mode = low_energy, with their
+    game events. Start energy and reward of the first quest come from the active game settings.
 
     A player who is already onboarded (e.g. a second communicator) keeps everything: only the device is
     linked, with the mode for the current energy.
     """
     player = await _lock_player(db, player.id)
+    now = now or datetime.now(UTC)
     if player.onboarded_at is None:
-        now = now or datetime.now(UTC)
+        _, cfg = await active_settings(db)
         # Leftovers (there should be none after a reset) would collide with the unique constraints
         await _clear_onboarding(db, player.id)
         player.onboarded_at = now
         player.buddy_element = season_element(now.astimezone(LOCAL_ZONE).date())
-        player.comm_energy = START_COMM_ENERGY
-        db.add_all(_onboarding_rows(player.id))
+        before = player.comm_energy
+        player.comm_energy = cfg.start_comm_energy
+        rows = _onboarding_rows(player.id, cfg.onboarding_quest_reward)
+        db.add_all(rows)
+        await db.flush()
+        await record_game_event(
+            db,
+            player.id,
+            GameEventKind.ENERGY_CHANGED,
+            occurred_at=now,
+            energy_before=before,
+            energy_after=player.comm_energy,
+            detail={"reason": "start"},
+        )
+        for row in rows:
+            if isinstance(row, Quest):
+                await record_game_event(
+                    db,
+                    player.id,
+                    GameEventKind.QUEST_OPENED,
+                    occurred_at=now,
+                    quest_id=row.id,
+                    detail={"source": row.source, "quest_type": row.quest_type},
+                )
+            elif isinstance(row, Message):
+                await record_game_event(
+                    db,
+                    player.id,
+                    GameEventKind.MESSAGE_RECEIVED,
+                    occurred_at=now,
+                    message_id=row.id,
+                    detail={"template_key": row.template_key, "guardian": None},
+                )
     device.player_id = player.id
-    device.mode = mode_for_energy(player.comm_energy)
+    mode = mode_for_energy(player.comm_energy)
+    await _record_mode(db, player.id, device, mode, now)
+    device.mode = mode
     await db.commit()
     await db.refresh(device)
     await db.refresh(player)
@@ -146,15 +197,30 @@ async def link_device(db: AsyncSession, device: Device, player: Player, now: dat
 async def reset_onboarding(db: AsyncSession, player: Player) -> list[Device]:
     """Removes guardians, meters, messages and quests, sets comm_energy 5 and onboarded_at None, unlinks the
     communicator(s) and sets their mode to unlinked (the code stays). Returns the devices whose mode changed,
-    for `publish_mode`."""
+    for `publish_mode`. Writes `onboarding_reset` and the energy and mode changes as game events."""
     player = await _lock_player(db, player.id)
+    _, cfg = await active_settings(db)
+    now = datetime.now(UTC)
     await _clear_onboarding(db, player.id)
-    player.comm_energy = START_COMM_ENERGY
+    await record_game_event(db, player.id, GameEventKind.ONBOARDING_RESET, occurred_at=now)
+    before = player.comm_energy
+    player.comm_energy = cfg.start_comm_energy
+    if before != player.comm_energy:
+        await record_game_event(
+            db,
+            player.id,
+            GameEventKind.ENERGY_CHANGED,
+            occurred_at=now,
+            energy_before=before,
+            energy_after=player.comm_energy,
+            detail={"reason": "reset"},
+        )
     player.onboarded_at = None
     player.buddy_element = None
     devices = (await db.scalars(select(Device).where(Device.player_id == player.id))).all()
     changed = [device for device in devices if device.mode != DeviceMode.UNLINKED]
     for device in devices:
+        await _record_mode(db, player.id, device, DeviceMode.UNLINKED, now)
         device.player_id = None
         device.mode = DeviceMode.UNLINKED
     await db.commit()
@@ -170,6 +236,8 @@ async def unlink_device(db: AsyncSession, device: Device) -> bool:
     mode_changed = device.mode != DeviceMode.UNLINKED
     if device.player_id is None and not mode_changed:
         return False
+    if device.player_id is not None:
+        await _record_mode(db, device.player_id, device, DeviceMode.UNLINKED, datetime.now(UTC))
     device.player_id = None
     device.mode = DeviceMode.UNLINKED
     await db.commit()

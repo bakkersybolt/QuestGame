@@ -194,8 +194,11 @@ class IotService:
     async def _prune_loop(self) -> None:
         while True:
             try:
-                async with async_session_maker() as session:
-                    removed = await prune_telemetry(session, settings.TELEMETRY_KEEP_DAYS)
+                if settings.TELEMETRY_KEEP_DAYS <= 0:
+                    removed = 0  # 0 = keep everything (sprint 6b, no time limit)
+                else:
+                    async with async_session_maker() as session:
+                        removed = await prune_telemetry(session, settings.TELEMETRY_KEEP_DAYS)
                 if removed:
                     logger.info(
                         "%s oude metingen verwijderd (ouder dan %s dagen)",
@@ -205,8 +208,11 @@ class IotService:
             except Exception:
                 logger.exception("Opruimen van oude metingen mislukt")
             try:
-                async with async_session_maker() as session:
-                    removed = await prune_log_chunks(session, settings.LOG_KEEP_DAYS)
+                if settings.LOG_KEEP_DAYS <= 0:
+                    removed = 0  # 0 = keep everything (sprint 6b, no time limit)
+                else:
+                    async with async_session_maker() as session:
+                        removed = await prune_log_chunks(session, settings.LOG_KEEP_DAYS)
                 if removed:
                     logger.info(
                         "%s oude logstukken verwijderd (ouder dan %s dagen)", removed, settings.LOG_KEEP_DAYS

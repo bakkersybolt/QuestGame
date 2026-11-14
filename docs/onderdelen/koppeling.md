@@ -75,7 +75,7 @@ Altijd met de skill `device-koppeling`: contract, firmware, backend en simulator
 
 - Het wachtwoord van een apparaat wordt één keer getoond. Kwijt: **Nieuw wachtwoord** in de app en het apparaat opnieuw instellen. Het oude wachtwoord werkt meteen niet meer: tot het nieuwe instellen blijft het apparaat offline.
 - Ontwikkelen zonder hardware: `backend/.venv/bin/python tools/simulate_device.py`. Hij kent alle commando's, volgt `mode` en `compass` en logt "🔊 <tekst>" waar de communicator zou spreken, en meldt de onderdelen zoals de testset op 2026-11-03 (camera en microSD niet gevonden); met `--rollback` meldt hij `reset_reason: ota_rollback`, en met `--scenario` speelt hij een middag na als logstukken (zie [Beheer](../beheer.md)). Een gesimuleerd apparaat opruimen: eerst `--device-id <id> --clear-retained` (wist de retained `status`, `info` en `components` op de broker), dan verwijderen in de app.
-- Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd.
+- Metingen ouder dan `TELEMETRY_KEEP_DAYS` dagen worden elk uur opgeruimd; `0` (standaard) = nooit.
 - Problemen oplossen: zie [beheer.md](../beheer.md#problemen).
 
 ## Zie ook

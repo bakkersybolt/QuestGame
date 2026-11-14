@@ -10,6 +10,7 @@ These functions commit; the caller publishes the compass of the devices they ret
 """
 
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -18,11 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.iot import contract
 from app.models.device import CompassMode, Device
+from app.models.game_event import GameEventKind
 from app.models.play_area import Place
 from app.models.player import Player
 from app.models.quest import Quest, QuestSource, QuestStatus
 from app.schemas.device import CompassState, CompassTarget, DeviceRead
 from app.schemas.player import TestQuestRead
+from app.services.game_events import record_game_event
 from app.services.quest_catalog import (
     GO_TO_PLACE_REWARD,
     GoToPlaceParams,
@@ -138,8 +141,12 @@ async def _cancel_open_quests(db: AsyncSession, player_id: int, source: QuestSou
     if source is not None:
         query = query.where(Quest.source == source)
     quests = (await db.scalars(query)).all()
+    now = datetime.now(UTC)
     for quest in quests:
         quest.status = QuestStatus.CANCELLED
+        await record_game_event(
+            db, player_id, GameEventKind.QUEST_CANCELLED, occurred_at=now, quest_id=quest.id
+        )
     return len(quests)
 
 
@@ -170,6 +177,15 @@ async def give_test_quest(
         status=QuestStatus.OPEN,
     )
     db.add(quest)
+    await db.flush()
+    await record_game_event(
+        db,
+        player.id,
+        GameEventKind.QUEST_OPENED,
+        occurred_at=datetime.now(UTC),
+        quest_id=quest.id,
+        detail={"source": quest.source, "quest_type": quest.quest_type},
+    )
     await db.commit()
     await db.refresh(quest)
     read = TestQuestRead(

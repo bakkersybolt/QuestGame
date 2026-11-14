@@ -18,10 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.iot import contract
 from app.iot.broker import BrokerUnavailable
 from app.models.device import Device
+from app.models.game_event import GameEventKind
 from app.models.guardian import Guardian, GuardianElement
 from app.models.message import Message, MessageKind
 from app.models.player import Player
 from app.services.console import GUARDIAN_NAMES
+from app.services.game_events import record_game_event
 from app.services.quest_catalog import (
     FIRST_CONTACT_CLARITY,
     FIRST_CONTACT_ENERGY,
@@ -42,9 +44,12 @@ logger = logging.getLogger(__name__)
 SIGNAL_PATTERN_CONTACT = "contact"
 
 
-def crosses_first_contact(energy_before: int, energy_after: int) -> bool:
-    """True when the energy goes from below FIRST_CONTACT_ENERGY to at least that value."""
-    return energy_before < FIRST_CONTACT_ENERGY <= energy_after
+def crosses_first_contact(
+    energy_before: int, energy_after: int, threshold: int = FIRST_CONTACT_ENERGY
+) -> bool:
+    """True when the energy goes from below `threshold` (the game setting `first_contact_energy`) to at
+    least that value."""
+    return energy_before < threshold <= energy_after
 
 
 async def has_had_first_contact(db: AsyncSession, player_id: int) -> bool:
@@ -71,29 +76,45 @@ async def write_first_contact(db: AsyncSession, player: Player, now: datetime) -
     )
     if guardian is not None and guardian.revealed_at is None:
         guardian.revealed_at = now
+        await record_game_event(
+            db,
+            player.id,
+            GameEventKind.GUARDIAN_REVEALED,
+            occurred_at=now,
+            detail={"guardian": element.value},
+        )
     # The video first, so the half message is the newest on #2 (same created_at: the id decides)
-    db.add(
-        Message(
-            player_id=player.id,
-            guardian_element=element,
-            kind=MessageKind.VIDEO,
-            template_key=FIRST_CONTACT_VIDEO_TEMPLATE,
-            text=first_contact_video_text(GUARDIAN_NAMES[element]),
-            clarity=FIRST_CONTACT_VIDEO_CLARITY,
-            created_at=now,
-        )
+    video = Message(
+        player_id=player.id,
+        guardian_element=element,
+        kind=MessageKind.VIDEO,
+        template_key=FIRST_CONTACT_VIDEO_TEMPLATE,
+        text=first_contact_video_text(GUARDIAN_NAMES[element]),
+        clarity=FIRST_CONTACT_VIDEO_CLARITY,
+        created_at=now,
     )
-    db.add(
-        Message(
-            player_id=player.id,
-            guardian_element=element,
-            kind=MessageKind.TEXT,
-            template_key=FIRST_CONTACT_TEMPLATE,
-            text=FIRST_CONTACT_TEXT,
-            clarity=FIRST_CONTACT_CLARITY,
-            created_at=now,
-        )
+    db.add(video)
+    await db.flush()
+    text = Message(
+        player_id=player.id,
+        guardian_element=element,
+        kind=MessageKind.TEXT,
+        template_key=FIRST_CONTACT_TEMPLATE,
+        text=FIRST_CONTACT_TEXT,
+        clarity=FIRST_CONTACT_CLARITY,
+        created_at=now,
     )
+    db.add(text)
+    await db.flush()
+    for message in (video, text):
+        await record_game_event(
+            db,
+            player.id,
+            GameEventKind.MESSAGE_RECEIVED,
+            occurred_at=now,
+            message_id=message.id,
+            detail={"template_key": message.template_key, "guardian": element.value},
+        )
     return True
 
 

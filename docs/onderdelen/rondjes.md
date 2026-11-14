@@ -41,8 +41,8 @@ poging en `weather_used = false`.
 
 - Een rondje begint bij de eerste buitenminuut; gaten van hooguit 2 binnen- of ontbrekende minuten horen erbij.
 - Het eindigt bij de laatste buitenminuut en wordt `closed` zodra er na meer dan 2 binnenminuten weer een
-  buitenminuut komt (die begint een nieuw rondje), na 5 binnenminuten op rij (`OUTING_CLOSE_INDOOR_MINUTES`), bij
-  een nieuwere sessie, of als er 10 minuten geen stuk kwam (`RECEIVING_IDLE_MINUTES`, elke minuut gecontroleerd).
+  buitenminuut komt (die begint een nieuw rondje), na 5 binnenminuten op rij (spelinstelling `outing_close_indoor_minutes`), bij
+  een nieuwere sessie, of als er 10 minuten geen stuk kwam (`receiving_idle_minutes`, elke minuut gecontroleerd).
 - Pas bij 2 buitenminuten komt er een rij; een korter rondje wordt nooit opgeslagen.
 - Tijdens het binnenkomen tellen alleen de stukken zonder gat in `seq` en alleen hele minuten, zodat een gesloten
   rondje nooit meer verandert. Bij stilte of een sessiewissel telt alles wat er is.

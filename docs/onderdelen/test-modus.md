@@ -37,7 +37,7 @@ Met de test-modus speel je de game in de browser zonder fysieke communicator. Re
 | Blok in het paneel | Wat het doet | Endpoint |
 | :--- | :--- | :--- |
 | Communicator | Aanmaken en aanzetten (account, code, verbinden), aan of uit (status `online`/`offline`), koppelen aan de speler (zoals de eerste login met de code), opnieuw beginnen (`POST /player/reset-onboarding`) | `POST /test-mode/device`, `/connect`, `/disconnect`, `/link` |
-| Rondje buiten | Een middag loggen: 2 min binnen, N min buiten (echt buiten of bij de deur) met sprints, daarna `OUTING_CLOSE_INDOOR_MINUTES` binnen. De tijden eindigen nu | `POST /test-mode/outing` |
+| Rondje buiten | Een middag loggen: 2 min binnen, N min buiten (echt buiten of bij de deur) met sprints, daarna zoveel binnenminuten als de spelinstelling `outing_close_indoor_minutes`. De tijden eindigen nu | `POST /test-mode/outing` |
 | Snelheid | Logminuten per seconde: Direct (0), Snel (60), Traag (6), Echt (1). Kies Traag om "Log komt binnen…" te zien | `PUT /test-mode/speed` |
 | Scenario | De scenario's van `tools/sim_scenarios.py` (`partial`, `first_contact_series`, …), helemaal of één stap | `GET /test-mode/scenarios`, `POST /test-mode/scenario` |
 | Log | Wat nog gelogd moet worden, wat onbevestigd is, en de stand van het spel. **Log weggooien** stopt een scenario | `GET /test-mode`, `DELETE /test-mode/log` |

@@ -19,6 +19,7 @@ from app.schemas.test_mode import (
     TestScenarioCreate,
     TestSpeedUpdate,
 )
+from app.services.game_settings_defs import active_settings
 from app.testmode.communicator import (
     DEVICE_ID,
     TestCommunicator,
@@ -122,7 +123,14 @@ async def set_speed(payload: TestSpeedUpdate, db: DbSession, communicator: Commu
 async def play_outing(payload: TestOutingCreate, db: DbSession, communicator: Communicator) -> TestModeStatus:
     """An afternoon with this many minutes outside and runs; sent right away when online, else later."""
     try:
-        step = outing_step(payload.outdoor_minutes, payload.runs, payload.run_seconds, payload.place)
+        _, game_settings = await active_settings(db)
+        step = outing_step(
+            payload.outdoor_minutes,
+            payload.runs,
+            payload.run_seconds,
+            payload.place,
+            game_settings.outing_close_indoor_minutes,
+        )
         communicator.play((step,))
     except HANDLED as error:
         raise _http_error(error) from error
