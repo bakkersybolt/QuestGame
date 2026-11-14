@@ -1,10 +1,10 @@
 ---
 onderwerp: Beheer
 categorie: beheer
-trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass, ring uitlijnen, align_ring, kompasassen, compass_axes, MAG_AXES, simulator, scenario, logstukken, rondje naspelen, rondjes, opnieuw berekenen, log vol, storage_full, oranje, open-meteo, log komt binnen]
+trefwoorden: [beheer, ota, lokaal netwerk, host not found, bluetooth-poort, usb, opstartreden, offline, nieuw wachtwoord, firmware bijwerken, update, rollback, teruggezet, migraties, alembic, beheertaken, onderhoud, database, poorten, problemen, storing, wachtwoord, inloggen, APP_PASSWORD, APP_SECRETS, te veel pogingen, openstreetmap, overpass, traag, code, koppeling, onboarding, meekijken, watch_device, mqtt, kompas, testopdracht, kalibreren, calibrate_compass, ring uitlijnen, align_ring, kompasassen, compass_axes, MAG_AXES, simulator, scenario, logstukken, rondje naspelen, rondjes, sensor_minutes, minuutwaarden, opnieuw berekenen, log vol, storage_full, oranje, open-meteo, log komt binnen]
 code:
   - backend/app/
-bijgewerkt: sprint-6
+bijgewerkt: sprint-6b
 ---
 
 # Beheer
@@ -35,6 +35,7 @@ Taken voor wie de app beheert, en wat te doen bij veelvoorkomende problemen. Elk
 | Een middag naspelen zonder hardware | `backend/.venv/bin/python tools/simulate_device.py --scenario <full\|partial\|first_contact_series\|go_to_place\|no_time>` stuurt een middag als logstukken (tijden in het verleden). `--step N` speelt één stap van `first_contact_series`, `--exit-when-done` stopt als alles bevestigd is, en `--drop-after N` speelt een wegvallende verbinding na (de volgende start gaat verder). Zie [tools/README.md](../tools/README.md) | ontwikkelaar |
 | De game doorspelen zonder communicator (alleen lokaal) | `npm run dev`, als beheerder op het controlescherm **Test-modus** rechtsonder (of `?test=1`): aanzetten, koppelen, rondjes en scenario's loggen, offline/online. Zie [Test-modus](onderdelen/test-modus.md) | ontwikkelaar |
 | Rondjes bekijken of een rondje opnieuw berekenen | #6 Rondjes en #7 Rondje (**Opnieuw berekenen**), of `POST /api/v1/outings/<id>/evaluate`: meet opnieuw, verandert nooit energie of opdrachten; 409 zolang het rondje `receiving` is. Zie [Rondjes](onderdelen/rondjes.md) | beheerder |
+| Minuutwaarden voor #12 opnieuw opbouwen (`sensor_minutes`, bijv. na een fout of een database zonder die tabel) | `cd backend && .venv/bin/python -m app.cli.rebuild_sensor_minutes` (`--device <id>` voor één communicator). Bouwt elke minuut opnieuw uit `log_chunks` met de actieve spelinstellingen; minuten waarvan de logstukken zijn opgeruimd blijven zoals ze zijn | ontwikkelaar |
 | Stem opnieuw maken (nieuwe of gewijzigde zin in `phrases`) | `backend/.venv/bin/python tools/make_phrases.py` (macOS; `--only <sleutel>` voor één zin, `--check` meldt ontbrekende WAV's), daarna de WAV's committen. Zie [Stem](onderdelen/stem.md) | ontwikkelaar |
 | Zinnen op de communicator zetten | `cd firmware && pio run -e ota -t uploadfs` (via USB: `-e dev`); wist heel LittleFS, ook het continue log: eerst thuis laten synchroniseren tot de logregel "Log: alles bevestigd" | ontwikkelaar |
 | Wachtwoord van de app instellen | Lokaal `APP_PASSWORD=<wachtwoord>` in `backend/.env` (leeg = geen inloggen, alleen met `DEBUG` aan); productie: in het GitHub-secret `APP_SECRETS`. Een nieuw wachtwoord logt iedereen uit | beheerder |

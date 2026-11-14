@@ -98,6 +98,7 @@ async def store_chunk(
         select(LogSession).where(LogSession.device_pk == device.id, LogSession.session_id == chunk.session_id)
     )
     new_session = log_session is None
+    got_clock = False
     if log_session is None:
         log_session = LogSession(
             device_pk=device.id, session_id=chunk.session_id, boot_epoch=chunk.boot_epoch
@@ -107,6 +108,7 @@ async def store_chunk(
     elif log_session.boot_epoch is None and chunk.boot_epoch is not None:
         # The session got clock time later: all its chunks (also the earlier ones) now have a real time
         log_session.boot_epoch = chunk.boot_epoch
+        got_clock = True
     elif chunk.boot_epoch is not None and log_session.boot_epoch != chunk.boot_epoch:
         logger.debug(
             "boot_epoch van sessie %s wijkt af (%s, eerder %s); de eerste blijft",
@@ -133,7 +135,11 @@ async def store_chunk(
         )
         await db.flush()
         await _update_session_times(db, log_session)
-        await sensor_minutes.update_for_chunk(db, device.id, chunk)
+        if got_clock:
+            # The earlier chunks of the session now have a real time too
+            await sensor_minutes.refresh_session(db, log_session)
+        else:
+            await sensor_minutes.update_for_chunk(db, device.id, chunk)
     await db.commit()
     return StoredChunk(log_session=log_session, duplicate=duplicate, new_session=new_session)
 
