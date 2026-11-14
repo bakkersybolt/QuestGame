@@ -62,4 +62,7 @@ Op het spelerscherm opent de beheerder #12 met de knop "Metingen in nieuw venste
 5. **Werkafspraak voor de types:** `generate:types` altijd tegen een backend met `DEBUG=true`, en geen `$FILES` in zsh. Waarom: de grote diff in `schema.d.ts` en mislukte commits. Effect: een stabiele diff.
 
 ## Doorgevoerd
-_In te vullen na de keuze van de gebruiker._
+Alle vijf voorstellen zijn doorgevoerd:
+- **Voorstel 1 (88af019):** de fixture `frozen_now` in `backend/tests/conftest.py`. De console-test is niet aangepast, omdat `created_at` uit de database komt en freezegun die tijd niet vastzet.
+- **Voorstel 2 (318d01a):** `npm run test:e2e:quick` met de pre-push-hook `.githooks/pre-push`. Die vraagt een draaiende Mosquitto; overslaan kan met `SKIP_E2E=1`.
+- **Voorstellen 3, 4 en 5 (0163701):** de skill `sprint-plan` en `bouwplan-template.md`. De hooktekst is gecorrigeerd: de pre-commit-hook draait alleen de controles die bij de gestagede bestanden horen.
