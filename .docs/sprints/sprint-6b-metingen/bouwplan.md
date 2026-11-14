@@ -129,6 +129,7 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
   - nieuwe route → `meta.help` en een conceptartikel in `frontend/src/content/help/`;
   - nieuwe configuratievariabele → `docs/configuratie.md`;
   - nieuw CLI-commando of beheertaak → `docs/beheer.md`.
+
   Grenzen: hooguit 400 woorden per doc in `docs/`, hooguit 250 woorden per hulpartikel; elk doc in de index.
 - Na elke fase schrijft de leider "Stand na fase N" in dit document en een faseverslag
   `verslag-fase-<n>-<titel>.md` in deze map.
@@ -160,7 +161,8 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 
 **Doel**: datamodel, spelgebeurtenissen, instellingendefinities en de contracten vastleggen waar de tracks op bouwen.
 
-*Datamodel (migratie `0009_metrics`)*
+#### Datamodel (migratie `0009_metrics`)
+
 - Modellen `GameEvent` (`backend/app/models/game_event.py`), `SensorMinute` (`backend/app/models/sensor_minute.py`),
   `GameSettings` (`backend/app/models/game_settings.py`), `OutingResult.settings_version` (int, standaard 0), volgens
   `04-datamodel.md`. `GameEventKind` als StrEnum.
@@ -169,7 +171,8 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
   (startenergie reconstrueren vanaf `START_COMM_ENERGY`), `message_received`, `guardian_revealed`. Geen
   `mode_changed`-historie (niet bekend). Test in `backend/tests/test_migrations.py` met data.
 
-*Spelgebeurtenissen*
+#### Spelgebeurtenissen
+
 - `backend/app/services/game_events.py`: `record_game_event(db, player_id, kind, *, occurred_at, …)` (voegt toe in de
   lopende transactie) en `publish_game_event(hub, event)` (`{"type":"game_event", …}` op `/devices/stream`), met
   `build_game_event_read`.
@@ -187,7 +190,8 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 
   Publiceren na de commit, op dezelfde plek waar nu `outing`/`console` gepubliceerd wordt.
 
-*Spelinstellingen*
+#### Spelinstellingen
+
 - `backend/app/services/game_settings_defs.py`: per instelling `key`, `group`, `default`, `min`, `max`, `step`, `unit`,
   `label` en `help` (Nederlands, voor het scherm), voor de groepen Buiten-score, Rondjes, Renstukken en Energie uit
   `09-metingen.md` (incl. `outing_close_indoor_minutes` en `receiving_idle_minutes`; de reeks "verder opladen" als
@@ -201,13 +205,15 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 - `LOG_KEEP_DAYS`/`TELEMETRY_KEEP_DAYS` standaard 0 = nooit opruimen (`iot/service.py` slaat het opruimen dan over);
   `docs/configuratie.md` bijwerken.
 
-*sensor_minutes-interface (stub, eigendom track A)*
+#### sensor_minutes-interface (stub, eigendom track A)
+
 - `backend/app/services/sensor_minutes.py`: `async def update_for_chunk(db, device_pk, chunk) -> None`,
   `async def rebuild(db, device_pk | None, settings) -> int`, `async def rescore(db, settings) -> int`; nu
   `NotImplementedError` behalve een no-op `update_for_chunk`, zodat de aanroep in `log_sync.store_chunk` al in het
   fundament staat.
 
-*API (stubs, 501)*
+#### API (stubs, 501)
+
 
 | Methode | Pad | Wie mag | Router | Track |
 | :--- | :--- | :--- | :--- | :--- |
@@ -238,13 +244,15 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 | `PUT /settings/game` | `note` > 200 tekens | 422 | veldfout bij Notitie |
 | `POST …/versions/{version}/restore` | versie bestaat niet | 404 | `messages`: "Deze versie bestaat niet." |
 
-*Gedeelde weergaveregels*
+#### Gedeelde weergaveregels
+
 - Tijden in UTC uit de API, weergave in `Europe/Amsterdam`. Buiten-score op 2 decimalen, `fraction` op 4 (zoals nu).
 - Resolutie standaard: ≤ 1 dag → `minute`, ≤ 7 dagen → `15m`, ≤ 31 dagen → `hour`, anders `day`; backend en frontend
   gebruiken dezelfde tabel (`default_resolution` in de backend, gespiegeld in `services/metrics.ts`).
 - Proefberekening: rondjes die van `passed` veranderen eerst, daarna nieuwste eerst.
 
-*Frontend*
+#### Frontend
+
 - `echarts` en `vue-echarts` installeren.
 - Route `/metingen` (`name: 'metrics'`, lazy, `meta.help`) met een lege `frontend/src/views/metrics/MetricsView.vue`;
   menu-item "Metingen" in het beheermenu tussen Rondjes en Apparaten (`useNavigation.ts`). Lege stub
@@ -255,7 +263,8 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
   (evaluated) en een rondje dat nog `receiving` is, communicator offline; instellingen versie 0 en met twee versies;
   een proefberekening met één rondje dat van uitkomst verandert.
 
-*Docs en testhulpen*
+#### Docs en testhulpen
+
 - Index in `docs/README.md` voor `docs/onderdelen/metingen.md` en `docs/onderdelen/spelinstellingen.md` (stubs);
   conceptartikel `frontend/src/content/help/beheer/metingen.md`.
 - `backend/tests/factories.py`: scenario "middag met rondje" (logstukken uit `fixtures/log_chunks/`, beoordeeld,
