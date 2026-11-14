@@ -1,27 +1,57 @@
-"""Contract of /api/v1/settings/game (owner: track C, sprint 6b).
+"""Contract of /api/v1/settings/game (owner: track C, sprint 6b): the answers and the error code table (a
+value out of range or an unknown key: 422 with `loc` = ["body", "values", <key>]; a note over 200
+characters: 422; restoring a version that does not exist: 404)."""
 
-Foundation: the stubs answer 501; the body is already validated per the error code table (a value out of range
-or an unknown key: 422 with `loc` = ["body", "values", <key>]; a note over 200 characters: 422). Track C
-replaces the 501 tests with the real answers."""
+from unittest.mock import AsyncMock
 
 import pytest
+
+from app.services import sensor_minutes
+from app.services.game_settings_defs import SETTING_DEFS
 
 BASE = "/api/v1/settings/game"
 VALID = {"values": {"wifi_weak_dbm": -75}}
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "body"),
-    [
-        ("GET", BASE, None),
-        ("GET", f"{BASE}/versions", None),
-        ("POST", f"{BASE}/preview", VALID),
-        ("PUT", BASE, {**VALID, "note": "wifi-grens naar -75", "recalculate": "all"}),
-        ("POST", f"{BASE}/versions/1/restore", None),
-    ],
-)
-async def test_not_built_yet(client, method, path, body):
-    assert (await client.request(method, path, json=body)).status_code == 501
+@pytest.fixture(autouse=True)
+def no_rescore(monkeypatch):
+    # sensor_minutes.rescore is built by track A; mocked until the merge
+    monkeypatch.setattr(sensor_minutes, "rescore", AsyncMock(return_value=0))
+
+
+async def test_read_without_versions_gives_the_defaults(client):
+    response = await client.get(BASE)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["version"] == 0 and body["note"] is None and body["created_at"] is None
+    assert [s["key"] for s in body["settings"]] == [d.key for d in SETTING_DEFS]
+    assert all(s["value"] == s["default"] for s in body["settings"])
+
+
+async def test_save_list_and_restore(client):
+    saved = await client.put(BASE, json={**VALID, "note": "wifi-grens naar -75", "recalculate": "all"})
+    assert saved.status_code == 200
+    assert saved.json() == {"version": 1, "recalculated": 0, "skipped_receiving": 0}
+
+    versions = (await client.get(f"{BASE}/versions")).json()
+    assert versions[0]["version"] == 1 and versions[0]["is_active"]
+    assert versions[0]["changes"] == [{"key": "wifi_weak_dbm", "before": -80, "after": -75}]
+
+    restored = await client.post(f"{BASE}/versions/1/restore")
+    assert restored.status_code == 200 and restored.json()["version"] == 2
+    assert (await client.get(BASE)).json()["version"] == 2
+
+
+async def test_preview_without_outings(client):
+    response = await client.post(f"{BASE}/preview", json={**VALID, "from": "2026-11-07T00:00:00Z"})
+    assert response.status_code == 200
+    assert response.json() == {"outings": [], "skipped_receiving": 0}
+
+
+async def test_restore_unknown_version(client):
+    response = await client.post(f"{BASE}/versions/9/restore")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Deze versie bestaat niet."
 
 
 @pytest.mark.parametrize(("method", "path"), [("POST", f"{BASE}/preview"), ("PUT", BASE)])
