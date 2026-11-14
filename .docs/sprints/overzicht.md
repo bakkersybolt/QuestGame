@@ -172,7 +172,7 @@ Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend le
   - Berichten: commando `signal` (`pattern` `contact`, `color`)
   - Firmware: het lichtpatroon `contact` in de kop
 
-## [ ] Sprint 6b: `sprint-6b-metingen` (tussensprint)
+## [ ] Sprint 6b: [`sprint-6b-metingen`](sprint-6b-metingen/bouwplan.md) (tussensprint)
 
 Besluit 2026-11-14 ([`../ontwerp/09-metingen.md`](../ontwerp/09-metingen.md), schets [`../ontwerp/schetsen/metingen.html`](../ontwerp/schetsen/metingen.html)). Eén beheerpagina #12 Metingen: sensoren, afgeleide waarden en spel op één tijdas, en de spelinstellingen bijstellen. Hangt af van sprint 6 (log, rondjes, energie). Plak 32–35 kunnen vóór sprint 7, met de simulator; plak 36 wacht op plak 20 (rennen herkennen).
 
