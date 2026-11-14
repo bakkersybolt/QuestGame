@@ -47,3 +47,5 @@ export type GameSettingsPreview = Schemas['GameSettingsPreviewRead']
 export type PreviewOuting = Schemas['PreviewOuting']
 export type GameSettingsUpdate = Schemas['GameSettingsUpdate']
 export type GameSettingsSaved = Schemas['GameSettingsSaved']
+/** "Alleen nieuwe rondjes" (`none`) or "Ook alle bestaande rondjes" (`all`). */
+export type Recalculate = Schemas['Recalculate']

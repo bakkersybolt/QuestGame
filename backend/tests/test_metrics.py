@@ -135,6 +135,9 @@ async def test_the_afternoon_has_three_counting_runs_and_both_outings(db):
     assert evaluated.id == afternoon.outing.id and evaluated.passed is True
     assert evaluated.settings_version == 0 and evaluated.evaluated_at is not None
     assert receiving.status == "receiving" and receiving.evaluated_at is None and receiving.passed is None
+    # "log binnen": the chunks arrived at 14:30, after the outing ended; the second outing has no chunks
+    assert evaluated.log_received_at == at(14, 30)
+    assert receiving.log_received_at is None
 
 
 async def test_runs_follow_the_active_settings(db):

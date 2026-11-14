@@ -95,6 +95,7 @@ function slot(minute: number, outside: boolean, run = 0): SensorSlot {
       temp_c: { avg: outside ? 9.5 : 20.5, min: outside ? 9 : 20, max: outside ? 10 : 21 },
       humidity: { avg: outside ? 85 : 45, min: outside ? 84 : 44, max: outside ? 86 : 46 },
       battery_pct: { avg: 78, min: 78, max: 78 },
+      steps: outside ? { avg: 1.83, min: 0, max: 4 } : { avg: 0, min: 0, max: 0 },
       target_distance_m: null,
     },
     weather: { temp_c: 9.8, humidity: 86 },
@@ -147,6 +148,7 @@ export const timelineAfternoon: Timeline = {
         passed: true,
         settings_version: 0,
         evaluated_at: at('14:30'),
+        log_received_at: at('14:29'),
       },
       {
         id: 2,
@@ -156,6 +158,7 @@ export const timelineAfternoon: Timeline = {
         passed: null,
         settings_version: null,
         evaluated_at: null,
+        log_received_at: null,
       },
     ],
   },

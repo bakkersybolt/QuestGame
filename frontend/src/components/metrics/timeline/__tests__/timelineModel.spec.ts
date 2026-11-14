@@ -35,6 +35,8 @@ describe('timeline lanes', () => {
       'temp_c',
       'humidity',
       'battery_pct',
+      // The step counter of the telemetry (since boot), as the backend sends it: another telemetry lane
+      'telemetry:steps',
       'outdoor_score',
       'inout',
       'runs',
@@ -130,7 +132,7 @@ describe('ECharts option', () => {
     expect(timelineHeight(lanes)).toBeGreaterThan(timelineHeight(lanes.slice(0, 3)))
   })
 
-  it('makes outings clickable by name and draws "beoordeeld" and "nu"', () => {
+  it('makes outings clickable by name and draws "log binnen", "beoordeeld" and "nu"', () => {
     const option = buildTimelineOption({ timeline: timelineAfternoon, lanes, now: NOW, colors })
     const series = option.series as Array<{
       id: string
@@ -143,7 +145,7 @@ describe('ECharts option', () => {
     expect(outingIdFromName('outing-2')).toBe(2)
     expect(outingIdFromName('telt mee')).toBeNull()
     const lines = series.find((s) => s.id === 'activity:backdrop')!.markLine!.data as Array<{ name: string }>
-    expect(lines.map((l) => l.name)).toEqual(['beoordeeld', 'nu'])
+    expect(lines.map((l) => l.name)).toEqual(['log binnen', 'beoordeeld', 'nu'])
   })
 
   it('adds the trial calculation as dashed lines only when there is one', () => {

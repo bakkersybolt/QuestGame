@@ -2555,6 +2555,8 @@ export interface components {
             settings_version: number | null;
             /** Evaluated At */
             evaluated_at: string | null;
+            /** Log Received At */
+            log_received_at?: string | null;
         };
         /** TimelineRead */
         TimelineRead: {
@@ -3433,13 +3435,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Nog niet gebouwd */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     metrics_timeline_api_v1_metrics_timeline_get: {
@@ -3488,13 +3483,6 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Nog niet gebouwd */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     read_game_settings_api_v1_settings_game_get: {
@@ -3517,13 +3505,6 @@ export interface operations {
             };
             /** @description Dit mag alleen de beheerder */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Nog niet gebouwd */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3569,13 +3550,6 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Nog niet gebouwd */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     list_game_settings_versions_api_v1_settings_game_versions_get: {
@@ -3598,13 +3572,6 @@ export interface operations {
             };
             /** @description Dit mag alleen de beheerder */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Nog niet gebouwd */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3650,13 +3617,6 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Nog niet gebouwd */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     restore_game_settings_version_api_v1_settings_game_versions__version__restore_post: {
@@ -3701,13 +3661,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-            /** @description Nog niet gebouwd */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

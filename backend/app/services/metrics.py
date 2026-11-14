@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 from app.iot import contract
 from app.models.device import Device, Telemetry
 from app.models.game_event import GameEvent, GameEventKind
-from app.models.log import LogSession
+from app.models.log import LogChunk, LogSession
 from app.models.outing import Outing, OutingStatus
 from app.models.player import Player
 from app.models.quest import Quest, QuestStatus
@@ -393,7 +393,38 @@ async def run_stretches(
     return sorted(runs, key=lambda run: run.start)
 
 
-def _timeline_outing(outing: Outing) -> TimelineOuting:
+def as_utc(moment: datetime) -> datetime:
+    """SQLite returns naive datetimes; treat them as UTC."""
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+async def _log_received(db: AsyncSession, outings: list[Outing]) -> dict[int, datetime]:
+    """Per outing: when the first log chunk of its session arrived after the outing ended ("log binnen")."""
+    ended = [o for o in outings if o.log_session_id is not None and o.ended_at is not None]
+    if not ended:
+        return {}
+    earliest = min(o.ended_at for o in ended if o.ended_at is not None)
+    rows = (
+        await db.execute(
+            select(LogChunk.log_session_id, LogChunk.received_at)
+            .where(LogChunk.log_session_id.in_({o.log_session_id for o in ended}))
+            .where(LogChunk.received_at >= earliest)
+        )
+    ).all()
+    found: dict[int, datetime] = {}
+    for outing in ended:
+        assert outing.ended_at is not None
+        times = [
+            as_utc(received)
+            for session_id, received in rows
+            if session_id == outing.log_session_id and as_utc(received) >= as_utc(outing.ended_at)
+        ]
+        if times:
+            found[outing.id] = min(times)
+    return found
+
+
+def _timeline_outing(outing: Outing, log_received_at: datetime | None = None) -> TimelineOuting:
     result = outing.result
     evaluated = outing.status == OutingStatus.EVALUATED and result is not None
     return TimelineOuting(
@@ -404,6 +435,7 @@ def _timeline_outing(outing: Outing) -> TimelineOuting:
         passed=result.passed if result is not None else None,
         settings_version=result.settings_version if result is not None else None,
         evaluated_at=result.updated_at if evaluated and result is not None else None,
+        log_received_at=log_received_at,
     )
 
 
@@ -444,6 +476,7 @@ async def metrics_timeline(
     scores: list[OutdoorScoreSlot] = []
     runs: list[TimelineRun] = []
     outings: list[Outing] = []
+    log_received: dict[int, datetime] = {}
     if device is not None:
         minutes = (
             await db.scalars(
@@ -480,6 +513,7 @@ async def metrics_timeline(
             ).all()
         )
         runs = await run_stretches(db, device, start, end, outings, cfg)
+        log_received = await _log_received(db, outings)
 
     state = GameState(comm_energy=None, open_quest_id=None, mode=None)
     events: list[GameEvent] = []
@@ -512,7 +546,9 @@ async def metrics_timeline(
         device_id=device.device_id if device else None,
         sensors=sensors,
         derived=TimelineDerived(
-            outdoor_score=scores, runs=runs, outings=[_timeline_outing(outing) for outing in outings]
+            outdoor_score=scores,
+            runs=runs,
+            outings=[_timeline_outing(outing, log_received.get(outing.id)) for outing in outings],
         ),
         game=TimelineGame(state_at_from=state, events=[build_game_event_read(event) for event in events]),
         upcoming=upcoming,

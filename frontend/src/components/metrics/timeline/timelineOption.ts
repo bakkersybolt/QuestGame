@@ -1,7 +1,7 @@
 /**
  * #12 Metingen: the ECharts option of the timeline (sprint 6b, track D). One grid per open lane, under each other,
  * all with the same time axis; `axisPointer.link` draws one crosshair through all of them. Outings are a hatched
- * area over the whole height, with vertical lines at "beoordeeld" and a red line at "nu".
+ * area over the whole height, with vertical lines at "log binnen" and "beoordeeld" and a red line at "nu".
  */
 import type { EChartsOption, MarkAreaComponentOption, MarkLineComponentOption, SeriesOption } from 'echarts'
 
@@ -145,13 +145,23 @@ export function buildTimelineOption({
   /** Hatched outings over the whole height, "beoordeeld" and "nu" as vertical lines; in every lane. */
   function backdrop(first: boolean): { markArea: MarkAreaComponentOption; markLine: MarkLineComponentOption } {
     const lines: NonNullable<MarkLineComponentOption['data']> = outings
-      .filter((o) => o.evaluated_at)
+      .filter((o) => o.log_received_at)
       .map((o) => ({
-        xAxis: ms(o.evaluated_at!),
-        name: 'beoordeeld',
-        lineStyle: { color: colors.muted, type: 'dashed' as const },
-        label: { show: first, formatter: 'beoordeeld', color: colors.muted },
+        xAxis: ms(o.log_received_at!),
+        name: 'log binnen',
+        lineStyle: { color: colors.outing, type: 'dotted' as const },
+        label: { show: first, formatter: 'log binnen', color: colors.muted },
       }))
+    lines.push(
+      ...outings
+        .filter((o) => o.evaluated_at)
+        .map((o) => ({
+          xAxis: ms(o.evaluated_at!),
+          name: 'beoordeeld',
+          lineStyle: { color: colors.muted, type: 'dashed' as const },
+          label: { show: first, formatter: 'beoordeeld', color: colors.muted },
+        })),
+    )
     if (now >= from && now <= to)
       lines.push({
         xAxis: now,

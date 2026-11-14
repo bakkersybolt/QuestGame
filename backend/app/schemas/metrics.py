@@ -157,6 +157,8 @@ class TimelineOuting(BaseModel):
     settings_version: int | None
     # When the evaluation was written (the line "beoordeeld"); None before
     evaluated_at: UtcDatetime | None
+    # First log chunk received after the outing ended (the line "log binnen"); None before
+    log_received_at: UtcDatetime | None = None
 
 
 class TimelineDerived(BaseModel):
