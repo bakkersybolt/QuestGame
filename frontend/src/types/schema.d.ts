@@ -369,6 +369,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metrics/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De tegels 'Nu'
+         * @description Communicator, energy (with the last change), open quest, battery and the components that are not ok.
+         */
+        get: operations["metrics_now_api_v1_metrics_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De tijdlijn
+         * @description Sensors, derived values, game events and the quests that come next for [from, to) (no time limit).
+         *     `device` = device_id (default the one communicator); `resolution` default by the length of the period.
+         */
+        get: operations["metrics_timeline_api_v1_metrics_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De actieve spelinstellingen
+         * @description The active version with per setting its value, default, range, unit and group.
+         */
+        get: operations["read_game_settings_api_v1_settings_game_get"];
+        /**
+         * Opslaan als nieuwe versie
+         * @description A new active version; with `recalculate: all` every closed outing again (not the energy or quests).
+         */
+        put: operations["save_game_settings_api_v1_settings_game_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/game/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle versies
+         * @description All versions, newest first, with note and the changes compared with the version before.
+         */
+        get: operations["list_game_settings_versions_api_v1_settings_game_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/game/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Proefberekening
+         * @description All (or the chosen) outings calculated again with `values`, old against new; nothing is stored.
+         */
+        post: operations["preview_game_settings_api_v1_settings_game_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/game/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Een versie terugzetten
+         * @description The values of an old version as a new active version.
+         */
+        post: operations["restore_game_settings_version_api_v1_settings_game_versions__version__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/play-area": {
         parameters: {
             query?: never;
@@ -680,6 +805,185 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stand van de test-communicator */
+        get: operations["get_status_api_v1_test_mode_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scenario's van de simulator */
+        get: operations["get_scenarios_api_v1_test_mode_scenarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test-communicator aanmaken en aanzetten
+         * @description Creates the device (or gives it a new password), a login code, and connects it to the broker.
+         */
+        post: operations["prepare_device_api_v1_test_mode_device_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Koppelen aan de speler
+         * @description Like the first player login with the code: links the communicator and starts the onboarding.
+         */
+        post: operations["link_api_v1_test_mode_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aanzetten (online) */
+        post: operations["connect_api_v1_test_mode_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uitzetten (offline) */
+        post: operations["disconnect_api_v1_test_mode_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/speed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Snelheid van het log */
+        put: operations["set_speed_api_v1_test_mode_speed_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/outing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Een rondje buiten loggen
+         * @description An afternoon with this many minutes outside and runs; sent right away when online, else later.
+         */
+        post: operations["play_outing_api_v1_test_mode_outing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een scenario van de simulator spelen */
+        post: operations["play_scenario_api_v1_test_mode_scenario_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/test-mode/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Onverstuurd log weggooien */
+        delete: operations["clear_log_api_v1_test_mode_log_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1046,6 +1350,199 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * GameEventKind
+         * @enum {string}
+         */
+        GameEventKind: "energy_changed" | "quest_opened" | "quest_completed" | "quest_partial" | "quest_cancelled" | "message_received" | "guardian_revealed" | "mode_changed" | "onboarding_reset";
+        /**
+         * GameEventRead
+         * @description One game event (also live as `{"type": "game_event", ...}` on /devices/stream).
+         */
+        GameEventRead: {
+            /** Id */
+            id: number;
+            /** Player Id */
+            player_id: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            kind: components["schemas"]["GameEventKind"];
+            /** Energy Before */
+            energy_before?: number | null;
+            /** Energy After */
+            energy_after?: number | null;
+            /** Quest Id */
+            quest_id?: number | null;
+            /** Outing Id */
+            outing_id?: number | null;
+            /** Message Id */
+            message_id?: number | null;
+            /** Detail */
+            detail?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** GameSettingChange */
+        GameSettingChange: {
+            /** Key */
+            key: string;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+        };
+        /** GameSettingRead */
+        GameSettingRead: {
+            /** Key */
+            key: string;
+            group: components["schemas"]["SettingGroup"];
+            /** Value */
+            value: number;
+            /** Default */
+            default: number;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+            /** Step */
+            step: number;
+            /** Unit */
+            unit: string;
+            /** Label */
+            label: string;
+            /** Help */
+            help: string;
+        };
+        /**
+         * GameSettingsPreviewRead
+         * @description Outings that change `passed` first, then newest first.
+         */
+        GameSettingsPreviewRead: {
+            /** Outings */
+            outings: components["schemas"]["PreviewOuting"][];
+            /** Skipped Receiving */
+            skipped_receiving: number;
+        };
+        /** GameSettingsPreviewRequest */
+        GameSettingsPreviewRequest: {
+            values: components["schemas"]["GameSettingsValuesIn"];
+            /** From */
+            from?: string | null;
+            /** To */
+            to?: string | null;
+        };
+        /**
+         * GameSettingsRead
+         * @description The active version (0 = the defaults, no row) with every setting.
+         */
+        GameSettingsRead: {
+            /** Version */
+            version: number;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Settings */
+            settings: components["schemas"]["GameSettingRead"][];
+        };
+        /** GameSettingsSaved */
+        GameSettingsSaved: {
+            /** Version */
+            version: number;
+            /** Recalculated */
+            recalculated: number;
+            /** Skipped Receiving */
+            skipped_receiving: number;
+        };
+        /** GameSettingsUpdate */
+        GameSettingsUpdate: {
+            values: components["schemas"]["GameSettingsValuesIn"];
+            /** Note */
+            note?: string | null;
+            /** @default none */
+            recalculate: components["schemas"]["Recalculate"];
+        };
+        /**
+         * GameSettingsValuesIn
+         * @description Chosen values per key; a missing key keeps its default.
+         */
+        GameSettingsValuesIn: {
+            /** Sats Full */
+            sats_full?: number | null;
+            /** Sats Half */
+            sats_half?: number | null;
+            /** Wifi Weak Dbm */
+            wifi_weak_dbm?: number | null;
+            /** Temp Max Diff C */
+            temp_max_diff_c?: number | null;
+            /** Humidity Max Diff */
+            humidity_max_diff?: number | null;
+            /** Weight Sats */
+            weight_sats?: number | null;
+            /** Weight Wifi */
+            weight_wifi?: number | null;
+            /** Weight Temp */
+            weight_temp?: number | null;
+            /** Weight Humidity */
+            weight_humidity?: number | null;
+            /** Outdoor Threshold */
+            outdoor_threshold?: number | null;
+            /** Outing Close Indoor Minutes */
+            outing_close_indoor_minutes?: number | null;
+            /** Max Gap Minutes */
+            max_gap_minutes?: number | null;
+            /** Min Outdoor Minutes */
+            min_outdoor_minutes?: number | null;
+            /** Receiving Idle Minutes */
+            receiving_idle_minutes?: number | null;
+            /** Run Tolerance S */
+            run_tolerance_s?: number | null;
+            /** Max Gap Seconds */
+            max_gap_seconds?: number | null;
+            /** Start Comm Energy */
+            start_comm_energy?: number | null;
+            /** Onboarding Quest Reward */
+            onboarding_quest_reward?: number | null;
+            /** Series Reward 1 */
+            series_reward_1?: number | null;
+            /** Series Reward 2 */
+            series_reward_2?: number | null;
+            /** Series Reward 3 */
+            series_reward_3?: number | null;
+            /** First Contact Energy */
+            first_contact_energy?: number | null;
+        };
+        /** GameSettingsVersionRead */
+        GameSettingsVersionRead: {
+            /** Version */
+            version: number;
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Changes */
+            changes: components["schemas"]["GameSettingChange"][];
+        };
+        /**
+         * GameState
+         * @description The state of the game at `from`, so the lanes start at the right level.
+         */
+        GameState: {
+            /** Comm Energy */
+            comm_energy: number | null;
+            /** Open Quest Id */
+            open_quest_id: number | null;
+            /** Mode */
+            mode: string | null;
+        };
         /** GeoJsonLineString */
         GeoJsonLineString: {
             /**
@@ -1239,6 +1736,88 @@ export interface components {
          * @enum {string}
          */
         MeterState: "working" | "needs_repair";
+        /** MetricsNowRead */
+        MetricsNowRead: {
+            device: components["schemas"]["NowDevice"] | null;
+            energy: components["schemas"]["NowEnergy"] | null;
+            quest: components["schemas"]["NowQuest"] | null;
+            battery: components["schemas"]["NowBattery"] | null;
+            sensors: components["schemas"]["NowSensors"];
+        };
+        /** NowBattery */
+        NowBattery: {
+            /** Pct */
+            pct: number;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /** Hours Left */
+            hours_left: number | null;
+        };
+        /** NowDevice */
+        NowDevice: {
+            /** Device Id */
+            device_id: string;
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Firmware */
+            firmware: string | null;
+        };
+        /** NowEnergy */
+        NowEnergy: {
+            /** Value */
+            value: number;
+            last_change: components["schemas"]["GameEventRead"] | null;
+        };
+        /** NowQuest */
+        NowQuest: {
+            /** Id */
+            id: number;
+            /** Quest Type */
+            quest_type: string;
+            /** Instruction */
+            instruction: string;
+            /** Reward */
+            reward: number;
+            /** Series Step */
+            series_step: number | null;
+            /** Series Total */
+            series_total: number | null;
+        };
+        /** NowSensors */
+        NowSensors: {
+            /** Not Ok */
+            not_ok: number;
+            /** First */
+            first: string | null;
+        };
+        /** OutdoorScoreSlot */
+        OutdoorScoreSlot: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Outdoor Score */
+            outdoor_score: number | null;
+        };
+        /** OutingCalculation */
+        OutingCalculation: {
+            /** Outdoor Seconds */
+            outdoor_seconds: number;
+            /** Runs */
+            runs: number;
+            /** Fraction */
+            fraction: number | null;
+            /** Passed */
+            passed: boolean | null;
+        };
         /** OutingList */
         OutingList: {
             /** Items */
@@ -1673,6 +2252,22 @@ export interface components {
             /** Osm Id */
             osm_id: string | null;
         };
+        /** PreviewOuting */
+        PreviewOuting: {
+            /** Outing Id */
+            outing_id: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Quest Type */
+            quest_type: string | null;
+            old: components["schemas"]["OutingCalculation"];
+            new: components["schemas"]["OutingCalculation"];
+            /** Passed Changed */
+            passed_changed: boolean;
+        };
         /** QuestRead */
         QuestRead: {
             /** Id */
@@ -1715,6 +2310,11 @@ export interface components {
          */
         QuestStatus: "open" | "completed" | "partial" | "cancelled";
         /**
+         * Recalculate
+         * @enum {string}
+         */
+        Recalculate: "none" | "all";
+        /**
          * Requirement
          * @description What a requirement of a quest measures (`RequirementResult.requirement`), one per quest type.
          * @enum {string}
@@ -1737,10 +2337,46 @@ export interface components {
             met: boolean;
         };
         /**
+         * Resolution
+         * @enum {string}
+         */
+        Resolution: "minute" | "15m" | "hour" | "day";
+        /**
          * Role
          * @enum {string}
          */
         Role: "admin" | "player";
+        /**
+         * SensorSlot
+         * @description One time slot (minute, 15 minutes, hour or day) of the sensor lanes.
+         */
+        SensorSlot: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            activity: components["schemas"]["ActivityCounts"];
+            /** Steps */
+            steps: number;
+            /** Values */
+            values: {
+                [key: string]: components["schemas"]["ValueStats"] | null;
+            };
+            weather: components["schemas"]["SlotWeather"] | null;
+        };
+        /**
+         * SettingGroup
+         * @enum {string}
+         */
+        SettingGroup: "outdoor_score" | "outings" | "runs" | "energy";
+        /** SlotWeather */
+        SlotWeather: {
+            /** Temp C */
+            temp_c: number | null;
+            /** Humidity */
+            humidity: number | null;
+        };
         /** TelemetryRead */
         TelemetryRead: {
             /**
@@ -1754,6 +2390,67 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /** TestModeStatus */
+        TestModeStatus: {
+            /** Device Id */
+            device_id: string;
+            /** Exists */
+            exists: boolean;
+            /** Prepared */
+            prepared: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Connecting */
+            connecting: boolean;
+            /** Error */
+            error: string | null;
+            /** Login Code */
+            login_code: string | null;
+            /** Linked */
+            linked: boolean;
+            /** Mode */
+            mode: string | null;
+            /** Compass Mode */
+            compass_mode: string | null;
+            /** Speed */
+            speed: number | null;
+            /** Playing */
+            playing: boolean;
+            /** Last Step */
+            last_step: string | null;
+            /** Unlogged */
+            unlogged: number;
+            /** Pending */
+            pending: number;
+            /** Sent */
+            sent: number;
+            /** Acked */
+            acked: number;
+        };
+        /** TestOutingCreate */
+        TestOutingCreate: {
+            /**
+             * Outdoor Minutes
+             * @default 10
+             */
+            outdoor_minutes: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /**
+             * Run Seconds
+             * @default 22
+             */
+            run_seconds: number;
+            /**
+             * Place
+             * @default outdoor
+             * @enum {string}
+             */
+            place: "outdoor" | "doorstep";
         };
         /**
          * TestQuestCreate
@@ -1785,6 +2482,47 @@ export interface components {
             /** Instruction */
             instruction: string;
         };
+        /** TestScenario */
+        TestScenario: {
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: components["schemas"]["TestScenarioStep"][];
+        };
+        /** TestScenarioCreate */
+        TestScenarioCreate: {
+            /** Name */
+            name: string;
+            /** Step */
+            step?: number | null;
+        };
+        /** TestScenarioStep */
+        TestScenarioStep: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
+        /** TestSpeedUpdate */
+        TestSpeedUpdate: {
+            /** Speed */
+            speed: number;
+        };
+        /** TimelineDerived */
+        TimelineDerived: {
+            /** Outdoor Score */
+            outdoor_score: components["schemas"]["OutdoorScoreSlot"][];
+            /** Runs */
+            runs: components["schemas"]["TimelineRun"][];
+            /** Outings */
+            outings: components["schemas"]["TimelineOuting"][];
+        };
+        /** TimelineGame */
+        TimelineGame: {
+            state_at_from: components["schemas"]["GameState"];
+            /** Events */
+            events: components["schemas"]["GameEventRead"][];
+        };
         /** TimelineMinute */
         TimelineMinute: {
             /**
@@ -1799,6 +2537,74 @@ export interface components {
              */
             outdoor_score: number;
         };
+        /** TimelineOuting */
+        TimelineOuting: {
+            /** Id */
+            id: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            status: components["schemas"]["OutingStatus"];
+            /** Passed */
+            passed: boolean | null;
+            /** Settings Version */
+            settings_version: number | null;
+            /** Evaluated At */
+            evaluated_at: string | null;
+        };
+        /** TimelineRead */
+        TimelineRead: {
+            /**
+             * From
+             * Format: date-time
+             */
+            from: string;
+            /**
+             * To
+             * Format: date-time
+             */
+            to: string;
+            resolution: components["schemas"]["Resolution"];
+            /** Device Id */
+            device_id: string | null;
+            /** Sensors */
+            sensors: components["schemas"]["SensorSlot"][];
+            derived: components["schemas"]["TimelineDerived"];
+            game: components["schemas"]["TimelineGame"];
+            /** Upcoming */
+            upcoming: components["schemas"]["UpcomingQuest"][];
+        };
+        /**
+         * TimelineRun
+         * @description A run stretch (outings.stretches with the active settings).
+         */
+        TimelineRun: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Counts */
+            counts: boolean;
+        };
+        /** UpcomingQuest */
+        UpcomingQuest: {
+            /** Quest Type */
+            quest_type: string;
+            /** Instruction */
+            instruction: string;
+            /** Reward */
+            reward: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1811,6 +2617,15 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValueStats */
+        ValueStats: {
+            /** Avg */
+            avg: number;
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
         };
         /**
          * YardFeatureCreate
@@ -2593,6 +3408,309 @@ export interface operations {
             };
         };
     };
+    metrics_now_api_v1_metrics_now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsNowRead"];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    metrics_timeline_api_v1_metrics_timeline_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                device?: string | null;
+                resolution?: components["schemas"]["Resolution"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineRead"];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deze communicator bestaat niet meer. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_game_settings_api_v1_settings_game_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettingsRead"];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_game_settings_api_v1_settings_game_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettingsSaved"];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_game_settings_versions_api_v1_settings_game_versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettingsVersionRead"][];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    preview_game_settings_api_v1_settings_game_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameSettingsPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettingsPreviewRead"];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restore_game_settings_version_api_v1_settings_game_versions__version__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSettingsSaved"];
+                };
+            };
+            /** @description Dit mag alleen de beheerder */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deze versie bestaat niet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Nog niet gebouwd */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_play_area_api_v1_play_area_get: {
         parameters: {
             query?: never;
@@ -3291,6 +4409,245 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_status_api_v1_test_mode_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+        };
+    };
+    get_scenarios_api_v1_test_mode_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestScenario"][];
+                };
+            };
+        };
+    };
+    prepare_device_api_v1_test_mode_device_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+        };
+    };
+    link_api_v1_test_mode_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+        };
+    };
+    connect_api_v1_test_mode_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_test_mode_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+        };
+    };
+    set_speed_api_v1_test_mode_speed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestSpeedUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    play_outing_api_v1_test_mode_outing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestOutingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    play_scenario_api_v1_test_mode_scenario_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestScenarioCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_log_api_v1_test_mode_log_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestModeStatus"];
+                };
             };
         };
     };

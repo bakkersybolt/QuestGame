@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { notifyUnauthorized } from '@/services/api'
 import type { DeviceEvent } from '@/types/device'
+import type { GameEventKind, GameEventMessage } from '@/types/metrics'
 import type { OutingEvent, OutingStatus } from '@/types/outing'
 
 const RETRY_MS = 3000
@@ -19,7 +20,10 @@ export function streamUrl(location: Pick<Location, 'protocol' | 'host'> = window
   return `${protocol}//${location.host}${base}/devices/stream`
 }
 
-/** The event types of `DeviceEvent`; other types on the stream (`outing`, `log_chunk`) never reach `onEvent`. */
+/**
+ * The event types of `DeviceEvent`; other types on the stream (`outing`, `game_event`, `log_chunk`) never reach
+ * `onEvent`.
+ */
 const DEVICE_EVENT_TYPES: ReadonlySet<string> = new Set<DeviceEvent['type']>([
   'hello',
   'telemetry',
@@ -53,16 +57,44 @@ export function isOutingEvent(value: unknown): value is OutingEvent {
   )
 }
 
+const GAME_EVENT_KINDS: ReadonlySet<string> = new Set<GameEventKind>([
+  'energy_changed',
+  'quest_opened',
+  'quest_completed',
+  'quest_partial',
+  'quest_cancelled',
+  'message_received',
+  'guardian_revealed',
+  'mode_changed',
+  'onboarding_reset',
+])
+
+/** `{"type": "game_event", "id", "player_id", "occurred_at", "kind", …}` (sprint 6b, after every game change). */
+export function isGameEventMessage(value: unknown): value is GameEventMessage {
+  if (typeOf(value) !== 'game_event') return false
+  const event = value as Record<string, unknown>
+  return (
+    typeof event.id === 'number' &&
+    typeof event.player_id === 'number' &&
+    typeof event.occurred_at === 'string' &&
+    typeof event.kind === 'string' &&
+    GAME_EVENT_KINDS.has(event.kind)
+  )
+}
+
 export interface DeviceStreamOptions {
   /** Live events of outings (#6, #7). */
   onOuting?: (event: OutingEvent) => void
+  /** Live game events (#12). */
+  onGameEvent?: (event: GameEventMessage) => void
   /** After the connection came back: events may have been missed meanwhile, so reload. */
   onReconnect?: () => void
 }
 
 /**
  * Live events of all devices (telemetry, status, info, log, ack, …) and of outings while the component is mounted.
- * Device events go to `onEvent`, outing events only to `options.onOuting`. Reconnects by itself, except after close
+ * Device events go to `onEvent`, outing events only to `options.onOuting`, game events only to
+ * `options.onGameEvent`. Reconnects by itself, except after close
  * code 4401 (not logged in): then it goes to the login screen. `connected` is false while there is no connection,
  * `brokerConnected` false when the backend has no connection to the MQTT broker; `status` is meant for
  * `data-socket-status` (tests wait for `open` instead of fixed delays).
@@ -93,6 +125,10 @@ export function useDeviceStream(onEvent: (event: DeviceEvent) => void, options: 
       }
       if (isOutingEvent(event)) {
         options.onOuting?.(event)
+        return
+      }
+      if (isGameEventMessage(event)) {
+        options.onGameEvent?.(event)
         return
       }
       const type = typeOf(event)
