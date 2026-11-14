@@ -82,7 +82,7 @@ async def test_upgrade_from_empty_matches_the_models(engine):
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
         version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0008_outings"
+    assert version == "0009_metrics"
 
 
 @needs_postgres
@@ -237,3 +237,82 @@ async def test_upgrade_on_sqlite_matches_the_models(tmp_path):
     async with engine.connect() as connection:
         assert await connection.run_sync(_differences) == []
     await engine.dispose()
+
+
+METRICS_TABLES = {"game_events", "sensor_minutes", "game_settings"}
+
+
+def _game_before_metrics(connection: Connection) -> None:
+    """A player as sprint 6 left it (migration 0008): onboarded, the first quest done (+30) with a result,
+    the series step open, a cancelled test quest, two messages and the buddy revealed."""
+    command.upgrade(alembic_config(connection), "0008_outings")
+    statements = [
+        "INSERT INTO players (id, name, comm_energy, buddy_element, onboarded_at) "
+        "VALUES (1, 'Speler', 35, 'wind', '2026-11-01 10:00+00')",
+        "INSERT INTO devices (id, device_id, name, online, player_id, mode) "
+        "VALUES (1, 'comm-1', 'Comm', false, 1, 'low_energy')",
+        "INSERT INTO quests (id, player_id, source, quest_type, params, instruction, energy_reward, status, "
+        "created_at, updated_at) VALUES "
+        "(1, 1, 'onboarding', 'run_intervals', '{}', 'Ren', 30, 'completed', "
+        "'2026-11-01 10:00+00', '2026-11-02 12:00+00'), "
+        "(2, 1, 'onboarding', 'be_outside', '{}', 'Buiten', 25, 'open', "
+        "'2026-11-01 11:05+00', '2026-11-01 11:05+00'), "
+        "(3, 1, 'test', 'go_to_place', '{}', 'Ga', 10, 'cancelled', "
+        "'2026-11-01 10:30+00', '2026-11-01 10:40+00')",
+        "INSERT INTO outings (id, device_pk, quest_id, started_at, status) "
+        "VALUES (1, 1, 1, '2026-11-01 10:45+00', 'evaluated')",
+        "INSERT INTO outing_results (outing_id, outdoor_seconds, steps, runs, details, timeline, passed, "
+        "energy_gained, created_at) VALUES (1, 600, 0, '[]', '[]', '[]', true, 30, '2026-11-01 11:05+00')",
+        "INSERT INTO messages (id, player_id, text, created_at) VALUES "
+        "(1, 1, 'laag', '2026-11-01 10:00+00'), (2, 1, 'contact', '2026-11-01 11:05+00')",
+        "INSERT INTO guardians (player_id, element, status, revealed_at) "
+        "VALUES (1, 'wind', 'offline', '2026-11-01 11:05+00')",
+    ]
+    for statement in statements:
+        connection.execute(text(statement))
+
+
+def _downgrade_to_outings(connection: Connection) -> None:
+    command.downgrade(alembic_config(connection), "0008_outings")
+
+
+@needs_postgres
+async def test_metrics_upgrade_backfills_game_events(engine):
+    async with engine.begin() as connection:
+        await connection.run_sync(_game_before_metrics)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
+        rows = (
+            await connection.execute(
+                text(
+                    "SELECT kind, energy_before, energy_after, quest_id, outing_id, message_id, "
+                    "to_char(occurred_at AT TIME ZONE 'UTC', 'DD HH24:MI') FROM game_events ORDER BY id"
+                )
+            )
+        ).all()
+        version = await connection.scalar(text("SELECT settings_version FROM outing_results"))
+    assert version == 0
+    assert [tuple(row) for row in rows] == [
+        ("energy_changed", None, 5, None, None, None, "01 10:00"),
+        ("quest_opened", None, None, 1, None, None, "01 10:00"),
+        ("message_received", None, None, None, None, 1, "01 10:00"),
+        ("quest_opened", None, None, 3, None, None, "01 10:30"),
+        ("quest_cancelled", None, None, 3, None, None, "01 10:40"),
+        ("energy_changed", 5, 35, 1, 1, None, "01 11:05"),
+        ("quest_completed", None, None, 1, 1, None, "01 11:05"),
+        ("quest_opened", None, None, 2, None, None, "01 11:05"),
+        ("message_received", None, None, None, None, 2, "01 11:05"),
+        ("guardian_revealed", None, None, None, None, None, "01 11:05"),
+    ]
+
+
+@needs_postgres
+async def test_metrics_downgrade_and_upgrade_again(engine):
+    await run_migrations(engine)
+    async with engine.begin() as connection:
+        await connection.run_sync(_downgrade_to_outings)
+        assert not METRICS_TABLES & await connection.run_sync(_tables)
+    await run_migrations(engine)
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_differences) == []
