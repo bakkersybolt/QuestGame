@@ -14,7 +14,7 @@
 
 ## Omvang
 
-Eén speler, één communicator die continu logt zolang hij aanstaat (herzien 2026-11-07). Dat is ± 100–200 KB log per uur aan; met een paar uur per dag blijft het ruim binnen de bewaartermijn van 30 dagen voor `log_chunks`. De database blijft klein; prestaties zijn geen punt.
+Eén speler, één communicator die continu logt zolang hij aanstaat (herzien 2026-11-07). Dat is ± 100–200 KB log per uur aan; met een paar uur per dag is dat enkele honderden MB per jaar. Sinds het besluit over #12 Metingen (2026-11-14) is er geen tijdgrens meer: het log en de metingen blijven bewaard, zodat alle rondjes met nieuwe instellingen opnieuw te berekenen zijn. Voor lange periodes zijn er minuutwaarden (`sensor_minutes`). De database blijft klein genoeg voor de hobbyserver.
 
 ## Gegevens
 

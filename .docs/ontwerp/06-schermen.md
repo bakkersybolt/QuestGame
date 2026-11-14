@@ -166,6 +166,17 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 - **Toestanden:** controller offline → "Start", "Ping" en "Opnemen" staan uit, met de uitleg "De controller is niet verbonden". Tijdens een OTA-update weigert de controller `live`: "De controller is bezig met bijwerken".
 - **Toegang:** beheerder.
 
+### #12 Metingen
+
+- **Route:** `/metingen` (tab Instellingen: `?tab=instellingen`), in het beheermenu tussen Rondjes en Apparaten
+- **Doel:** alles wat de communicator meet, wat de backend daaruit afleidt en wat dat betekent voor het spel, op één tijdas; en de spelinstellingen bijstellen met een proefberekening.
+- **Ontwerp:** [09-metingen.md](09-metingen.md), schets [`schetsen/metingen.html`](schetsen/metingen.html).
+- **Inhoud:** tegels "Nu" (`GET /metrics/now`); de tijdlijn met de lagen Sensoren, Afgeleid en Spel en de kolom Hierna (`GET /metrics/timeline`), live via `/devices/stream`; tab Instellingen (`/settings/game`).
+- **Acties:** periode kiezen (1 uur, Vandaag, 7 dagen, Alles, vorige/volgende, datum); banen in- en uitklappen; een klik op een rondje opent #7; "Proberen", "Opslaan" (met "Alleen nieuwe rondjes" of "Ook alle bestaande rondjes"), "Terugzetten" van een versie.
+- **Toestanden:** geen data → "Nog geen metingen. Zet de communicator aan of start de simulator."; communicator offline → de tegel en de tijdlijn tonen het laatste contact; een rondje dat nog binnenkomt → gestippelde balk; proefberekening bezig → voortgang; een ongeldige waarde → uitleg bij het veld.
+- **Opbouw:** compact; de tijdlijn scrolt horizontaal op een telefoon, de tegels stapelen.
+- **Toegang:** beheerder.
+
 ### Help (bestaat)
 
 - **Route:** `/help`, `/help/:category/:slug`
@@ -182,3 +193,4 @@ Toestanden overal, tenzij hieronder anders staat: een skelet tijdens het laden, 
 | Kalibratie van rennen | #9 |
 | Kompas uitproberen (testopdracht "Ga naar …") | #9 (de speler ziet de opdracht op #2) |
 | Onboarding opnieuw testen | #8 |
+| Metingen bekijken en spelinstellingen bijstellen | #12 (rondje in detail: #7) |
