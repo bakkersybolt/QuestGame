@@ -175,7 +175,7 @@ export function useMetricsTimeline(options: MetricsTimelineOptions = {}) {
     void load()
   }
 
-  // Live: a stored log chunk or outing change arrives as `outing`; game events also update the timeline at once.
+  // Live: a stored log chunk (`log_chunk`) or outing change (`outing`) reloads; game events also update at once.
   function onGameEvent(event: GameEventMessage): void {
     if (!isLive.value) return
     const { type: _type, ...gameEvent } = event
@@ -187,6 +187,9 @@ export function useMetricsTimeline(options: MetricsTimelineOptions = {}) {
 
   const { status: socketStatus } = useDeviceStream(() => {}, {
     onOuting: () => {
+      if (isLive.value) void reloadSoon()
+    },
+    onLogChunk: () => {
       if (isLive.value) void reloadSoon()
     },
     onGameEvent,

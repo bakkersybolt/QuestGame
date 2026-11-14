@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 
 import {
   type DeviceStreamOptions,
+  type LogChunkEvent,
   isGameEventMessage,
   isOutingEvent,
   streamUrl,
@@ -111,6 +112,28 @@ describe('useDeviceStream', () => {
     expect(games).toEqual([liveGameEvent])
     expect(events).toHaveLength(0)
     expect(outings).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('sends log chunks only to onLogChunk', () => {
+    const events: DeviceEvent[] = []
+    const chunks: LogChunkEvent[] = []
+    const { wrapper } = mountStream((e) => events.push(e), { onLogChunk: (e) => chunks.push(e) })
+    const socket = FakeWebSocket.last
+    socket.open()
+    const chunk: LogChunkEvent = {
+      type: 'log_chunk',
+      device_id: 'comm-1',
+      at: '2026-11-07T14:30:00Z',
+      session_id: '3f9a1c2e',
+      seq: 4,
+      seconds: 60,
+      duplicate: false,
+    }
+    socket.emit(chunk)
+    socket.emitRaw(JSON.stringify({ type: 'log_chunk', device_id: 'comm-1' }))
+    expect(chunks).toEqual([chunk])
+    expect(events).toHaveLength(0)
     wrapper.unmount()
   })
 

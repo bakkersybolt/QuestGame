@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 
+import type { LogChunkEvent } from '@/composables/useDeviceStream'
 import type { DeviceEvent } from '@/types/device'
 import type { GameEventMessage } from '@/types/metrics'
 import type { OutingEvent } from '@/types/outing'
@@ -30,7 +31,7 @@ export class FakeWebSocket {
     this.onopen?.()
   }
 
-  emit(event: DeviceEvent | OutingEvent | GameEventMessage): void {
+  emit(event: DeviceEvent | OutingEvent | GameEventMessage | LogChunkEvent): void {
     this.emitRaw(JSON.stringify(event))
   }
 

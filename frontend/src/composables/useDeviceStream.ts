@@ -82,11 +82,35 @@ export function isGameEventMessage(value: unknown): value is GameEventMessage {
   )
 }
 
+/** `{"type": "log_chunk", "device_id", "at", "session_id", "seq", "seconds", "duplicate"}` (log sync, every chunk). */
+export interface LogChunkEvent {
+  type: 'log_chunk'
+  device_id: string
+  at: string
+  session_id: string
+  seq: number
+  seconds: number
+  duplicate: boolean
+}
+
+export function isLogChunkEvent(value: unknown): value is LogChunkEvent {
+  if (typeOf(value) !== 'log_chunk') return false
+  const event = value as Record<string, unknown>
+  return (
+    typeof event.device_id === 'string' &&
+    typeof event.session_id === 'string' &&
+    typeof event.seq === 'number' &&
+    typeof event.duplicate === 'boolean'
+  )
+}
+
 export interface DeviceStreamOptions {
   /** Live events of outings (#6, #7). */
   onOuting?: (event: OutingEvent) => void
   /** Live game events (#12). */
   onGameEvent?: (event: GameEventMessage) => void
+  /** Every stored log chunk (#12: new sensor minutes). */
+  onLogChunk?: (event: LogChunkEvent) => void
   /** After the connection came back: events may have been missed meanwhile, so reload. */
   onReconnect?: () => void
 }
@@ -94,7 +118,7 @@ export interface DeviceStreamOptions {
 /**
  * Live events of all devices (telemetry, status, info, log, ack, …) and of outings while the component is mounted.
  * Device events go to `onEvent`, outing events only to `options.onOuting`, game events only to
- * `options.onGameEvent`. Reconnects by itself, except after close
+ * `options.onGameEvent`, log chunks only to `options.onLogChunk`. Reconnects by itself, except after close
  * code 4401 (not logged in): then it goes to the login screen. `connected` is false while there is no connection,
  * `brokerConnected` false when the backend has no connection to the MQTT broker; `status` is meant for
  * `data-socket-status` (tests wait for `open` instead of fixed delays).
@@ -129,6 +153,10 @@ export function useDeviceStream(onEvent: (event: DeviceEvent) => void, options: 
       }
       if (isGameEventMessage(event)) {
         options.onGameEvent?.(event)
+        return
+      }
+      if (isLogChunkEvent(event)) {
+        options.onLogChunk?.(event)
         return
       }
       const type = typeOf(event)
