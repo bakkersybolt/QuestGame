@@ -377,3 +377,33 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 
 ### Bugfixes
 - `test_console.py`: de test hing van de datum af en faalde daardoor (e628d61).
+
+## Stand na fase 2 (Tracks) – klaar
+
+### Backend
+- **A** – `services/sensor_minutes.py`:
+  - Een minuut wordt altijd opnieuw berekend uit de ruwe regels in `log_chunks`. Daardoor maakt het niet uit of een stuk dubbel binnenkomt of in welke volgorde.
+  - `update_for_chunk`, `rebuild`, `rescore`, `refresh_session` en `summarise`.
+  - `outdoor_score` is null in een minuut zonder signaal.
+  - CLI: `python -m app.cli.rebuild_sensor_minutes [--device]`.
+- **B** – `services/metrics.py` met `metrics_now` en `metrics_timeline`, en het endpoint `endpoints/metrics.py`.
+  - Bij grove resoluties is de activiteit het gemiddelde aantal seconden per gemeten minuut (het schema laat maximaal 60 toe).
+  - Een onbekende `device` geeft 404.
+- **C** – `services/game_settings.py`: `read_settings`, `list_versions`, `save` (advisory lock), `restore`, `preview` (altijd een rollback) en `recalculate_all` (daarna `rescore`).
+
+### Frontend
+- **D** – `MetricsView` (tabs, `data-socket-status`), `components/metrics/now/NowTiles.vue`, `components/metrics/timeline/*` (ECharts met de SVG-renderer) en `useMetricsTimeline`.
+- **E** – `GameSettingsPanel`, `PreviewTable` en `SettingsVersions`, met `useGameSettings`. Koppeling tussen de twee: `emit('preview', GameSettingsPreview | null)`.
+
+### Controles na de merge
+- Pytest: 1405 geslaagd. Ruff: geen meldingen.
+- Frontend: lint en build geslaagd; 722 tests geslaagd.
+
+### Nog open voor fase 3
+1. De lijn "log binnen" ontbreekt: `TimelineOuting` heeft geen veld `log_received_at`.
+2. `log_chunk` komt niet live binnen via `useDeviceStream`; de pagina ververst nu via `outing` en `game_event`.
+3. De drempellijnen in de tijdlijn gebruiken vaste standaardwaarden in plaats van de actieve instellingen.
+4. Terugzetten (`restore`) herberekent niets. De API heeft geen `recalculate`, en dat is in lijn met "Alleen nieuwe rondjes".
+5. Het type `Recalculate` wordt niet geëxporteerd uit `types/metrics.ts`.
+6. `update_for_chunk` haalt het weer op terwijl de transactie open staat (tot ongeveer 10 s bij een trage Open-Meteo).
+7. De chunk van `MetricsView` is 584 kB. De route is lazy, dus alleen de beheerpagina laadt hem.
