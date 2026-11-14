@@ -176,25 +176,25 @@ Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend le
 
 Besluit 2026-11-14 ([`../ontwerp/09-metingen.md`](../ontwerp/09-metingen.md), schets [`../ontwerp/schetsen/metingen.html`](../ontwerp/schetsen/metingen.html)). Eén beheerpagina #12 Metingen: sensoren, afgeleide waarden en spel op één tijdas, en de spelinstellingen bijstellen. Hangt af van sprint 6 (log, rondjes, energie). Plak 32–35 kunnen vóór sprint 7, met de simulator; plak 36 wacht op plak 20 (rennen herkennen).
 
-- [ ] **32. Spelgebeurtenissen en geen tijdgrens:** elke wijziging van energie, opdracht, bericht, onthulling en kopstand wordt met tijd vastgelegd, en het log en de metingen blijven bewaard.
+- [x] **32. Spelgebeurtenissen en geen tijdgrens:** elke wijziging van energie, opdracht, bericht, onthulling en kopstand wordt met tijd vastgelegd, en het log en de metingen blijven bewaard.
   - Entiteiten: `game_events` (met overzetten van bestaande data), `sensor_minutes` (bijgewerkt bij elk logstuk, opnieuw op te bouwen); standaard `LOG_KEEP_DAYS` en `TELEMETRY_KEEP_DAYS` = 0
   - Endpoints: geen nieuwe; WebSocket-bericht `game_event`
   - Schermen: geen
   - Berichten: geen
   - Firmware: geen
-- [ ] **33. Tijdlijn:** de beheerder ziet op #12 de tegels "Nu" en de tijdlijn met de lagen Sensoren, Afgeleid en Spel op één tijdas, met de kolom Hierna, hover, periodes en live bijwerken.
+- [x] **33. Tijdlijn:** de beheerder ziet op #12 de tegels "Nu" en de tijdlijn met de lagen Sensoren, Afgeleid en Spel op één tijdas, met de kolom Hierna, hover, periodes en live bijwerken.
   - Entiteiten: geen nieuwe
   - Endpoints: `GET /metrics/now`, `GET /metrics/timeline`
   - Schermen: #12 Metingen (menu Beheer)
   - Berichten: geen
   - Firmware: geen
-- [ ] **34. Spelinstellingen in versies:** de vaste waarden uit de code (buiten-score, rondjes, renstukken, energie en de reeks "verder opladen") komen uit de actieve versie van de instellingen; elk resultaat onthoudt zijn versie.
+- [x] **34. Spelinstellingen in versies:** de vaste waarden uit de code (buiten-score, rondjes, renstukken, energie en de reeks "verder opladen") komen uit de actieve versie van de instellingen; elk resultaat onthoudt zijn versie.
   - Entiteiten: `game_settings`, `outing_results.settings_version`; `OUTING_CLOSE_INDOOR_MINUTES` wordt een spelinstelling
   - Endpoints: `GET /settings/game`, `GET /settings/game/versions`, `PUT /settings/game`, `POST /settings/game/versions/{version}/restore`
   - Schermen: #12, tab Instellingen (zonder proefberekening)
   - Berichten: geen
   - Firmware: geen
-- [ ] **35. Proefberekening en alles herberekenen:** de beheerder probeert nieuwe waarden op alle rondjes, ziet oud tegenover nieuw (ook als stippellijn in de tijdlijn) en past ze toe op nieuwe of op alle rondjes.
+- [x] **35. Proefberekening en alles herberekenen:** de beheerder probeert nieuwe waarden op alle rondjes, ziet oud tegenover nieuw (ook als stippellijn in de tijdlijn) en past ze toe op nieuwe of op alle rondjes.
   - Entiteiten: geen nieuwe
   - Endpoints: `POST /settings/game/preview`, `PUT /settings/game` met `recalculate: "all"`
   - Schermen: #12, tab Instellingen en tijdlijn
