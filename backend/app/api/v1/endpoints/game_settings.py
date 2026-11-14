@@ -1,12 +1,12 @@
 """#12 Metingen, tab Instellingen (sprint 6b, plak 34-35; admin only): the game settings in versions.
 
-Stubs of the foundation (501); track C builds them in app/services/game_settings.py. Error codes: build plan
-sprint 6b, foutcodetabel (a value out of range or an unknown key: 422 per key from the schema).
+The logic is in app/services/game_settings.py. Error codes: build plan sprint 6b, foutcodetabel (a value out
+of range or an unknown key: 422 per key from the schema).
 """
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 
-from app.api.deps import ADMIN_ONLY, DbSession, Iot, not_built
+from app.api.deps import ADMIN_ONLY, DbSession, Iot
 from app.schemas.game_settings import (
     GameSettingsPreviewRead,
     GameSettingsPreviewRequest,
@@ -14,14 +14,15 @@ from app.schemas.game_settings import (
     GameSettingsSaved,
     GameSettingsUpdate,
     GameSettingsVersionRead,
+    chosen_values,
 )
+from app.services import game_settings
 
 router = APIRouter()
 
 VERSION_GONE = "Deze versie bestaat niet."
 ADMIN_RESPONSES: dict[int | str, dict[str, str]] = {
     status.HTTP_403_FORBIDDEN: {"description": ADMIN_ONLY},
-    status.HTTP_501_NOT_IMPLEMENTED: {"description": "Nog niet gebouwd"},
 }
 
 
@@ -30,7 +31,7 @@ ADMIN_RESPONSES: dict[int | str, dict[str, str]] = {
 )
 async def read_game_settings(db: DbSession) -> GameSettingsRead:
     """The active version with per setting its value, default, range, unit and group."""
-    raise not_built()
+    return await game_settings.read_settings(db)
 
 
 @router.get(
@@ -41,7 +42,7 @@ async def read_game_settings(db: DbSession) -> GameSettingsRead:
 )
 async def list_game_settings_versions(db: DbSession) -> list[GameSettingsVersionRead]:
     """All versions, newest first, with note and the changes compared with the version before."""
-    raise not_built()
+    return await game_settings.list_versions(db)
 
 
 @router.post(
@@ -54,7 +55,7 @@ async def preview_game_settings(
     payload: GameSettingsPreviewRequest, db: DbSession
 ) -> GameSettingsPreviewRead:
     """All (or the chosen) outings calculated again with `values`, old against new; nothing is stored."""
-    raise not_built()
+    return await game_settings.preview(db, chosen_values(payload.values), payload.from_, payload.to)
 
 
 @router.put(
@@ -62,7 +63,9 @@ async def preview_game_settings(
 )
 async def save_game_settings(payload: GameSettingsUpdate, db: DbSession, iot: Iot) -> GameSettingsSaved:
     """A new active version; with `recalculate: all` every closed outing again (not the energy or quests)."""
-    raise not_built()
+    return await game_settings.save(
+        db, iot, chosen_values(payload.values), payload.note, payload.recalculate
+    )
 
 
 @router.post(
@@ -73,4 +76,7 @@ async def save_game_settings(payload: GameSettingsUpdate, db: DbSession, iot: Io
 )
 async def restore_game_settings_version(version: int, db: DbSession) -> GameSettingsSaved:
     """The values of an old version as a new active version."""
-    raise not_built()
+    try:
+        return await game_settings.restore(db, version)
+    except game_settings.VersionNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, VERSION_GONE) from None
