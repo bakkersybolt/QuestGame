@@ -11,7 +11,8 @@ Per incoming `log_chunk` (`handle_log_chunk`, called by app/iot/handlers.py):
    session, and every outing that is still receiving gets a hub event `{"type": "outing", ...}`.
 
 `close_idle_outings` (every minute from app/iot/service.py) closes what is left when no chunk came for
-RECEIVING_IDLE_MINUTES. `prune_log_chunks` removes chunks after LOG_KEEP_DAYS (sessions and outings stay).
+`receiving_idle_minutes` (a game setting). `prune_log_chunks` removes chunks after LOG_KEEP_DAYS (0 = never;
+sessions and outings stay). `store_chunk` also updates the minute values (app/services/sensor_minutes.py).
 """
 
 import logging
@@ -27,6 +28,8 @@ from app.iot.broker import BrokerUnavailable
 from app.models.device import Device
 from app.models.log import LogChunk, LogSession
 from app.models.outing import Outing, OutingStatus
+from app.services import sensor_minutes
+from app.services.game_settings_defs import DEFAULT_SETTINGS, active_settings
 from app.services.outings import (
     chunk_start,
     chunks_received,
@@ -43,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 # A receiving outing whose session got no chunk for this long is closed with what there is (the communicator
 # was switched off, or went outside again before 5 indoor minutes were sent)
-RECEIVING_IDLE_MINUTES = 10
+RECEIVING_IDLE_MINUTES = DEFAULT_SETTINGS.receiving_idle_minutes  # the default of the game setting
 # How often app/iot/service.py calls close_idle_outings
 IDLE_CHECK_INTERVAL_S = 60
 # A session that went quiet is looked at once more in this window after RECEIVING_IDLE_MINUTES, for outdoor
@@ -95,6 +98,7 @@ async def store_chunk(
         select(LogSession).where(LogSession.device_pk == device.id, LogSession.session_id == chunk.session_id)
     )
     new_session = log_session is None
+    got_clock = False
     if log_session is None:
         log_session = LogSession(
             device_pk=device.id, session_id=chunk.session_id, boot_epoch=chunk.boot_epoch
@@ -104,6 +108,7 @@ async def store_chunk(
     elif log_session.boot_epoch is None and chunk.boot_epoch is not None:
         # The session got clock time later: all its chunks (also the earlier ones) now have a real time
         log_session.boot_epoch = chunk.boot_epoch
+        got_clock = True
     elif chunk.boot_epoch is not None and log_session.boot_epoch != chunk.boot_epoch:
         logger.debug(
             "boot_epoch van sessie %s wijkt af (%s, eerder %s); de eerste blijft",
@@ -130,6 +135,11 @@ async def store_chunk(
         )
         await db.flush()
         await _update_session_times(db, log_session)
+        if got_clock:
+            # The earlier chunks of the session now have a real time too
+            await sensor_minutes.refresh_session(db, log_session)
+        else:
+            await sensor_minutes.update_for_chunk(db, device.id, chunk)
     await db.commit()
     return StoredChunk(log_session=log_session, duplicate=duplicate, new_session=new_session)
 
@@ -216,11 +226,12 @@ async def handle_log_chunk(
 
 
 async def close_idle_outings(db: AsyncSession, iot: "IotService", now: datetime | None = None) -> int:
-    """Closes the outings of sessions that got no chunk for RECEIVING_IDLE_MINUTES, with everything there is
+    """Closes the outings of sessions that got no chunk for `receiving_idle_minutes`, with everything there is
     (`update_outings(final=True)`). Also looks once more at a session that just went quiet without a receiving
     outing. Returns the number of sessions it went through."""
     now = now or utcnow()
-    idle_since = now - timedelta(minutes=RECEIVING_IDLE_MINUTES)
+    _, cfg = await active_settings(db)
+    idle_since = now - timedelta(minutes=cfg.receiving_idle_minutes)
     last_chunk = (
         select(LogChunk.log_session_id, func.max(LogChunk.received_at).label("last_at"))
         .group_by(LogChunk.log_session_id)
@@ -279,7 +290,10 @@ async def sync_state(db: AsyncSession, device_pk: int) -> SyncState:
 
 
 async def prune_log_chunks(db: AsyncSession, keep_days: int, now: datetime | None = None) -> int:
-    """Removes log chunks received more than keep_days ago; sessions and outings stay. Returns the count."""
+    """Removes log chunks received more than keep_days ago; sessions and outings stay. Returns the count.
+    keep_days 0 (the default since sprint 6b) = never remove anything."""
+    if keep_days <= 0:
+        return 0
     cutoff = (now or utcnow()) - timedelta(days=keep_days)
     result = await db.execute(delete(LogChunk).where(LogChunk.received_at < cutoff))
     await db.commit()

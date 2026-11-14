@@ -2,10 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
-import { type DeviceStreamOptions, isOutingEvent, streamUrl, useDeviceStream } from '@/composables/useDeviceStream'
+import {
+  type DeviceStreamOptions,
+  type LogChunkEvent,
+  isGameEventMessage,
+  isOutingEvent,
+  streamUrl,
+  useDeviceStream,
+} from '@/composables/useDeviceStream'
 import { setUnauthorizedHandler } from '@/services/api'
 import { FakeWebSocket, installFakeWebSocket } from '@/test/fakeWebSocket'
 import type { DeviceEvent } from '@/types/device'
+import { liveGameEvent } from '@/test/fixtures/metrics'
+import type { GameEventMessage } from '@/types/metrics'
 import type { OutingEvent } from '@/types/outing'
 
 describe('streamUrl', () => {
@@ -88,6 +97,46 @@ describe('useDeviceStream', () => {
     wrapper.unmount()
   })
 
+  it('sends game events only to onGameEvent', () => {
+    const events: DeviceEvent[] = []
+    const games: GameEventMessage[] = []
+    const outings: OutingEvent[] = []
+    const { wrapper } = mountStream((e) => events.push(e), {
+      onGameEvent: (e) => games.push(e),
+      onOuting: (e) => outings.push(e),
+    })
+    const socket = FakeWebSocket.last
+    socket.open()
+    socket.emit(liveGameEvent)
+    socket.emitRaw(JSON.stringify({ ...liveGameEvent, kind: 'unknown_kind' }))
+    expect(games).toEqual([liveGameEvent])
+    expect(events).toHaveLength(0)
+    expect(outings).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('sends log chunks only to onLogChunk', () => {
+    const events: DeviceEvent[] = []
+    const chunks: LogChunkEvent[] = []
+    const { wrapper } = mountStream((e) => events.push(e), { onLogChunk: (e) => chunks.push(e) })
+    const socket = FakeWebSocket.last
+    socket.open()
+    const chunk: LogChunkEvent = {
+      type: 'log_chunk',
+      device_id: 'comm-1',
+      at: '2026-11-07T14:30:00Z',
+      session_id: '3f9a1c2e',
+      seq: 4,
+      seconds: 60,
+      duplicate: false,
+    }
+    socket.emit(chunk)
+    socket.emitRaw(JSON.stringify({ type: 'log_chunk', device_id: 'comm-1' }))
+    expect(chunks).toEqual([chunk])
+    expect(events).toHaveLength(0)
+    wrapper.unmount()
+  })
+
   it('tracks the socket status and calls onReconnect after a reconnect', () => {
     const onReconnect = vi.fn()
     const { wrapper, state } = mountStream(() => {}, { onReconnect })
@@ -116,5 +165,14 @@ describe('isOutingEvent', () => {
       isOutingEvent({ type: 'outing', device_id: 'comm-1', outing_id: '1', status: 'closed', chunks_received: 2 }),
     ).toBe(false)
     expect(isOutingEvent(null)).toBe(false)
+  })
+})
+
+describe('isGameEventMessage', () => {
+  it('needs id, player_id, occurred_at and a known kind', () => {
+    expect(isGameEventMessage(liveGameEvent)).toBe(true)
+    expect(isGameEventMessage({ ...liveGameEvent, id: '8' })).toBe(false)
+    expect(isGameEventMessage({ ...liveGameEvent, type: 'outing' })).toBe(false)
+    expect(isGameEventMessage(null)).toBe(false)
   })
 })

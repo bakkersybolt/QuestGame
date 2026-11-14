@@ -5,7 +5,7 @@ trefwoorden: [architectuur, opbouw, onderdelen, stack, mappen, backend, frontend
 code:
   - backend/app/
   - frontend/src/
-bijgewerkt: sprint-6
+bijgewerkt: sprint-6b
 ---
 
 # Architectuur
@@ -31,7 +31,7 @@ QuestGame bestaat uit een FastAPI-backend en een Vue 3-frontend met PostgreSQL. 
 2. Modellen staan in `backend/app/models/`, schema's voor in- en uitvoer in `backend/app/schemas/`. De regels zitten in `backend/app/services/`; de endpoints zijn dun en zetten de fouten van een service om naar een statuscode.
 3. Alles behalve `/health` en `/auth/*` vraagt een sessiecookie met een rol (zie [Inloggen en sessies](onderdelen/inloggen.md)): de **beheerder** (ouder, wachtwoord) ziet de beheerschermen, de **speler** (kind, code van de communicator) alleen #10 Verbinden, #2 Controlescherm en #11 Kaart (zie [Onboarding](onderdelen/onboarding.md)). Bij het opstarten (lifespan in `backend/app/main.py`) controleert de backend die instelling, voert hij de Alembic-migraties uit (`backend/app/db/migrations.py`) en zorgt hij dat er één speelveld en één speler is.
 4. De frontend praat met de API via `src/services/api.ts`, met het cookie (`withCredentials`). In ontwikkeling stuurt de Vite-proxy `/api` door naar de backend, dus er is geen CORS nodig.
-5. Het spel draait op metingen: de communicator logt continu en stuurt zijn log na thuiskomst in stukken via de broker. De backend knipt daar rondjes buiten uit, beoordeelt de open opdracht en verhoogt de energie; #2 krijgt een seintje over `/console/stream`, #6 en #7 over `/devices/stream`.
+5. Het spel draait op metingen: de communicator logt continu en stuurt zijn log na thuiskomst in stukken via de broker. De backend knipt daar rondjes buiten uit, beoordeelt de open opdracht en verhoogt de energie; #2 krijgt een seintje over `/console/stream`, #6 en #7 over `/devices/stream`. Elke spelwijziging komt ook in `game_events` en de sensorwaarden per minuut in `sensor_minutes`; daaruit toont #12 Metingen één tijdlijn (zie [Metingen](onderdelen/metingen.md)). De rekenregels zijn [spelinstellingen](onderdelen/spelinstellingen.md) in versies.
 6. Types voor de API komen uit de OpenAPI-specificatie (`npm run generate:types` → `src/types/schema.d.ts`).
 
 ## Waar in de code

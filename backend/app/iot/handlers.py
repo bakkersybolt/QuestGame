@@ -116,7 +116,9 @@ async def handle_device_message(
 
 
 async def prune_telemetry(session: AsyncSession, keep_days: int) -> int:
-    """Removes measurements older than keep_days; returns the number of removed rows."""
+    """Removes measurements older than keep_days; returns the number of removed rows. 0 = never remove."""
+    if keep_days <= 0:
+        return 0
     cutoff = utcnow() - timedelta(days=keep_days)
     result = await session.execute(delete(Telemetry).where(Telemetry.received_at < cutoff))
     await session.commit()

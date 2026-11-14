@@ -250,7 +250,7 @@ test('#10 a wrong code shakes the boxes, the right code opens #2 with the alert'
     playerLogin: [{ status: 401, body: { detail: 'Wrong code' } }, { status: 204 }],
   })
   await page.goto('/c/comm-1')
-  await expect(page.getByRole('heading', { name: 'Communicator gevonden' })).toBeVisible()
+  await expect(page.getByTestId('connect-view')).toBeVisible()
   await expect(page.getByTestId('connect-submit')).toBeDisabled()
   await typeCode(page, '37')
   await screenshot(page, '10-verbinden')

@@ -1,0 +1,31 @@
+{
+  "description": "Sprint 6b, #12 Metingen: GET /metrics/now en GET /metrics/timeline na een middag uit de simulator (scenario full: het rondje van de middag, met renstukken). Vergelijk met frontend/src/test/fixtures/metrics.ts. Geef de periode mee: --var from=<ISO, 6 uur terug> --var to=<ISO, 1 uur vooruit>. Broker nodig; start de testbackend met APP_PASSWORD. Teardown: onboarding terug, retained berichten en apparaat weg.",
+  "vars": { "device": "snapshot-metrics", "code": "4828" },
+  "setup": [
+    { "name": "remove-old-device", "method": "DELETE", "path": "devices/{device}", "expect": [204, 404] },
+    { "name": "device", "method": "POST", "path": "devices", "body": { "name": "Snapshot-metingen", "device_id": "{device}" }, "expect": 201 },
+    { "name": "login-code", "method": "PUT", "path": "devices/{device}/login-code", "body": { "login_code": "{code}" }, "expect": 200 },
+    { "name": "player-login", "method": "POST", "path": "auth/player-login", "role": "player", "body": { "device_id": "{device}", "code": "{code}" }, "expect": 204 },
+    {
+      "name": "simulator-afternoon",
+      "run": [
+        "backend/.venv/bin/python", "tools/simulate_device.py", "--device-id", "{device}", "--api", "{base_url}",
+        "--scenario", "full", "--speed", "0", "--exit-when-done", "--clear-log", "--interval", "60"
+      ]
+    },
+    { "name": "wait-for-evaluation", "run": ["backend/.venv/bin/python", "-c", "import time; time.sleep(2)"] }
+  ],
+  "requests": [
+    { "name": "now", "method": "GET", "path": "metrics/now", "expect": 200, "fixture": "nowAfternoon" },
+    { "name": "timeline", "method": "GET", "path": "metrics/timeline?from={from}&to={to}&device={device}", "expect": 200, "fixture": "timelineAfternoon" },
+    { "name": "preview-with-outing", "method": "POST", "path": "settings/game/preview", "body": { "values": { "wifi_weak_dbm": -75 } }, "expect": 200, "fixture": "previewOneChanges" },
+    { "name": "timeline-unknown-device", "method": "GET", "path": "metrics/timeline?from={from}&to={to}&device=no-such-device", "expect": 404 },
+    { "name": "timeline-as-player", "method": "GET", "path": "metrics/timeline?from={from}&to={to}", "role": "player", "expect": 403 },
+    { "name": "now-as-player", "method": "GET", "path": "metrics/now", "role": "player", "expect": 403 }
+  ],
+  "teardown": [
+    { "name": "reset-onboarding", "method": "POST", "path": "player/reset-onboarding" },
+    { "name": "clear-retained", "run": ["backend/.venv/bin/python", "tools/simulate_device.py", "--device-id", "{device}", "--api", "{base_url}", "--clear-retained"] },
+    { "name": "remove-device", "method": "DELETE", "path": "devices/{device}" }
+  ]
+}

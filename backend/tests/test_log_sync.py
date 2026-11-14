@@ -528,3 +528,18 @@ async def test_without_play_area_there_is_no_weather(db, iot, fake_evaluation, o
     await send_all(db, iot, device, load_log_chunks("one_run"))
     assert open_meteo.requests == []
     assert fake_evaluation.measurements()[0].weather_used is False
+
+
+async def test_handled_chunks_fill_the_minute_values(db, iot, fake_evaluation):
+    """sensor_minutes (sprint 6b): every second of the log lands in a minute, a duplicate adds nothing."""
+    from app.models.sensor_minute import SensorMinute
+
+    _, device = await linked(db)
+    chunks = load_log_chunks("one_run")
+    await send_all(db, iot, device, chunks)
+    await send(db, iot, device, chunks[0])
+    rows = (await db.scalars(select(SensorMinute))).all()
+    assert sum(sum(row.activity.values()) for row in rows) == sum(
+        raw["activity"].count("s") + raw["activity"].count("w") + raw["activity"].count("r") for raw in chunks
+    )
+    assert sum(row.steps for row in rows) == sum(sum(raw["steps"]) for raw in chunks)

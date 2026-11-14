@@ -42,9 +42,10 @@ class Settings(BaseSettings):
     MQTT_ADMIN_PASSWORD: str = ""
     # Address a device uses to reach the broker; empty in development (tools/ fill in the laptop's address)
     MQTT_PUBLIC_URI: str = ""
-    TELEMETRY_KEEP_DAYS: int = 30
-    # The continuous log of the communicators (log_chunks); sessions and outings stay
-    LOG_KEEP_DAYS: int = 30
+    # Days to keep measurements (telemetry); 0 = forever (sprint 6b: no time limit)
+    TELEMETRY_KEEP_DAYS: int = 0
+    # Days to keep the continuous log of the communicators (log_chunks); 0 = forever; sessions, outings stay
+    LOG_KEEP_DAYS: int = 0
     # Log every SQL statement (very busy with devices); for debugging only
     SQL_ECHO: bool = False
 
@@ -70,8 +71,6 @@ class Settings(BaseSettings):
     PLAYFIELD_DEFAULT_RADIUS_M: float = 50
     PLAYFIELD_MAX_TARGETS: int = 20
 
-    # Outings (rondjes, sprint 6): an outing is closed after this many indoor minutes in a row
-    OUTING_CLOSE_INDOOR_MINUTES: int = 5
     # Weather for the outdoor score (temperature and humidity per hour); replaced in the tests
     OPEN_METEO_URL: str = "https://api.open-meteo.com/v1/forecast"
 

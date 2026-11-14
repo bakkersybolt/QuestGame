@@ -19,6 +19,7 @@ from app.iot.service import IotService, get_iot, publish_compass, publish_mode
 from app.schemas.auth import AuthStatus, LoginRequest
 from app.schemas.player import PlayerLoginRequest
 from app.services.console_events import notify_console
+from app.services.game_events import publish_pending_game_events
 from app.services.player import TooManyCodes, UnknownCommunicator, WrongCode
 from app.services.player import player_login as check_player_login
 
@@ -101,6 +102,7 @@ async def player_login(
     except WrongCode as error:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_CODE) from error
     if login.linked:
+        await publish_pending_game_events(db, iot.hub)
         # The communicator speaks itself when its mode changes: no play_phrase from here
         await publish_mode(iot.broker, login.device)
         # An open quest with a place (e.g. a test quest from before an unlink) points the compass again

@@ -9,6 +9,7 @@ always mocked (e.g. with `httpx.MockTransport`).
 import copy
 import json
 import math
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -18,8 +19,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.device import Device, DeviceMode
+from app.models.game_event import GameEvent, GameEventKind
+from app.models.game_settings import GameSettings
 from app.models.guardian import Guardian, GuardianElement, GuardianStatus
-from app.models.log import LogSession
+from app.models.log import LogChunk, LogSession
 from app.models.message import Message, MessageKind
 from app.models.meter import WORKING_AT_START, Meter, MeterKey, MeterState
 from app.models.outing import Outing, OutingResult, OutingStatus
@@ -539,3 +542,118 @@ async def make_outing(
     await db.commit()
     await db.refresh(outing)
     return outing
+
+
+# --- #12 Metingen (sprint 6b): game settings and an afternoon with an outing ------------------------------
+
+
+async def make_game_settings(
+    db: AsyncSession,
+    values: dict[str, Any],
+    version: int = 1,
+    *,
+    is_active: bool = True,
+    note: str | None = None,
+) -> GameSettings:
+    """A stored version of the game settings (`values` may leave keys out: they get the default). An active
+    one makes the other versions inactive, so exactly one is active."""
+    if is_active:
+        for other in await db.scalars(select(GameSettings).where(GameSettings.is_active.is_(True))):
+            other.is_active = False
+    row = GameSettings(version=version, values=values, note=note, is_active=is_active)
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+@dataclass
+class Afternoon:
+    """`make_afternoon_with_outing`: what a test of #12 needs."""
+
+    player: Player
+    device: Device
+    log_session: LogSession
+    outing: Outing
+    quest: Quest
+    next_quest: Quest
+    receiving: Outing | None
+
+
+async def make_afternoon_with_outing(db: AsyncSession, *, with_receiving: bool = False) -> Afternoon:
+    """The scenario "middag met rondje": a linked player, the 28 log chunks of the afternoon fixture stored,
+    the outing 14:10-14:22 evaluated (run_intervals 3/3, +30 to 35%), the first quest completed, the first
+    series step open and the game events of all that (link at 13:55, evaluation at 14:30). With
+    `with_receiving` a second outing (14:40, no chunks) that is still `receiving`. Written directly,
+    independent of the log sync and the evaluation."""
+    player, device = await make_linked_player(db)
+    log_session = await make_log_session(db, device)
+    received_at = datetime(2026, 11, 7, 14, 30, tzinfo=UTC)
+    linked_at = datetime(2026, 11, 7, 13, 55, tzinfo=UTC)
+    db.add_all(
+        LogChunk(
+            log_session_id=log_session.id,
+            seq=chunk["seq"],
+            start_ms=chunk["start_ms"],
+            payload=chunk,
+            received_at=received_at,
+        )
+        for chunk in load_log_chunks("afternoon")
+    )
+    quest = await db.scalar(select(Quest).where(Quest.player_id == player.id))
+    assert quest is not None
+    outing = await make_outing(db, device, quest=quest, log_session=log_session)
+    quest.status = QuestStatus.COMPLETED
+    player.comm_energy = START_COMM_ENERGY + ONBOARDING_QUEST_REWARD
+    next_quest = Quest(
+        player_id=player.id,
+        source=QuestSource.ONBOARDING,
+        quest_type=QuestType.BE_OUTSIDE,
+        params={"minutes": 10},
+        instruction="Blijf 10 minuten buiten. Je communicator vangt dan meer signaal op.",
+        energy_reward=25,
+        status=QuestStatus.OPEN,
+    )
+    db.add(next_quest)
+    await db.flush()
+    message = await db.scalar(select(Message).where(Message.player_id == player.id))
+    assert message is not None
+    events = [
+        (linked_at, GameEventKind.ENERGY_CHANGED, {"energy_after": START_COMM_ENERGY}),
+        (linked_at, GameEventKind.QUEST_OPENED, {"quest_id": quest.id}),
+        (linked_at, GameEventKind.MESSAGE_RECEIVED, {"message_id": message.id}),
+        (
+            LINKED_AT,
+            GameEventKind.MODE_CHANGED,
+            {"detail": {"mode": "low_energy", "device_id": device.device_id}},
+        ),
+        (
+            received_at,
+            GameEventKind.ENERGY_CHANGED,
+            {
+                "energy_before": START_COMM_ENERGY,
+                "energy_after": player.comm_energy,
+                "quest_id": quest.id,
+                "outing_id": outing.id,
+            },
+        ),
+        (received_at, GameEventKind.QUEST_COMPLETED, {"quest_id": quest.id, "outing_id": outing.id}),
+        (received_at, GameEventKind.QUEST_OPENED, {"quest_id": next_quest.id, "outing_id": outing.id}),
+    ]
+    db.add_all(
+        GameEvent(player_id=player.id, occurred_at=at, kind=kind, **fields) for at, kind, fields in events
+    )
+    receiving = None
+    if with_receiving:
+        receiving = await make_outing(
+            db,
+            device,
+            quest=next_quest,
+            log_session=log_session,
+            status=OutingStatus.RECEIVING,
+            started_at=datetime(2026, 11, 7, 14, 40, tzinfo=UTC),
+        )
+    await db.commit()
+    for row in (player, quest, next_quest, outing):
+        await db.refresh(row)
+    return Afternoon(player, device, log_session, outing, quest, next_quest, receiving)

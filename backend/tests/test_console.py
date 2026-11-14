@@ -153,7 +153,8 @@ async def test_a_meter_that_needs_repair_has_no_value(db):
 
 async def test_last_20_messages_newest_first(db):
     player, _ = await linked(db)
-    start = datetime(2026, 11, 8, tzinfo=UTC)
+    # After the onboarding message, which linking writes at the real time
+    start = datetime.now(UTC) + timedelta(days=1)
     db.add_all(
         Message(player_id=player.id, text=f"bericht {i}", created_at=start + timedelta(minutes=i))
         for i in range(25)

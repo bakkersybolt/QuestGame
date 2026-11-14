@@ -7,10 +7,12 @@ os.environ["MQTT_ENABLED"] = "false"
 
 from collections.abc import AsyncIterator, Callable, Iterator  # noqa: E402
 from contextlib import asynccontextmanager  # noqa: E402
+from datetime import UTC, datetime  # noqa: E402
 from typing import Any  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
+from freezegun import freeze_time  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
@@ -82,6 +84,20 @@ class FakeIot:
         self.hub = Hub()
         self.journal = MessageJournal()
         self.broker = FakeBroker()
+
+
+FROZEN_NOW = datetime(2026, 11, 8, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def frozen_now() -> Iterator[datetime]:
+    """Opt-in: freeze Python's clock at `FROZEN_NOW` (`datetime.now`, `utcnow()` helpers).
+
+    `real_asyncio=True` keeps the event loop on the real monotonic clock. Columns with
+    `server_default=func.now()` take the database clock and are NOT frozen.
+    """
+    with freeze_time(FROZEN_NOW, real_asyncio=True):
+        yield FROZEN_NOW
 
 
 @pytest.fixture

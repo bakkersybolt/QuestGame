@@ -149,52 +149,52 @@ Tussensprint (2026-11-07): de led-ring als kompasnaald. Een eerste antwoord op d
   - Berichten: `compass` met `target` (`lat_e6`, `lon_e6`, `radius_m`); metingen `target_distance_m`, `target_bearing_deg`
   - Firmware: GPS-positie alleen in het geheugen, peiling en afstand, het bericht in NVS
 
-## [ ] Sprint 6: [`sprint-6-buiten-energie`](sprint-6-buiten-energie/bouwplan.md)
+## [x] Sprint 6: [`sprint-6-buiten-energie`](sprint-6-buiten-energie/bouwplan.md)
 
-Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator.
+Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator. Hardwarestop gedaan (2026-11-14): het rondje werkt, maar het was niet inzichtelijk genoeg wat er precies geregistreerd werd; daarvoor is sprint 6b opgezet.
 
-- [ ] **27. Continu log synchroniseren:** de communicator (of de simulator) logt zolang hij aanstaat en stuurt het log in stukken zodra er wifi is, zonder dat er iets verloren gaat of dubbel binnenkomt.
+- [x] **27. Continu log synchroniseren:** de communicator (of de simulator) logt zolang hij aanstaat en stuurt het log in stukken zodra er wifi is, zonder dat er iets verloren gaat of dubbel binnenkomt.
   - Entiteiten: `log_sessions`, `log_chunks`
   - Endpoints: via MQTT de ontvangst en bevestiging van de logstukken
   - Schermen: #2 (stand "Wachten op de communicator…")
   - Berichten: nieuw bericht met een logstuk (`session_id` per opstart, `seq`, regels met `activity`, `steps` en buiten-signalen), een bevestiging van de backend, `battery_pct` in het log, de foutcode `storage_full`
   - Firmware: continu loggen naar flash, in stukken versturen bij wifi, alleen bevestigde stukken wissen; de simulator speelt een middag na met nepdata (binnen, buiten rennen, terug)
-- [ ] **28. Buiten-periodes:** de backend knipt de buiten-periodes uit het log en berekent de tijd buiten, de stappen en de renstukken.
+- [x] **28. Buiten-periodes:** de backend knipt de buiten-periodes uit het log en berekent de tijd buiten, de stappen en de renstukken.
   - Entiteiten: `outings` (afgeleid), `outing_results`
   - Endpoints: `GET /outings`, `GET /outings/{id}` (met de tijdlijn), `POST /outings/{id}/evaluate`; Open-Meteo voor het weer
   - Schermen: #6 Rondjes, #7 Rondje
   - Berichten: geen nieuwe
   - Firmware: geen
-- [ ] **29. Energie en eerste contact:** de opdracht wordt beoordeeld, de energie stijgt naar rato, en bij 35% meldt Wian zich met een half bericht terwijl de kop lavendel flitst.
+- [x] **29. Energie en eerste contact:** de opdracht wordt beoordeeld, de energie stijgt naar rato, en bij 35% meldt Wian zich met een half bericht terwijl de kop lavendel flitst.
   - Entiteiten: `quests.status` (`completed`/`partial`), vervolgopdrachten (`parent_quest_id`), `outing_results.energy_gained`, `guardians.revealed_at`, het vaste bericht `onboarding_first_contact`
   - Endpoints: beoordeling na het afsluiten van een periode; de WebSocket meldt `console` en `message`
   - Schermen: #2 (standen "deels gehaald" en "eerste contact")
   - Berichten: commando `signal` (`pattern` `contact`, `color`)
   - Firmware: het lichtpatroon `contact` in de kop
 
-## [ ] Sprint 6b: [`sprint-6b-metingen`](sprint-6b-metingen/bouwplan.md) (tussensprint)
+## [x] Sprint 6b: [`sprint-6b-metingen`](sprint-6b-metingen/bouwplan.md) (tussensprint)
 
 Besluit 2026-11-14 ([`../ontwerp/09-metingen.md`](../ontwerp/09-metingen.md), schets [`../ontwerp/schetsen/metingen.html`](../ontwerp/schetsen/metingen.html)). Eén beheerpagina #12 Metingen: sensoren, afgeleide waarden en spel op één tijdas, en de spelinstellingen bijstellen. Hangt af van sprint 6 (log, rondjes, energie). Plak 32–35 kunnen vóór sprint 7, met de simulator; plak 36 wacht op plak 20 (rennen herkennen).
 
-- [ ] **32. Spelgebeurtenissen en geen tijdgrens:** elke wijziging van energie, opdracht, bericht, onthulling en kopstand wordt met tijd vastgelegd, en het log en de metingen blijven bewaard.
+- [x] **32. Spelgebeurtenissen en geen tijdgrens:** elke wijziging van energie, opdracht, bericht, onthulling en kopstand wordt met tijd vastgelegd, en het log en de metingen blijven bewaard.
   - Entiteiten: `game_events` (met overzetten van bestaande data), `sensor_minutes` (bijgewerkt bij elk logstuk, opnieuw op te bouwen); standaard `LOG_KEEP_DAYS` en `TELEMETRY_KEEP_DAYS` = 0
   - Endpoints: geen nieuwe; WebSocket-bericht `game_event`
   - Schermen: geen
   - Berichten: geen
   - Firmware: geen
-- [ ] **33. Tijdlijn:** de beheerder ziet op #12 de tegels "Nu" en de tijdlijn met de lagen Sensoren, Afgeleid en Spel op één tijdas, met de kolom Hierna, hover, periodes en live bijwerken.
+- [x] **33. Tijdlijn:** de beheerder ziet op #12 de tegels "Nu" en de tijdlijn met de lagen Sensoren, Afgeleid en Spel op één tijdas, met de kolom Hierna, hover, periodes en live bijwerken.
   - Entiteiten: geen nieuwe
   - Endpoints: `GET /metrics/now`, `GET /metrics/timeline`
   - Schermen: #12 Metingen (menu Beheer)
   - Berichten: geen
   - Firmware: geen
-- [ ] **34. Spelinstellingen in versies:** de vaste waarden uit de code (buiten-score, rondjes, renstukken, energie en de reeks "verder opladen") komen uit de actieve versie van de instellingen; elk resultaat onthoudt zijn versie.
+- [x] **34. Spelinstellingen in versies:** de vaste waarden uit de code (buiten-score, rondjes, renstukken, energie en de reeks "verder opladen") komen uit de actieve versie van de instellingen; elk resultaat onthoudt zijn versie.
   - Entiteiten: `game_settings`, `outing_results.settings_version`; `OUTING_CLOSE_INDOOR_MINUTES` wordt een spelinstelling
   - Endpoints: `GET /settings/game`, `GET /settings/game/versions`, `PUT /settings/game`, `POST /settings/game/versions/{version}/restore`
   - Schermen: #12, tab Instellingen (zonder proefberekening)
   - Berichten: geen
   - Firmware: geen
-- [ ] **35. Proefberekening en alles herberekenen:** de beheerder probeert nieuwe waarden op alle rondjes, ziet oud tegenover nieuw (ook als stippellijn in de tijdlijn) en past ze toe op nieuwe of op alle rondjes.
+- [x] **35. Proefberekening en alles herberekenen:** de beheerder probeert nieuwe waarden op alle rondjes, ziet oud tegenover nieuw (ook als stippellijn in de tijdlijn) en past ze toe op nieuwe of op alle rondjes.
   - Entiteiten: geen nieuwe
   - Endpoints: `POST /settings/game/preview`, `PUT /settings/game` met `recalculate: "all"`
   - Schermen: #12, tab Instellingen en tijdlijn

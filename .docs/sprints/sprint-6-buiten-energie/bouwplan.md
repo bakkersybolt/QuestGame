@@ -853,7 +853,7 @@ firmware dev/prod/ota en native 115/115 – alles groen.
 
 ### Nog open
 
-- Hardwarestop door de gebruiker (hieronder).
+- Niets. Hardwarestop gedaan op 2026-11-14 (zie hieronder).
 
 ### Hardwarestop (gebruiker, na fase 3)
 
@@ -865,3 +865,6 @@ firmware dev/prod/ota en native 115/115 – alles groen.
 4. Binnen ~5 minuten: #7 toont "Stukken komen binnen", daarna het rondje met de renstukken. #2 toont de nieuwe
    energie. Is de opdracht gehaald (35%), dan flitst de kop lavendel.
 5. Meld wat je zag: het aantal renstukken in #7 tegenover wat je deed, en de buitenminuten.
+
+**Uitkomst (2026-11-14):** afgerond. Het rondje op echte hardware kwam door, maar het was niet inzichtelijk genoeg wat er
+precies geregistreerd werd. Daarvoor is sprint 6b (Metingen, [`../sprint-6b-metingen/bouwplan.md`](../sprint-6b-metingen/bouwplan.md)) opgezet.

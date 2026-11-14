@@ -92,6 +92,8 @@ class OutingResult(Base):
     timeline: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
     # False = Open-Meteo gave no weather: the score used only satellites and wifi
     weather_used: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # The game_settings version this result was calculated with (0 = the defaults; sprint 6b)
+    settings_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

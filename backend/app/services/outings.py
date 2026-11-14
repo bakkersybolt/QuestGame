@@ -8,8 +8,8 @@ The rules (docs/onderdelen/rondjes.md has them in Dutch):
 - An outing starts at the first outdoor minute. Gaps of at most MAX_GAP_MINUTES indoor (or missing) minutes
   belong to it. It ends at its last outdoor minute and is closed as soon as more than MAX_GAP_MINUTES indoor
   minutes are followed by an outdoor minute (that one starts a new outing), after
-  OUTING_CLOSE_INDOOR_MINUTES indoor minutes in a row, at a session change, or when no chunk came for
-  RECEIVING_IDLE_MINUTES (app/services/log_sync.py).
+  `outing_close_indoor_minutes` indoor minutes in a row, at a session change, or when no chunk came for
+  `receiving_idle_minutes` (app/services/log_sync.py). These values are game settings (sprint 6b).
 - An outing gets a row only once it has MIN_OUTDOOR_MINUTES outdoor minutes; a shorter one is never stored.
 - While chunks come in, only the gap-free part of the session (seq without holes) counts, and the last minute
   only when it is complete: a closed outing never changes again. `final=True` (idle, session change) uses
@@ -28,7 +28,6 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.iot import contract
 from app.iot.hub import Hub
 from app.models.device import Device
@@ -39,6 +38,7 @@ from app.models.quest import Quest, QuestStatus
 from app.schemas.outing import ActivityCounts, OutingMeasurement, OutingRunRead, TimelineMinute
 from app.services import outdoor_score
 from app.services.console_events import notify_console
+from app.services.game_settings_defs import DEFAULT_SETTINGS, GameSettingsValues, active_settings
 from app.services.outdoor_score import Weather
 from app.services.weather import hour_of, weather_client
 
@@ -47,12 +47,13 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# The defaults; the values that count are game settings (sprint 6b, passed as `cfg`)
 # Gaps of at most this many indoor minutes belong to the outing
-MAX_GAP_MINUTES = 2
+MAX_GAP_MINUTES = DEFAULT_SETTINGS.max_gap_minutes
 # An outing with fewer outdoor minutes is thrown away (never stored)
-MIN_OUTDOOR_MINUTES = 2
+MIN_OUTDOOR_MINUTES = DEFAULT_SETTINGS.min_outdoor_minutes
 # Runs and still stretches: gaps of at most this many other seconds belong to them
-MAX_GAP_SECONDS = 2
+MAX_GAP_SECONDS = DEFAULT_SETTINGS.max_gap_seconds
 MINUTE_S = 60
 # While receiving without an open outing: look back this far before the newly gap-free chunks, so an outdoor
 # minute that was waiting for a second one is seen again
@@ -122,13 +123,17 @@ class Minute:
     counts: dict[str, int]
     score: float
     weather_used: bool
+    # outdoor_threshold of the game settings the minute was built with
+    threshold: float = DEFAULT_SETTINGS.outdoor_threshold
 
     @property
     def outdoor(self) -> bool:
-        return outdoor_score.is_outdoor(self.score)
+        return self.score >= self.threshold
 
 
-def build_minutes(lines: LogLines, weather: dict[datetime, Weather]) -> list[Minute]:
+def build_minutes(
+    lines: LogLines, weather: dict[datetime, Weather], cfg: GameSettingsValues = DEFAULT_SETTINGS
+) -> list[Minute]:
     """The minutes of `lines` with their counts and outdoor score; `weather` per UTC hour (missing = none)."""
     per_minute: dict[int, list[int]] = {}
     for second in lines.seconds:
@@ -137,7 +142,7 @@ def build_minutes(lines: LogLines, weather: dict[datetime, Weather]) -> list[Min
     for second, signal in lines.signals:
         hour_weather = weather.get(hour_of(from_epoch(second)))
         signal_scores.setdefault(second // MINUTE_S, []).append(
-            outdoor_score.signal_score(signal, hour_weather)
+            outdoor_score.signal_score(signal, hour_weather, cfg)
         )
     minutes: list[Minute] = []
     previous = 0.0
@@ -160,6 +165,7 @@ def build_minutes(lines: LogLines, weather: dict[datetime, Weather]) -> list[Min
                 counts=counts,
                 score=score,
                 weather_used=hour_of(from_epoch(index * MINUTE_S)) in weather,
+                threshold=cfg.outdoor_threshold,
             )
         )
     return minutes
@@ -185,10 +191,12 @@ class Group:
         return self.minutes[-1].last + 1
 
 
-def cut_outings(minutes: Sequence[Minute], *, final: bool, close_after: int) -> list[Group]:
+def cut_outings(
+    minutes: Sequence[Minute], *, final: bool, close_after: int, cfg: GameSettingsValues = DEFAULT_SETTINGS
+) -> list[Group]:
     """The outings in `minutes` (sorted). A group is closed when a later one started, when `close_after`
     minutes followed its last outdoor minute, or with `final`. Groups of any length: the caller drops the ones
-    with fewer than MIN_OUTDOOR_MINUTES outdoor minutes."""
+    with fewer than `cfg.min_outdoor_minutes` outdoor minutes."""
     groups: list[Group] = []
     pending: list[Minute] = []  # indoor minutes after the last outdoor minute of the current group
     for minute in minutes:
@@ -197,7 +205,7 @@ def cut_outings(minutes: Sequence[Minute], *, final: bool, close_after: int) -> 
             if current is not None:
                 pending.append(minute)
             continue
-        if current is not None and minute.index - current.minutes[-1].index - 1 <= MAX_GAP_MINUTES:
+        if current is not None and minute.index - current.minutes[-1].index - 1 <= cfg.max_gap_minutes:
             current.minutes.extend(pending)
             current.minutes.append(minute)
         else:
@@ -229,7 +237,13 @@ def stretches(activity: str, code: str, max_gap: int = MAX_GAP_SECONDS) -> list[
     return found
 
 
-def measure_lines(lines: LogLines, minutes: Sequence[Minute], started: int, ended: int) -> OutingMeasurement:
+def measure_lines(
+    lines: LogLines,
+    minutes: Sequence[Minute],
+    started: int,
+    ended: int,
+    cfg: GameSettingsValues = DEFAULT_SETTINGS,
+) -> OutingMeasurement:
     """The measurement of the outing [started, ended) from its lines and minutes."""
     span = "".join(lines.seconds.get(second, ("-", 0))[0] for second in range(started, ended))
     steps = sum(lines.seconds[second][1] for second in range(started, ended) if second in lines.seconds)
@@ -243,9 +257,14 @@ def measure_lines(lines: LogLines, minutes: Sequence[Minute], started: int, ende
     return OutingMeasurement(
         outdoor_seconds=sum(minute.seconds for minute in inside if minute.outdoor),
         steps=steps,
-        runs=[OutingRunRead(start_s=s, duration_s=d) for s, d in stretches(span, contract.ACTIVITY_RUN)],
+        runs=[
+            OutingRunRead(start_s=s, duration_s=d)
+            for s, d in stretches(span, contract.ACTIVITY_RUN, cfg.max_gap_seconds)
+        ],
         min_target_distance_m=min(distances) if distances else None,
-        longest_still_s=max((d for _, d in stretches(span, contract.ACTIVITY_STILL)), default=0),
+        longest_still_s=max(
+            (d for _, d in stretches(span, contract.ACTIVITY_STILL, cfg.max_gap_seconds)), default=0
+        ),
         timeline=[
             TimelineMinute(
                 minute=minute.index - first_minute,
@@ -297,9 +316,12 @@ async def weather_for_lines(db: AsyncSession, lines: LogLines) -> dict[datetime,
     return await weather_client.hourly(play_area.center_lat, play_area.center_lon, hours)
 
 
-async def measure_outing(db: AsyncSession, outing: Outing) -> OutingMeasurement:
+async def measure_outing(
+    db: AsyncSession, outing: Outing, cfg: GameSettingsValues | None = None
+) -> OutingMeasurement:
     """Outdoor seconds, steps, runs, the smallest target distance, the longest still stretch and the timeline
-    of one outing, from its log chunks and the weather (Open-Meteo)."""
+    of one outing, from its log chunks and the weather (Open-Meteo), with `cfg` (default: the active game
+    settings)."""
     log_session = await db.get(LogSession, outing.log_session_id) if outing.log_session_id else None
     started = epoch(outing.started_at)
     if outing.ended_at is not None:
@@ -318,9 +340,11 @@ async def measure_outing(db: AsyncSession, outing: Outing) -> OutingMeasurement:
             timeline=[],
             weather_used=False,
         )
+    if cfg is None:
+        _, cfg = await active_settings(db)
     lines = await load_lines(db, log_session, since=started, until=ended)
-    minutes = build_minutes(lines, await weather_for_lines(db, lines))
-    return measure_lines(lines, minutes, started, ended)
+    minutes = build_minutes(lines, await weather_for_lines(db, lines), cfg)
+    return measure_lines(lines, minutes, started, ended, cfg)
 
 
 async def chunks_received(db: AsyncSession, outing: Outing) -> int:
@@ -487,14 +511,15 @@ async def update_outings(
             since = chunk_start(boot, start_ms or 0) - LOOKBACK_S
             since = max(since, floor) if floor is not None else since
 
+    _, cfg = await active_settings(db)
     lines = await load_lines(db, log_session, since=since, max_seq=max_seq)
-    minutes = build_minutes(lines, await weather_for_lines(db, lines))
+    minutes = build_minutes(lines, await weather_for_lines(db, lines), cfg)
     if not final and minutes and minutes[-1].seconds < MINUTE_S:
         minutes = minutes[:-1]  # the last minute is not complete yet
     groups = [
         group
-        for group in cut_outings(minutes, final=final, close_after=settings.OUTING_CLOSE_INDOOR_MINUTES)
-        if len(group.outdoor) >= MIN_OUTDOOR_MINUTES
+        for group in cut_outings(minutes, final=final, close_after=cfg.outing_close_indoor_minutes, cfg=cfg)
+        if len(group.outdoor) >= cfg.min_outdoor_minutes
     ]
 
     still_receiving: list[int] = []

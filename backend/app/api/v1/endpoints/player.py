@@ -12,6 +12,7 @@ from app.models.player import Player
 from app.schemas.player import PlayerRead, PlayerUpdate, TestQuestCreate, TestQuestRead
 from app.services import compass, onboarding
 from app.services.console_events import notify_console
+from app.services.game_events import publish_pending_game_events
 from app.services.player import load_player, replace_name_and_age
 
 router = APIRouter()
@@ -60,7 +61,9 @@ async def reset_onboarding(player_id: PlayerId, db: DbSession, iot: Iot) -> None
     stays; the next player login creates the onboarding quest again."""
     player = await _player(db, player_id)
     linked = await compass.devices_of_player(db, player.id)
-    for device in await onboarding.reset_onboarding(db, player):
+    changed = await onboarding.reset_onboarding(db, player)
+    await publish_pending_game_events(db, iot.hub)
+    for device in changed:
         await publish_mode(iot.broker, device)
     await publish_compasses(iot.broker, db, linked)
     await notify_console(player.id)
@@ -96,6 +99,7 @@ async def create_test_quest(
         raise HTTPException(status.HTTP_404_NOT_FOUND, PLACE_GONE) from error
     except compass.NoLinkedDevice as error:
         raise HTTPException(status.HTTP_409_CONFLICT, NO_DEVICE) from error
+    await publish_pending_game_events(db, iot.hub)
     await publish_compasses(iot.broker, db, devices)
     await notify_console(player.id)
     return quest
@@ -113,5 +117,6 @@ async def cancel_test_quest(player_id: PlayerId, db: DbSession, iot: Iot) -> Non
     as well (nothing to do). Another open quest (e.g. the onboarding quest) stays open."""
     player = await _player(db, player_id)
     if await compass.stop_test_quest(db, player):
+        await publish_pending_game_events(db, iot.hub)
         await publish_compasses(iot.broker, db, await compass.devices_of_player(db, player.id))
         await notify_console(player.id)

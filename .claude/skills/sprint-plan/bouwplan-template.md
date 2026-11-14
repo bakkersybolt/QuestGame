@@ -45,6 +45,8 @@ map (`verslag-fase-<n>-<titel>.md`, `verslag-sprint.md`).
   tabellen aan). Test een migratie eerst op een testdatabase (zie "Lokaal testen").
 - Na schema- of routewijzigingen: types genereren (`cd frontend && npm run generate:types` met de backend op
   :8200, of `npx openapi-typescript http://localhost:<poort>/openapi.json --output src/types/schema.d.ts`).
+  Gebruik `BACKEND_PORT=<poort>` met DEBUG=true bij `npm run generate:types`.
+- zsh splitst `$FILES` niet; schrijf bestandsnamen voluit.
 - Controles: backend `.venv/bin/pytest` en `.venv/bin/ruff check .`; frontend `npm run lint`, `npm run build`
   en `npm run test`. Voeg geen nieuwe meldingen toe.
 - **Shell in worktrees:** geen `cd x && y` of `cd x; y`, geen `git -C`, geen heredocs, geen shell-lussen (de hook
@@ -52,8 +54,8 @@ map (`verslag-fase-<n>-<titel>.md`, `verslag-sprint.md`).
   `npm --prefix frontend run test -- <bestand>`. Backend vanuit de root van een worktree:
   `backend/.venv/bin/pytest --rootdir=backend -c backend/pyproject.toml backend/tests`. Nooit twee pytest-runs
   tegelijk op dezelfde testdatabase. Geen pipe (`| tail`) achter een testcommando waarvan de uitkomst telt.
-- **Geen zware taken naast elkaar:** draai e2e niet tegelijk met een commit (de pre-commit-hook draait de hele
-  suite), firmware-builds of een andere testrun; commit pas als de e2e klaar is.
+- **Geen zware taken naast elkaar:** draai e2e niet tegelijk met een commit (de pre-commit-hook kan de
+  backendsuite draaien), firmware-builds of een andere testrun; commit pas als de e2e klaar is.
 - **Processen:** stop elk proces dat je start (uvicorn, vite, browser) voordat je rapporteert en drop je
   testdatabase; noem de PID's in je rapport.
 - Schrijf tests bij wat je bouwt (skill `test-engineer`); een fase is pas klaar als de controles slagen.

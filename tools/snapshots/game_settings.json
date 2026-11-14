@@ -1,0 +1,17 @@
+{
+  "description": "Sprint 6b, #12 tab Instellingen: GET/PUT /settings/game, GET /settings/game/versions, POST /settings/game/preview, POST /settings/game/versions/{version}/restore en een waarde buiten bereik. Vergelijk met frontend/src/test/fixtures/metrics.ts. Draai op een lege testdatabase (versie 0 actief). Start de testbackend met APP_PASSWORD (anders is er geen inlog en geeft de spelerstest 200). Teardown: een nieuwe versie met de standaardwaarden (versie 0 kan niet worden teruggezet).",
+  "setup": [],
+  "requests": [
+    { "name": "settings-default", "method": "GET", "path": "settings/game", "expect": 200, "fixture": "settingsVersion0" },
+    { "name": "preview", "method": "POST", "path": "settings/game/preview", "body": { "values": { "wifi_weak_dbm": -75 } }, "expect": 200, "fixture": "previewOneChanges" },
+    { "name": "save", "method": "PUT", "path": "settings/game", "body": { "values": { "wifi_weak_dbm": -75 }, "note": "wifi-grens naar -75", "recalculate": "none" }, "expect": 200, "save": { "saved_version": "version" } },
+    { "name": "settings-saved", "method": "GET", "path": "settings/game", "expect": 200, "fixture": "settingsVersion2" },
+    { "name": "versions", "method": "GET", "path": "settings/game/versions", "expect": 200, "fixture": "settingsVersions" },
+    { "name": "save-out-of-range", "method": "PUT", "path": "settings/game", "body": { "values": { "wifi_weak_dbm": 10 } }, "expect": 422 },
+    { "name": "save-anonymous", "method": "PUT", "path": "settings/game", "role": "anon", "body": { "values": {} }, "expect": 401 },
+    { "name": "restore-missing", "method": "POST", "path": "settings/game/versions/999/restore", "expect": 404 }
+  ],
+  "teardown": [
+    { "name": "back-to-defaults", "method": "PUT", "path": "settings/game", "body": { "values": {}, "note": "terug naar de standaardwaarden" } }
+  ]
+}

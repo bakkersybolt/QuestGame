@@ -153,6 +153,8 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 - **Buiten-score in `sensor_minutes`**: opgeslagen met de actieve instellingen; herberekend bij opslaan met
   `recalculate: "all"`, niet bij "Alleen nieuwe rondjes".
 - **Energie bij herberekenen**: optie 1 uit de open vraag (nooit achteraf).
+- **Kop #10 "Communicator gevonden"** (open vraag uit fase 3): optie 1, de paneelstijl blijft; de e2e-tests wachten op
+  `data-testid="connect-view"` en het hulpartikel `speler/verbinden.md` noemt de kop niet meer.
 - **Gedrag gelijk houden**: het doorleiden van de vaste waarden via een instellingenobject (fundament) verandert niets;
   de bestaande tests van sprint 6 blijven ongewijzigd groen (alleen aanroepen met een extra argument mogen wijzigen,
   geen verwachte waarden).
@@ -345,3 +347,94 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
   bestaande rondjes" → rondjes hebben de nieuwe versie, energie ongewijzigd; een waarde buiten bereik faalt volgens de
   foutcodetabel.
 - Help-artikel definitief, `docs/onderdelen/metingen.md` en `spelinstellingen.md` via de documentatie-agent.
+
+## Stand na fase 1 (Fundament) – klaar
+
+### Datamodel
+- Migratie `0009_metrics`, in Python geschreven zodat hij ook op SQLite draait. Nieuwe modellen: `game_event.py` (met `GameEventKind`), `sensor_minute.py` en `game_settings.py`. Nieuw veld `OutingResult.settings_version` (standaard 0).
+- De migratie zet bestaande data om naar `game_events` (opdrachten, `energy_changed` vanaf start 5, `message_received`, `guardian_revealed`) en markeert ze met `detail.backfilled=true`. Er is geen historie van `mode_changed`.
+
+### Backend
+- `services/game_settings_defs.py`: 22 instellingen met `GameSettingsValues`, `DEFAULT_SETTINGS` en `active_settings(db)`. De reeks staat als `series_reward_1..3`. De waarden lopen door `outdoor_score`, `outings`, `evaluation`, `first_contact`, `onboarding` en `log_sync`.
+- `evaluate_outing(..., game_settings=None)` zet `settings_version`.
+- `OUTING_CLOSE_INDOOR_MINUTES` is uit `config.py` gehaald. `*_KEEP_DAYS` staat standaard op 0, wat betekent: nooit opruimen.
+- `services/game_events.py`: `record_game_event`, `publish_pending_game_events(db, hub)` (verstuurt na de commit) en `build_game_event_read`.
+- `services/sensor_minutes.py` is een stub: `update_for_chunk` doet nog niets maar wordt al aangeroepen vanuit `log_sync.store_chunk`; `rebuild` en `rescore` geven `NotImplementedError`.
+- Testhulpen in `tests/factories.py`: `make_game_settings`, `make_afternoon_with_outing(db, with_receiving=False)`.
+
+### API
+- Stubs die 501 geven, alleen voor de beheerder: `/metrics/now`, `/metrics/timeline`, `GET`/`PUT /settings/game`, `/settings/game/versions`, `/settings/game/preview` en `/settings/game/versions/{version}/restore`.
+- De schema's in `schemas/metrics.py` en `schemas/game_settings.py` zijn volledig. Extra velden: `TimelineOuting.evaluated_at`, `PreviewOuting.passed_changed` en `skipped_receiving`; telemetrie staat in `SensorSlot.values`.
+- Contracttests in `test_contract_metrics.py` (track B) en `test_contract_game_settings.py` (track C).
+
+### Frontend
+- `echarts` en `vue-echarts` zijn geïnstalleerd.
+- `types/metrics.ts`, `services/metrics.ts` (met `defaultResolution`) en `services/gameSettings.ts`.
+- `useDeviceStream` kent `game_event` (`onGameEvent`).
+- Fixtures in `test/fixtures/metrics.ts`.
+- Route `/metingen` (`name: 'metrics'`) met menu-item, de stubs `views/metrics/MetricsView.vue` en `components/metrics/settings/GameSettingsPanel.vue`, en het conceptartikel `content/help/beheer/metingen.md`.
+
+### Docs
+- Concepten `docs/onderdelen/metingen.md` en `spelinstellingen.md`, opgenomen in de index.
+
+### Bugfixes
+- `test_console.py`: de test hing van de datum af en faalde daardoor (e628d61).
+
+## Stand na fase 2 (Tracks) – klaar
+
+### Backend
+- **A** – `services/sensor_minutes.py`:
+  - Een minuut wordt altijd opnieuw berekend uit de ruwe regels in `log_chunks`. Daardoor maakt het niet uit of een stuk dubbel binnenkomt of in welke volgorde.
+  - `update_for_chunk`, `rebuild`, `rescore`, `refresh_session` en `summarise`.
+  - `outdoor_score` is null in een minuut zonder signaal.
+  - CLI: `python -m app.cli.rebuild_sensor_minutes [--device]`.
+- **B** – `services/metrics.py` met `metrics_now` en `metrics_timeline`, en het endpoint `endpoints/metrics.py`.
+  - Bij grove resoluties is de activiteit het gemiddelde aantal seconden per gemeten minuut (het schema laat maximaal 60 toe).
+  - Een onbekende `device` geeft 404.
+- **C** – `services/game_settings.py`: `read_settings`, `list_versions`, `save` (advisory lock), `restore`, `preview` (altijd een rollback) en `recalculate_all` (daarna `rescore`).
+
+### Frontend
+- **D** – `MetricsView` (tabs, `data-socket-status`), `components/metrics/now/NowTiles.vue`, `components/metrics/timeline/*` (ECharts met de SVG-renderer) en `useMetricsTimeline`.
+- **E** – `GameSettingsPanel`, `PreviewTable` en `SettingsVersions`, met `useGameSettings`. Koppeling tussen de twee: `emit('preview', GameSettingsPreview | null)`.
+
+### Controles na de merge
+- Pytest: 1405 geslaagd. Ruff: geen meldingen.
+- Frontend: lint en build geslaagd; 722 tests geslaagd.
+
+### Nog open voor fase 3
+1. De lijn "log binnen" ontbreekt: `TimelineOuting` heeft geen veld `log_received_at`.
+2. `log_chunk` komt niet live binnen via `useDeviceStream`; de pagina ververst nu via `outing` en `game_event`.
+3. De drempellijnen in de tijdlijn gebruiken vaste standaardwaarden in plaats van de actieve instellingen.
+4. Terugzetten (`restore`) herberekent niets. De API heeft geen `recalculate`, en dat is in lijn met "Alleen nieuwe rondjes".
+5. Het type `Recalculate` wordt niet geëxporteerd uit `types/metrics.ts`.
+6. `update_for_chunk` haalt het weer op terwijl de transactie open staat (tot ongeveer 10 s bij een trage Open-Meteo).
+7. De chunk van `MetricsView` is 584 kB. De route is lazy, dus alleen de beheerpagina laadt hem.
+
+## Stand na fase 3 (Integratie) – klaar
+
+### Besluiten
+- (herzien in fase 3) Extra wens van de gebruiker: op het spelerscherm staat de knop "Metingen in nieuw venster" (`components/layout/MetricsWindowButton.vue`, in `App.vue`). Hij is alleen zichtbaar voor `role === 'admin'` op de schermen met `meta.layout === 'player'`.
+
+### Backend
+- `TimelineOuting.log_received_at`: het eerste logstuk van de sessie dat na `ended_at` binnenkwam (`metrics._log_received`).
+
+### Frontend
+- De tijdlijn heeft de lijn "log binnen".
+- `useDeviceStream` geeft `onLogChunk` door, en de tijdlijn laadt daarop opnieuw.
+- `Recalculate` wordt geëxporteerd.
+- `schema.d.ts` is opnieuw gegenereerd.
+- Het hulpartikel `beheer/metingen.md` is gepubliceerd.
+- `timeline-chart` heeft testhaken: `data-outings`, `data-runs` en `data-energy`.
+
+### Tests
+- `frontend/e2e/metrics.spec.ts` (project `flows-last`): 3 scenario's, alle drie groen.
+- Snapshots in `tools/snapshots/metrics.json` en `game_settings.json`: alles klopt.
+- Pytest: 1405 geslaagd. Vitest: 727 geslaagd.
+
+### Todo's
+- `drempellijnen-uit-actieve-instellingen`
+- `terugzetten-zonder-herberekenen`
+- `weer-ophalen-buiten-transactie`
+
+### Open vragen
+- `e2e-kop-communicator-gevonden.md`: kapot sinds 4b3acac. Hierdoor faalt de volledige e2e-run (projecten `flows`/`flows-last`).
