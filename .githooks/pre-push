@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Versioned git pre-push hook (enabled with `git config core.hooksPath .githooks`).
+# Runs the quick e2e suite (Playwright project `chrome`, about a minute) before anything leaves
+# the machine, so a broken e2e test on main is seen at once. Needs the local broker
+# (`docker compose up -d mosquitto`). Skip once with `SKIP_E2E=1 git push` or `git push --no-verify`.
+set -euo pipefail
+
+if [ "${SKIP_E2E:-}" = "1" ]; then
+  echo "pre-push: e2e overgeslagen (SKIP_E2E=1)"
+  exit 0
+fi
+
+if [ ! -x frontend/node_modules/.bin/playwright ] || [ ! -x backend/.venv/bin/uvicorn ]; then
+  echo "pre-push: e2e overgeslagen (frontend/node_modules of backend/.venv ontbreekt)"
+  exit 0
+fi
+
+echo "pre-push: snelle e2e (npm run test:e2e:quick)"
+(cd frontend && npm run --silent test:e2e:quick)
