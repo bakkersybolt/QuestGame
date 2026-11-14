@@ -149,23 +149,23 @@ Tussensprint (2026-11-07): de led-ring als kompasnaald. Een eerste antwoord op d
   - Berichten: `compass` met `target` (`lat_e6`, `lon_e6`, `radius_m`); metingen `target_distance_m`, `target_bearing_deg`
   - Firmware: GPS-positie alleen in het geheugen, peiling en afstand, het bericht in NVS
 
-## [ ] Sprint 6: [`sprint-6-buiten-energie`](sprint-6-buiten-energie/bouwplan.md)
+## [x] Sprint 6: [`sprint-6-buiten-energie`](sprint-6-buiten-energie/bouwplan.md)
 
-Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator.
+Vervangt de eerdere plakken 16–18. De communicator logt continu; de backend leidt de buiten-periodes af en zet ze om in energie. Na deze sprint is de onboarding (stap 1–9 uit het besluit) van begin tot eind te spelen, met de simulator. Hardwarestop gedaan (2026-11-14): het rondje werkt, maar het was niet inzichtelijk genoeg wat er precies geregistreerd werd; daarvoor is sprint 6b opgezet.
 
-- [ ] **27. Continu log synchroniseren:** de communicator (of de simulator) logt zolang hij aanstaat en stuurt het log in stukken zodra er wifi is, zonder dat er iets verloren gaat of dubbel binnenkomt.
+- [x] **27. Continu log synchroniseren:** de communicator (of de simulator) logt zolang hij aanstaat en stuurt het log in stukken zodra er wifi is, zonder dat er iets verloren gaat of dubbel binnenkomt.
   - Entiteiten: `log_sessions`, `log_chunks`
   - Endpoints: via MQTT de ontvangst en bevestiging van de logstukken
   - Schermen: #2 (stand "Wachten op de communicator…")
   - Berichten: nieuw bericht met een logstuk (`session_id` per opstart, `seq`, regels met `activity`, `steps` en buiten-signalen), een bevestiging van de backend, `battery_pct` in het log, de foutcode `storage_full`
   - Firmware: continu loggen naar flash, in stukken versturen bij wifi, alleen bevestigde stukken wissen; de simulator speelt een middag na met nepdata (binnen, buiten rennen, terug)
-- [ ] **28. Buiten-periodes:** de backend knipt de buiten-periodes uit het log en berekent de tijd buiten, de stappen en de renstukken.
+- [x] **28. Buiten-periodes:** de backend knipt de buiten-periodes uit het log en berekent de tijd buiten, de stappen en de renstukken.
   - Entiteiten: `outings` (afgeleid), `outing_results`
   - Endpoints: `GET /outings`, `GET /outings/{id}` (met de tijdlijn), `POST /outings/{id}/evaluate`; Open-Meteo voor het weer
   - Schermen: #6 Rondjes, #7 Rondje
   - Berichten: geen nieuwe
   - Firmware: geen
-- [ ] **29. Energie en eerste contact:** de opdracht wordt beoordeeld, de energie stijgt naar rato, en bij 35% meldt Wian zich met een half bericht terwijl de kop lavendel flitst.
+- [x] **29. Energie en eerste contact:** de opdracht wordt beoordeeld, de energie stijgt naar rato, en bij 35% meldt Wian zich met een half bericht terwijl de kop lavendel flitst.
   - Entiteiten: `quests.status` (`completed`/`partial`), vervolgopdrachten (`parent_quest_id`), `outing_results.energy_gained`, `guardians.revealed_at`, het vaste bericht `onboarding_first_contact`
   - Endpoints: beoordeling na het afsluiten van een periode; de WebSocket meldt `console` en `message`
   - Schermen: #2 (standen "deels gehaald" en "eerste contact")
