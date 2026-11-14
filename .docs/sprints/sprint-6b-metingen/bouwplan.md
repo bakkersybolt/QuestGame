@@ -345,3 +345,35 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
   bestaande rondjes" → rondjes hebben de nieuwe versie, energie ongewijzigd; een waarde buiten bereik faalt volgens de
   foutcodetabel.
 - Help-artikel definitief, `docs/onderdelen/metingen.md` en `spelinstellingen.md` via de documentatie-agent.
+
+## Stand na fase 1 (Fundament) – klaar
+
+### Datamodel
+- Migratie `0009_metrics`, in Python geschreven zodat hij ook op SQLite draait. Nieuwe modellen: `game_event.py` (met `GameEventKind`), `sensor_minute.py` en `game_settings.py`. Nieuw veld `OutingResult.settings_version` (standaard 0).
+- De migratie zet bestaande data om naar `game_events` (opdrachten, `energy_changed` vanaf start 5, `message_received`, `guardian_revealed`) en markeert ze met `detail.backfilled=true`. Er is geen historie van `mode_changed`.
+
+### Backend
+- `services/game_settings_defs.py`: 22 instellingen met `GameSettingsValues`, `DEFAULT_SETTINGS` en `active_settings(db)`. De reeks staat als `series_reward_1..3`. De waarden lopen door `outdoor_score`, `outings`, `evaluation`, `first_contact`, `onboarding` en `log_sync`.
+- `evaluate_outing(..., game_settings=None)` zet `settings_version`.
+- `OUTING_CLOSE_INDOOR_MINUTES` is uit `config.py` gehaald. `*_KEEP_DAYS` staat standaard op 0, wat betekent: nooit opruimen.
+- `services/game_events.py`: `record_game_event`, `publish_pending_game_events(db, hub)` (verstuurt na de commit) en `build_game_event_read`.
+- `services/sensor_minutes.py` is een stub: `update_for_chunk` doet nog niets maar wordt al aangeroepen vanuit `log_sync.store_chunk`; `rebuild` en `rescore` geven `NotImplementedError`.
+- Testhulpen in `tests/factories.py`: `make_game_settings`, `make_afternoon_with_outing(db, with_receiving=False)`.
+
+### API
+- Stubs die 501 geven, alleen voor de beheerder: `/metrics/now`, `/metrics/timeline`, `GET`/`PUT /settings/game`, `/settings/game/versions`, `/settings/game/preview` en `/settings/game/versions/{version}/restore`.
+- De schema's in `schemas/metrics.py` en `schemas/game_settings.py` zijn volledig. Extra velden: `TimelineOuting.evaluated_at`, `PreviewOuting.passed_changed` en `skipped_receiving`; telemetrie staat in `SensorSlot.values`.
+- Contracttests in `test_contract_metrics.py` (track B) en `test_contract_game_settings.py` (track C).
+
+### Frontend
+- `echarts` en `vue-echarts` zijn geïnstalleerd.
+- `types/metrics.ts`, `services/metrics.ts` (met `defaultResolution`) en `services/gameSettings.ts`.
+- `useDeviceStream` kent `game_event` (`onGameEvent`).
+- Fixtures in `test/fixtures/metrics.ts`.
+- Route `/metingen` (`name: 'metrics'`) met menu-item, de stubs `views/metrics/MetricsView.vue` en `components/metrics/settings/GameSettingsPanel.vue`, en het conceptartikel `content/help/beheer/metingen.md`.
+
+### Docs
+- Concepten `docs/onderdelen/metingen.md` en `spelinstellingen.md`, opgenomen in de index.
+
+### Bugfixes
+- `test_console.py`: de test hing van de datum af en faalde daardoor (e628d61).
