@@ -407,3 +407,32 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 5. Het type `Recalculate` wordt niet geëxporteerd uit `types/metrics.ts`.
 6. `update_for_chunk` haalt het weer op terwijl de transactie open staat (tot ongeveer 10 s bij een trage Open-Meteo).
 7. De chunk van `MetricsView` is 584 kB. De route is lazy, dus alleen de beheerpagina laadt hem.
+
+## Stand na fase 3 (Integratie) – klaar
+
+### Besluiten
+- (herzien in fase 3) Extra wens van de gebruiker: op het spelerscherm staat de knop "Metingen in nieuw venster" (`components/layout/MetricsWindowButton.vue`, in `App.vue`). Hij is alleen zichtbaar voor `role === 'admin'` op de schermen met `meta.layout === 'player'`.
+
+### Backend
+- `TimelineOuting.log_received_at`: het eerste logstuk van de sessie dat na `ended_at` binnenkwam (`metrics._log_received`).
+
+### Frontend
+- De tijdlijn heeft de lijn "log binnen".
+- `useDeviceStream` geeft `onLogChunk` door, en de tijdlijn laadt daarop opnieuw.
+- `Recalculate` wordt geëxporteerd.
+- `schema.d.ts` is opnieuw gegenereerd.
+- Het hulpartikel `beheer/metingen.md` is gepubliceerd.
+- `timeline-chart` heeft testhaken: `data-outings`, `data-runs` en `data-energy`.
+
+### Tests
+- `frontend/e2e/metrics.spec.ts` (project `flows-last`): 3 scenario's, alle drie groen.
+- Snapshots in `tools/snapshots/metrics.json` en `game_settings.json`: alles klopt.
+- Pytest: 1405 geslaagd. Vitest: 727 geslaagd.
+
+### Todo's
+- `drempellijnen-uit-actieve-instellingen`
+- `terugzetten-zonder-herberekenen`
+- `weer-ophalen-buiten-transactie`
+
+### Open vragen
+- `e2e-kop-communicator-gevonden.md`: kapot sinds 4b3acac. Hierdoor faalt de volledige e2e-run (projecten `flows`/`flows-last`).
