@@ -153,6 +153,8 @@ Startpunt is `main` (sprint 6 staat er volledig op; alleen de hardwarestop van s
 - **Buiten-score in `sensor_minutes`**: opgeslagen met de actieve instellingen; herberekend bij opslaan met
   `recalculate: "all"`, niet bij "Alleen nieuwe rondjes".
 - **Energie bij herberekenen**: optie 1 uit de open vraag (nooit achteraf).
+- **Kop #10 "Communicator gevonden"** (open vraag uit fase 3): optie 1, de paneelstijl blijft; de e2e-tests wachten op
+  `data-testid="connect-view"` en het hulpartikel `speler/verbinden.md` noemt de kop niet meer.
 - **Gedrag gelijk houden**: het doorleiden van de vaste waarden via een instellingenobject (fundament) verandert niets;
   de bestaande tests van sprint 6 blijven ongewijzigd groen (alleen aanroepen met een extra argument mogen wijzigen,
   geen verwachte waarden).

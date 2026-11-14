@@ -4,7 +4,7 @@ category: speler
 keywords: [communicator, verbinden, code, qr-code, schroefdop, inloggen, speler, foute code, niet verbonden]
 roles: []
 status: published
-updated: sprint-5
+updated: sprint-6b
 ---
 
 ## Wat is het
@@ -14,7 +14,7 @@ verbonden is, knippert de kop rood en zegt hij: "Niet verbonden. Log in."
 
 ## Zo doe je het
 
-1. Scan de QR-code op de communicator met de tablet. Je komt op **Communicator gevonden**.
+1. Scan de QR-code op de communicator met de tablet. Je komt op een paneel met 4 lege vakjes en een cijferblok.
 2. Draai de schroefdop eraf. Daaronder staan 4 cijfers.
 3. Tik de cijfers in op het cijferblok. Een cijfer fout? Tik op **Wis**.
 4. Tik op **Verbinden**. De kop wordt rustig grijs en de communicator zegt: "Verbonden. Energie laag."

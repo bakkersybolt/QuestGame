@@ -121,7 +121,7 @@ test('stroom D: code, connect, first quest, on the way, map, and starting over',
   // 3. The child scans the QR code: #10 without a cookie
   const player = await newPage(browser)
   await player.goto(`/c/${DEVICE}`)
-  await expect(player.getByRole('heading', { name: 'Communicator gevonden' })).toBeVisible()
+  await expect(player.getByTestId('connect-view')).toBeVisible()
 
   // A wrong code: 401, the boxes shake and are empty again, no text
   await typeCode(player, WRONG_CODE)
