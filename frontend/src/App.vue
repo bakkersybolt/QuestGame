@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
 import AppHeader from '@/components/layout/AppHeader.vue'
+import MetricsWindowButton from '@/components/layout/MetricsWindowButton.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
@@ -59,6 +60,9 @@ const { isDark } = useTheme()
       <FlaskConical class="size-4" aria-hidden="true" />
       Test-modus
     </button>
+
+    <!-- Player screens, admin only: #12 Metingen in a new window next to the game -->
+    <MetricsWindowButton />
 
     <!-- The one toaster of the app: `toast.success(...)` / `useApiError().showError(...)` from any screen. -->
     <Toaster position="top-center" :theme="isDark ? 'dark' : 'light'" />
